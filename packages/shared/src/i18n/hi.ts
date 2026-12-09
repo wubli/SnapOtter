@@ -1987,6 +1987,12 @@ export const hi: TranslationKeys = {
         "तेज़ OCR कोरियाई का समर्थन नहीं करता। सटीक OCR पैक इंस्टॉल करें और संतुलित या सर्वोत्तम चुनें।",
       fastArabicUnsupported:
         "तेज़ OCR अरबी का समर्थन नहीं करता। सटीक OCR पैक इंस्टॉल करें और संतुलित या सर्वोत्तम चुनें।",
+      qualityCloud: "क्लाउड (AI प्रदाता)",
+      fastKoreanCloudHint:
+        "तेज़ OCR कोरियाई भाषा का समर्थन नहीं करता है। इसके बजाय क्लाउड (AI प्रदाता) का उपयोग करें।",
+      fastArabicCloudHint:
+        "तेज़ OCR अरबी भाषा का समर्थन नहीं करता है। इसके बजाय क्लाउड (AI प्रदाता) का उपयोग करें।",
+      providerDataNotice: "फ़ाइलें प्रोसेसिंग के लिए कॉन्फ़िगर किए गए AI प्रदाता को भेजी जाती हैं।",
       language: "भाषा",
       autoDetect: "ऑटो-डिटेक्ट",
       extractedText: "निकाला गया टेक्स्ट",
@@ -5020,6 +5026,7 @@ export const hi: TranslationKeys = {
       usage: "उपयोग",
       apiKeys: "API कुंजियां",
       aiFeatures: "AI फीचर्स",
+      aiProvider: "AI प्रदाता",
       tools: "टूल्स",
       about: "जानकारी",
     },
@@ -5426,6 +5433,46 @@ export const hi: TranslationKeys = {
       jobsRetentionDaysDesc: "जॉब मेटाडेटा कितने समय तक रखें। 0 = हमेशा रखें। डिफ़ॉल्ट: 30 दिन।",
       auditRetentionDays: "ऑडिट लॉग अवधारण (दिन)",
       auditRetentionDaysDesc: "ऑडिट लॉग प्रविष्टियां कितने समय तक रखें। 0 = हमेशा रखें। डिफ़ॉल्ट: हमेशा।",
+    },
+    aiProvider: {
+      heading: "AI प्रदाता",
+      description: "रिमोट OpenAI-संगत एंडपॉइंट, API कुंजी, मॉडल, Cloud OCR और जनरेटिव इमेज टूल कॉन्फ़िगर करें।",
+      loadFailed: "AI प्रदाता सेटिंग्स लोड नहीं हो सकीं।",
+      baseUrlLabel: "बेस URL",
+      baseUrlDescription: "OpenAI-संगत API के लिए HTTPS एंडपॉइंट।",
+      baseUrlPlaceholder: "https://api.openai.com/v1",
+      apiKeyLabel: "API कुंजी",
+      apiKeyDescription:
+        "API कुंजियाँ ऐप के बाहर सीक्रेट के रूप में माउंट की जाती हैं। यहाँ केवल कुंजी के नाम दिखाए जाते हैं।",
+      apiKeyDefault: "डिफ़ॉल्ट (पहली माउंट की गई कुंजी)",
+      noKeysWarning:
+        "इस सर्वर पर कोई API कुंजी माउंट नहीं है। रिमोट AI अनुरोध सक्षम करने के लिए कुंजी सीक्रेट माउंट करें।",
+      modelsHeading: "मॉडल",
+      refreshModels: "मॉडल रीफ़्रेश करें",
+      refreshingModels: "मॉडल लोड हो रहे हैं...",
+      modelsLoadFailed:
+        "प्रदाता से मॉडल सूची प्राप्त नहीं हो सकी। हो सकता है एंडपॉइंट मॉडल सूची का समर्थन न करे; आप मॉडल ID मैन्युअल रूप से दर्ज कर सकते हैं।",
+      customModelOption: "कस्टम मॉडल ID",
+      transcriptionModelLabel: "ट्रांसक्रिप्शन मॉडल",
+      visionModelLabel: "विज़न मॉडल (Cloud OCR)",
+      imageModelLabel: "इमेज मॉडल",
+      imageQualityLabel: "इमेज गुणवत्ता",
+      imageQualityDescription: "रिमोट इमेज एडिटिंग अनुरोधों के लिए भेजा जाने वाला गुणवत्ता स्तर।",
+      imageQualityLow: "कम",
+      imageQualityMedium: "मध्यम",
+      imageQualityHigh: "उच्च",
+      cloudOcrLabel: "Cloud OCR",
+      cloudOcrDescription: "OCR टूल को कॉन्फ़िगर किए गए विज़न मॉडल का उपयोग करने की अनुमति दें।",
+      cloudOcrOff: "बंद",
+      cloudOcrOptional: "विकल्प के रूप में उपलब्ध",
+      cloudOcrDefault: "OCR के लिए डिफ़ॉल्ट",
+      imageToolsHeading: "जनरेटिव इमेज टूल",
+      imageToolsWarning:
+        "ये टूल जनरेटिव हैं: AI प्रदाता इमेज को फिर से बनाता है, इसलिए बारीक विवरण, टेक्स्ट और चेहरे बदल सकते हैं। अपलोड की गई फ़ाइलें कॉन्फ़िगर किए गए AI प्रदाता को भेजी जाती हैं।",
+      resetDefaults: "डिफ़ॉल्ट पर रीसेट करें",
+      saveButton: "सहेजें",
+      saveSuccess: "AI प्रदाता सेटिंग्स सहेजी गईं।",
+      saveFailed: "AI प्रदाता सेटिंग्स सहेजने में विफल।",
     },
     aiFeatures: {
       title: "AI सुविधाएं",
@@ -5882,6 +5929,8 @@ export const hi: TranslationKeys = {
       BROWSER_CRASHED: "रेंडर करते समय ब्राउज़र क्रैश हो गया। फिर से कोशिश करें।",
       BROWSER_NOT_AVAILABLE:
         "इस टूल को जिस ब्राउज़र की ज़रूरत है, वह अभी उपलब्ध नहीं है। थोड़ी देर बाद फिर से कोशिश करें, या अपने सर्वर व्यवस्थापक से ब्राउज़र इंस्टॉल जाँचने के लिए कहें।",
+      CONTENT_POLICY_REJECTED:
+        "इस छवि को संसाधित नहीं किया जा सका क्योंकि AI प्रदाता ने इसे अपनी सामग्री सुरक्षा नीति के तहत अस्वीकार कर दिया। किसी अन्य छवि या प्रॉम्प्ट के साथ प्रयास करें।",
       DECODED_DATA_NOT_TEXT:
         "यह Base64 टेक्स्ट नहीं, बाइनरी डेटा में डिकोड होता है, इसलिए इसे यहाँ नहीं दिखाया जा सकता। जाँचें कि आपने किसी टेक्स्ट मान का Base64 पेस्ट किया है, फिर फिर से कोशिश करें।",
       DEPENDENCY_VALIDATION_FAILED:
@@ -6079,6 +6128,8 @@ export const hi: TranslationKeys = {
     aiStatusQueued: "AI फीचर इंस्टॉलेशन के लिए कतार में है",
     aiStatusInstalling: "AI फीचर इंस्टॉल हो रहा है",
     needsAdmin: "एडमिन आवश्यक",
+    generativeAiBadge: "जनरेटिव AI",
+    generativeAiTooltip: "AI प्रदाता द्वारा संसाधित; विवरण बदल सकते हैं",
   },
   appLayout: {
     mobileNavTools: "टूल्स",
@@ -6287,6 +6338,8 @@ export const hi: TranslationKeys = {
   privacyPolicy: {
     openAiTranscription:
       "ऑडियो ट्रांसक्राइब और ऑटो सबटाइटल टूल ऑडियो को टेक्स्ट में बदलने के लिए OpenAI को भेजते हैं।",
+    openAiCloudOcr: "Cloud OCR टेक्स्ट पहचान के लिए इमेज और PDF पृष्ठ कॉन्फ़िगर किए गए AI प्रदाता को भेजता है।",
+    openAiImageTools: "सक्षम जनरेटिव AI इमेज टूल संपादन के लिए इमेज कॉन्फ़िगर किए गए AI प्रदाता को भेजते हैं।",
     lastUpdated: "अंतिम अपडेट: 24 जून 2026",
     overview: {
       heading: "अवलोकन",

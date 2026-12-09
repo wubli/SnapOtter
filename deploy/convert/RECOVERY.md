@@ -98,3 +98,13 @@ deploy/convert/refresh-openai-key.sh -i ~/.ssh/snapotter-convertxx-deploy snapde
 ```
 
 The helper reads the latest secret version, replaces the root-owned file and recreates the application container. The production key needs access to `POST /v1/audio/transcriptions` for `gpt-transcribe`. For subtitles, SnapOtter detects pauses in the local audio and requests a transcript for each clip of up to eight seconds. Each cue uses the clip's position on the original audio timeline. Background noise can make pause detection less precise, and continuous speech is split near low-energy points.
+
+## Named AI provider keys
+
+Admins choose the AI endpoint, key, models, Cloud OCR and generative image tools under **Settings → AI provider**. Changes apply without a restart. The legacy key above appears there as `openai`. To offer more keys, for example for an OpenAI-compatible endpoint in another region, create a Secret Manager secret `snapotter-ai-key-NAME` in `convertxx` and install it from an operator machine:
+
+```bash
+deploy/convert/refresh-ai-key.sh NAME -i ~/.ssh/snapotter-convertxx-deploy snapdeploy@34.0.249.154
+```
+
+`NAME` uses lowercase letters, digits and dashes, up to 32 characters. The helper writes the root-only file `/opt/snapotter/secrets/ai_keys/NAME`, which Compose mounts at `/run/ai-keys`, and recreates the application container. The entrypoint reads keys only when the container starts, so run the helper again after rotating a secret version. Pass `--secret SECRET_ID` to read a differently named secret, or `--remove` to delete a key from the VM. Install the matching helper in `/opt/snapotter/` when restoring a new VM. Recovery copies include `secrets/ai_keys`.

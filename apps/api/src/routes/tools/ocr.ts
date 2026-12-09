@@ -25,6 +25,7 @@ import { trackClientDisconnect } from "../../lib/ingress-disconnect.js";
 import { multipartFailure } from "../../lib/multipart-parts.js";
 import { deleteObject } from "../../lib/object-storage.js";
 import {
+  type OcrIngressQuality,
   ocrIngressStatus,
   ocrRuntimeUnavailable,
   resolveOcrIngressSettings,
@@ -37,6 +38,11 @@ import {
   resolveOcrEncodedInputLimit,
 } from "../../lib/ocr-limits.js";
 import { extractTiffPages, tiffPageCount } from "../../lib/ocr-tiff-pages.js";
+import {
+  type CloudOcrResult,
+  extractCloudImageText,
+  extractCloudTiffPages,
+} from "../../lib/openai-ocr.js";
 import { hasPersistedJobRow, settleUnenqueuedAlias } from "../../lib/upload-cleanup.js";
 import { receiveUpload } from "../../lib/upload-stream.js";
 import { inputHandlerFor } from "../../modality/input-handler.js";
@@ -45,7 +51,7 @@ import { buildAsyncAcceptedPayload } from "../async-response.js";
 import { registerToolProcessFn } from "../tool-factory.js";
 
 const settingsSchema = z.object({
-  quality: z.enum(["fast", "balanced", "best"]).optional(),
+  quality: z.enum(["fast", "balanced", "best", "cloud"]).optional(),
   language: z.enum(["auto", "en", "de", "fr", "es", "zh", "ja", "ko", "ar"]).default("auto"),
   enhance: z.boolean().optional(),
   // Backward compat: old "engine" param still accepted
@@ -67,7 +73,7 @@ async function processOcrJob(
 ) {
   const settings = settingsSchema.parse(settingsValue);
   const quality = resolveOcrWorkerQuality(settings);
-  if (quality !== "fast") {
+  if (quality !== "fast" && quality !== "cloud") {
     const capability = getOcrRuntimeCapability();
     if (!capability.available || !capability.qualities.includes(quality)) {
       throw ocrRuntimeUnavailable(quality, capability);
@@ -87,28 +93,53 @@ async function processOcrJob(
   ctx.signal.throwIfAborted();
   ctx.report(10, "Preparing OCR");
 
-  const ocrOptions = {
-    quality,
-    language: settings.language,
-    enhance: settings.enhance ?? quality === "best",
-    maxPixels: env.MAX_OCR_INPUT_PIXELS,
-    signal: ctx.signal,
-  };
   // autoOrient rewrites a rotated TIFF as its first page alone, so the pages
   // come from the upload whenever preparation kept it a TIFF. renderTiffPage
   // orients each page itself. Formats that preparation converted (DNG, which
   // sharp also reads as TIFF) stay on the prepared buffer.
   const pageCount = (await tiffPageCount(prepared.buffer)) > 0 ? await tiffPageCount(input) : 0;
-  let result: OcrResult;
-  if (pageCount > 1) {
-    result = await extractTiffPages(input, pageCount, ocrOptions, ctx);
-  } else {
-    try {
-      result = await extractText(prepared.buffer, ctx.scratchDir, ocrOptions, (percent, stage) =>
-        ctx.report(10 + Math.max(0, Math.min(100, percent)) * 0.9, stage),
+  let result: OcrResult | CloudOcrResult;
+  if (quality === "cloud") {
+    if (pageCount > 1) {
+      result = await extractCloudTiffPages(
+        input,
+        pageCount,
+        {
+          language: settings.language,
+          maxPixels: env.MAX_OCR_INPUT_PIXELS,
+          signal: ctx.signal,
+        },
+        ctx,
       );
-    } catch (err) {
-      throw await asInputErrorIfUndecodable(prepared.buffer, err);
+    } else {
+      try {
+        result = await extractCloudImageText(
+          prepared.buffer,
+          { language: settings.language, signal: ctx.signal },
+          (percent, stage) => ctx.report(10 + Math.max(0, Math.min(100, percent)) * 0.9, stage),
+        );
+      } catch (err) {
+        throw await asInputErrorIfUndecodable(prepared.buffer, err);
+      }
+    }
+  } else {
+    const ocrOptions = {
+      quality,
+      language: settings.language,
+      enhance: settings.enhance ?? quality === "best",
+      maxPixels: env.MAX_OCR_INPUT_PIXELS,
+      signal: ctx.signal,
+    };
+    if (pageCount > 1) {
+      result = await extractTiffPages(input, pageCount, ocrOptions, ctx);
+    } else {
+      try {
+        result = await extractText(prepared.buffer, ctx.scratchDir, ocrOptions, (percent, stage) =>
+          ctx.report(10 + Math.max(0, Math.min(100, percent)) * 0.9, stage),
+        );
+      } catch (err) {
+        throw await asInputErrorIfUndecodable(prepared.buffer, err);
+      }
     }
   }
   const base = prepared.filename.replace(/\.[^.]+$/, "");
@@ -272,7 +303,7 @@ export function registerOcr(app: FastifyInstance) {
         });
       }
       settings = ocrResolution.settings as OcrSettings;
-      const quality = settings.quality as "fast" | "balanced" | "best";
+      const quality = settings.quality as OcrIngressQuality;
 
       // Refuse an image over the pixel cap here, before a jobs row exists.
       // The worker keeps the same check as defense in depth (#4425).

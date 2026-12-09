@@ -24,6 +24,7 @@ import { trackClientDisconnect } from "../../lib/ingress-disconnect.js";
 import { multipartFailure } from "../../lib/multipart-parts.js";
 import { copyObjectToFile, deleteObject } from "../../lib/object-storage.js";
 import {
+  type OcrIngressQuality,
   ocrIngressStatus,
   ocrRuntimeUnavailable,
   resolveOcrIngressSettings,
@@ -35,6 +36,7 @@ import {
   resolveOcrEncodedInputLimit,
 } from "../../lib/ocr-limits.js";
 import { assertOcrPdfPageSelection } from "../../lib/ocr-pdf-ingress.js";
+import { extractCloudPdfText } from "../../lib/openai-ocr.js";
 import { withRouteScratch } from "../../lib/route-scratch.js";
 import { hasPersistedJobRow, settleUnenqueuedAlias } from "../../lib/upload-cleanup.js";
 import { receiveUpload } from "../../lib/upload-stream.js";
@@ -45,7 +47,7 @@ import { buildAsyncAcceptedPayload } from "../async-response.js";
 import { registerToolProcessFn } from "../tool-factory.js";
 
 const settingsSchema = z.object({
-  quality: z.enum(["fast", "balanced", "best"]).optional(),
+  quality: z.enum(["fast", "balanced", "best", "cloud"]).optional(),
   language: z.enum(["auto", "en", "de", "fr", "es", "zh", "ja", "ko", "ar"]).default("auto"),
   pages: z.string().max(100).default("all"),
   enhance: z.boolean().optional(),
@@ -58,7 +60,7 @@ registerAiPathJobHandler("ocr-pdf", async (input, data, ctx) => {
   const settings = settingsSchema.parse(data.settings);
   const quality = resolveOcrWorkerQuality(settings);
 
-  if (quality !== "fast") {
+  if (quality !== "fast" && quality !== "cloud") {
     const capability = getOcrRuntimeCapability();
     if (!capability.available || !capability.qualities.includes(quality)) {
       throw ocrRuntimeUnavailable(quality, capability);
@@ -75,6 +77,41 @@ registerAiPathJobHandler("ocr-pdf", async (input, data, ctx) => {
 
   ctx.report(10, "Extracting text from PDF");
 
+  const base = data.filename.replace(/\.[^.]+$/, "");
+  const outName = `${base}_ocr.txt`;
+
+  if (quality === "cloud") {
+    const result = await extractCloudPdfText(
+      input.path,
+      {
+        language: settings.language,
+        pages: settings.pages,
+        maxPages: env.MAX_OCR_PDF_PAGES,
+        signal: ctx.signal,
+        onTimeBudget: ctx.extendDeadline,
+      },
+      (percent, stage) => ctx.report(percent, stage),
+    );
+    return {
+      buffer: Buffer.from(result.text, "utf-8"),
+      filename: outName,
+      contentType: "text/plain",
+      resultPayload: {
+        pages: result.pages,
+        engine: result.engine,
+        quality: result.quality,
+        requestedQuality: result.requestedQuality,
+        actualQuality: result.actualQuality,
+        device: result.device,
+        provider: result.provider,
+        degraded: result.degraded,
+        warnings: result.warnings,
+        runtimeVersion: result.runtimeVersion,
+        modelVersion: result.modelVersion,
+      },
+    };
+  }
+
   const result = await extractPdfText(
     input.path,
     {
@@ -88,9 +125,6 @@ registerAiPathJobHandler("ocr-pdf", async (input, data, ctx) => {
     },
     (percent, stage) => ctx.report(percent, stage),
   );
-
-  const base = data.filename.replace(/\.[^.]+$/, "");
-  const outName = `${base}_ocr.txt`;
 
   return {
     buffer: Buffer.from(result.text, "utf-8"),
@@ -246,7 +280,7 @@ export function registerOcrPdf(app: FastifyInstance) {
         });
       }
       settings = ocrResolution.settings as z.infer<typeof settingsSchema>;
-      const quality = settings.quality as "fast" | "balanced" | "best";
+      const quality = settings.quality as OcrIngressQuality;
 
       try {
         await withRouteScratch("ocr-pdf-validation", async (validationScratch) => {

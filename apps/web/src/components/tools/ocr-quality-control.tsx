@@ -1,6 +1,7 @@
 import { FEATURE_BUNDLES, OCR_FAST_UNSUPPORTED_LANGUAGES } from "@snapotter/shared";
 import { Download, Loader2 } from "lucide-react";
 import { useCallback, useId, useState } from "react";
+import { AiProviderNotice } from "@/components/common/ai-provider-notice";
 import { useTranslation } from "@/contexts/i18n-context";
 import { useAuth } from "@/hooks/use-auth";
 import { bundleName, featureIncompatibleMessage } from "@/lib/bundle-i18n";
@@ -8,7 +9,7 @@ import { format, formatFileSize } from "@/lib/format";
 import { useFeaturesStore } from "@/stores/features-store";
 import { useSettingsStore } from "@/stores/settings-store";
 
-export type OcrQuality = "fast" | "balanced" | "best";
+export type OcrQuality = "fast" | "balanced" | "best" | "cloud";
 
 export function requiresAccurateTier(language: string): boolean {
   return (OCR_FAST_UNSUPPORTED_LANGUAGES as readonly string[]).includes(language);
@@ -20,7 +21,12 @@ export function useOcrQuality(language = "auto"): {
   canRun: boolean;
   fastOnly: boolean;
 } {
-  const fastOnly = useSettingsStore((s) => s.aiProvider === "openai");
+  const aiProvider = useSettingsStore((s) => s.aiProvider);
+  const cloudOcrAvailable = useSettingsStore((s) => s.cloudOcrAvailable);
+  const cloudOcrDefault = useSettingsStore((s) => s.cloudOcrDefault);
+  const isOpenAi = aiProvider === "openai";
+  const cloudAvailable = isOpenAi && cloudOcrAvailable;
+  const fastOnly = isOpenAi && !cloudAvailable;
   const [selection, setSelection] = useState<{
     language: string;
     quality: OcrQuality;
@@ -40,14 +46,6 @@ export function useOcrQuality(language = "auto"): {
     : balancedAvailable
       ? "balanced"
       : "fast";
-  const quality = accurateOnly
-    ? selected && selected !== "fast"
-      ? selected
-      : accurateDefault
-    : (selected ?? ordinaryDefault);
-  const canRun =
-    (!accurateOnly || quality !== "fast") &&
-    (quality === "fast" || (bundle?.availableQualities?.includes(quality) ?? false));
   const setQuality = useCallback(
     (nextQuality: OcrQuality) => {
       if (accurateOnly && nextQuality === "fast") return;
@@ -55,9 +53,37 @@ export function useOcrQuality(language = "auto"): {
     },
     [accurateOnly, language],
   );
-  return fastOnly
-    ? { quality: "fast", setQuality, canRun: !accurateOnly, fastOnly }
-    : { quality, setQuality, canRun, fastOnly };
+
+  if (isOpenAi) {
+    if (!cloudAvailable) {
+      return { quality: "fast", setQuality, canRun: !accurateOnly, fastOnly: true };
+    }
+    const cloudDefaultQuality: OcrQuality = accurateOnly || cloudOcrDefault ? "cloud" : "fast";
+    const openAiSelected =
+      selected === "fast" || selected === "cloud"
+        ? accurateOnly && selected === "fast"
+          ? null
+          : selected
+        : null;
+    const openAiQuality = openAiSelected ?? cloudDefaultQuality;
+    return {
+      quality: openAiQuality,
+      setQuality,
+      canRun: openAiQuality === "cloud" || !accurateOnly,
+      fastOnly: false,
+    };
+  }
+
+  const localSelected = selected && selected !== "cloud" ? selected : null;
+  const quality = accurateOnly
+    ? localSelected && localSelected !== "fast"
+      ? localSelected
+      : accurateDefault
+    : (localSelected ?? ordinaryDefault);
+  const canRun =
+    (!accurateOnly || quality !== "fast") &&
+    (quality === "fast" || (bundle?.availableQualities?.includes(quality) ?? false));
+  return { quality, setQuality, canRun, fastOnly };
 }
 
 export function OcrQualityControl({
@@ -70,7 +96,11 @@ export function OcrQualityControl({
   onChange: (quality: OcrQuality) => void;
 }) {
   const { t } = useTranslation();
-  const fastOnly = useSettingsStore((s) => s.aiProvider === "openai");
+  const aiProvider = useSettingsStore((s) => s.aiProvider);
+  const cloudOcrAvailable = useSettingsStore((s) => s.cloudOcrAvailable);
+  const isOpenAi = aiProvider === "openai";
+  const cloudAvailable = isOpenAi && cloudOcrAvailable;
+  const fastOnly = isOpenAi && !cloudAvailable;
   const { hasPermission } = useAuth();
   const bundle = useFeaturesStore((state) => state.bundles.find((item) => item.id === "ocr"));
   const installBundle = useFeaturesStore((state) => state.installBundle);
@@ -79,8 +109,9 @@ export function OcrQualityControl({
   const installError = useFeaturesStore((state) => state.errors.ocr);
   const helpId = useId();
   const accurateOnly = requiresAccurateTier(language);
-  const accurateSelected = quality !== "fast";
-  const accurateAvailable = bundle?.availableQualities?.includes(quality) ?? false;
+  const accurateSelected = quality !== "fast" && quality !== "cloud";
+  const accurateAvailable =
+    quality !== "cloud" && (bundle?.availableQualities?.includes(quality) ?? false);
   const needsPack = accurateSelected && !accurateAvailable;
   const isAdmin = hasPermission("features:manage");
   const incompatible = bundle?.compatibility === "incompatible";
@@ -90,19 +121,64 @@ export function OcrQualityControl({
     ? formatFileSize(bytes)
     : (bundle?.estimatedSize ?? FEATURE_BUNDLES.ocr.estimatedSize);
   const qualityTranslations = t.toolSettings["remove-gif-background"];
-  const fastUnsupportedMessage =
-    language === "ar"
+  const fastUnsupportedMessage = cloudAvailable
+    ? language === "ar"
+      ? t.toolSettings.ocr.fastArabicCloudHint
+      : t.toolSettings.ocr.fastKoreanCloudHint
+    : language === "ar"
       ? t.toolSettings.ocr.fastArabicUnsupported
       : t.toolSettings.ocr.fastKoreanUnsupported;
+
+  if (fastOnly) {
+    return <p className="text-sm text-muted-foreground">{qualityTranslations.qualityFast}</p>;
+  }
+
+  if (cloudAvailable) {
+    const cloudOptions: { value: OcrQuality; label: string }[] = [
+      { value: "fast", label: qualityTranslations.qualityFast },
+      { value: "cloud", label: t.toolSettings.ocr.qualityCloud },
+    ];
+    return (
+      <div className="space-y-2">
+        <div className="grid grid-cols-2 gap-1.5">
+          {cloudOptions.map((option) => {
+            const fastUnsupported = accurateOnly && option.value === "fast";
+            return (
+              <button
+                key={option.value}
+                type="button"
+                aria-pressed={quality === option.value}
+                aria-describedby={fastUnsupported ? helpId : undefined}
+                disabled={fastUnsupported}
+                onClick={() => onChange(option.value)}
+                className={`rounded-lg border px-2 py-2 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                  quality === option.value
+                    ? "border-primary bg-primary/10 text-primary-ink"
+                    : "border-border text-muted-foreground hover:border-primary/50"
+                }`}
+              >
+                {option.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {accurateOnly && (
+          <p id={helpId} className="text-xs text-muted-foreground">
+            {fastUnsupportedMessage}
+          </p>
+        )}
+
+        {quality === "cloud" && <AiProviderNotice />}
+      </div>
+    );
+  }
+
   const qualityOptions: { value: OcrQuality; label: string }[] = [
     { value: "fast", label: qualityTranslations.qualityFast },
     { value: "balanced", label: qualityTranslations.qualityBalanced },
     { value: "best", label: qualityTranslations.qualityBest },
   ];
-
-  if (fastOnly) {
-    return <p className="text-sm text-muted-foreground">{qualityTranslations.qualityFast}</p>;
-  }
 
   return (
     <div className="space-y-2">

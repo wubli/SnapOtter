@@ -18,6 +18,7 @@ import {
   parseSaveModeField,
   type ToolJobData,
 } from "../../jobs/types.js";
+import { isOpenAiImageTool } from "../../lib/ai-tool-policy.js";
 import { assertSingleFrameFor } from "../../lib/animated-image.js";
 import { clientDisconnectSignal, dropIfClientGone } from "../../lib/client-disconnect-signal.js";
 import { stripInternalPaths } from "../../lib/errors.js";
@@ -215,8 +216,13 @@ export function registerEraseObject(app: FastifyInstance) {
 
         // High-Quality mode needs the optional diffusion bundle on top of the base
         // (LaMa) bundle already checked above. Fail loud with the standard install
-        // contract; never silently downgrade HQ to the fast path.
-        if (qualityMode === "hq" && !isFeatureInstalled(HQ_BUNDLE_ID)) {
+        // contract; never silently downgrade HQ to the fast path. Skip local
+        // bundle and CPU memory gates when the remote OpenAI image editor serves it.
+        if (
+          !isOpenAiImageTool(toolId) &&
+          qualityMode === "hq" &&
+          !isFeatureInstalled(HQ_BUNDLE_ID)
+        ) {
           const hqBundle = FEATURE_BUNDLES[HQ_BUNDLE_ID];
           return reply.status(409).send({
             error: "Feature not installed",
@@ -230,7 +236,7 @@ export function registerEraseObject(app: FastifyInstance) {
         // Refuse HQ up front on CPU hosts whose cgroup limit cannot fit SD1.5
         // inference; the alternative is an OOM-killed dispatcher ~40s in and a
         // "try a smaller image" hint that cannot help (#670).
-        if (qualityMode === "hq") {
+        if (!isOpenAiImageTool(toolId) && qualityMode === "hq") {
           const refusal = hqCpuMemoryRefusal(
             gpuMayBeAvailable("torch"),
             containerMemoryLimitBytes(),

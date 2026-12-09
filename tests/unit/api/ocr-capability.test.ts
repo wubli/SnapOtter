@@ -2,6 +2,7 @@ import type { OcrRuntimeCapability } from "@snapotter/ai";
 import { OCR_FAST_UNSUPPORTED_LANGUAGES } from "@snapotter/shared";
 import { describe, expect, it, vi } from "vitest";
 import { env } from "../../../apps/api/src/config.js";
+import { setAiProviderConfigForTests } from "../../../apps/api/src/lib/ai-provider-config.js";
 import {
   ocrRuntimeUnavailable,
   resolveOcrIngressSettings,
@@ -435,6 +436,198 @@ describe("OpenAI deployment native OCR", () => {
       expect(() => resolveOcrWorkerQuality({ engine: "paddleocr" })).toThrow(/only Fast OCR/);
     } finally {
       env.AI_PROVIDER = provider;
+    }
+  });
+});
+
+describe("Cloud OCR tier rules", () => {
+  it.each(["ocr", "ocr-pdf"])(
+    "rejects cloud quality in local mode for %s without reading OCR capability",
+    (toolId) => {
+      const provider = env.AI_PROVIDER;
+      env.AI_PROVIDER = "local";
+      setAiProviderConfigForTests({ cloudOcr: "default" });
+      vi.stubEnv("OPENAI_API_KEY", "sk-test");
+      try {
+        const readCapability = vi.fn(() => readyCapability(["balanced", "best"]));
+        expect(
+          resolveOcrIngressSettings(
+            toolId,
+            { quality: "cloud", language: "en" },
+            { readCapability },
+          ),
+        ).toMatchObject({
+          ok: false,
+          code: "FEATURE_INCOMPATIBLE",
+          reason: "cloud-ocr-unavailable",
+          requestedQuality: "cloud",
+          guidance: expect.stringMatching(/Cloud OCR/i),
+        });
+        expect(readCapability).not.toHaveBeenCalled();
+        expect(() => resolveOcrWorkerQuality({ quality: "cloud" })).toThrow(/Cloud OCR/i);
+      } finally {
+        env.AI_PROVIDER = provider;
+        setAiProviderConfigForTests({});
+        vi.unstubAllEnvs();
+      }
+    },
+  );
+
+  it.each(["ocr", "ocr-pdf"])(
+    "rejects cloud in openai mode when cloudOcr is off or no key is mounted (%s)",
+    (toolId) => {
+      const provider = env.AI_PROVIDER;
+      env.AI_PROVIDER = "openai";
+      try {
+        const readCapability = vi.fn(() => readyCapability(["balanced", "best"]));
+        vi.stubEnv("OPENAI_API_KEY", "sk-test");
+        setAiProviderConfigForTests({ cloudOcr: "off" });
+        expect(
+          resolveOcrIngressSettings(toolId, { quality: "cloud" }, { readCapability }),
+        ).toMatchObject({
+          ok: false,
+          code: "FEATURE_INCOMPATIBLE",
+          reason: "cloud-ocr-unavailable",
+          requestedQuality: "cloud",
+          guidance: expect.stringMatching(/Cloud OCR/i),
+        });
+
+        vi.stubEnv("OPENAI_API_KEY", "");
+        vi.stubEnv("SNAPOTTER_AI_KEY_NAMES", "");
+        setAiProviderConfigForTests({ cloudOcr: "default" });
+        expect(
+          resolveOcrIngressSettings(toolId, { quality: "cloud" }, { readCapability }),
+        ).toMatchObject({
+          ok: false,
+          code: "FEATURE_INCOMPATIBLE",
+          reason: "cloud-ocr-unavailable",
+          requestedQuality: "cloud",
+        });
+        expect(resolveOcrIngressSettings(toolId, { language: "en" }, { readCapability })).toEqual({
+          ok: true,
+          settings: { language: "en", quality: "fast" },
+        });
+        expect(readCapability).not.toHaveBeenCalled();
+      } finally {
+        env.AI_PROVIDER = provider;
+        setAiProviderConfigForTests({});
+        vi.unstubAllEnvs();
+      }
+    },
+  );
+
+  it.each(["ocr", "ocr-pdf"])(
+    "allows explicit cloud (including Korean/Arabic) while defaulting to fast when cloudOcr is optional (%s)",
+    (toolId) => {
+      const provider = env.AI_PROVIDER;
+      env.AI_PROVIDER = "openai";
+      vi.stubEnv("OPENAI_API_KEY", "sk-test");
+      setAiProviderConfigForTests({ cloudOcr: "optional" });
+      try {
+        const readCapability = vi.fn(() => readyCapability(["balanced", "best"]));
+        expect(resolveOcrIngressSettings(toolId, { language: "en" }, { readCapability })).toEqual({
+          ok: true,
+          settings: { language: "en", quality: "fast" },
+        });
+        expect(
+          resolveOcrIngressSettings(
+            toolId,
+            { quality: "cloud", language: "ko" },
+            { readCapability },
+          ),
+        ).toEqual({
+          ok: true,
+          settings: { quality: "cloud", language: "ko" },
+        });
+        expect(
+          resolveOcrIngressSettings(
+            toolId,
+            { quality: "cloud", language: "ar" },
+            { readCapability },
+          ),
+        ).toEqual({
+          ok: true,
+          settings: { quality: "cloud", language: "ar" },
+        });
+        expect(
+          resolveOcrIngressSettings(toolId, { quality: "balanced" }, { readCapability }),
+        ).toMatchObject({
+          ok: false,
+          code: "FEATURE_INCOMPATIBLE",
+          reason: "native-fast-only",
+        });
+        expect(readCapability).not.toHaveBeenCalled();
+      } finally {
+        env.AI_PROVIDER = provider;
+        setAiProviderConfigForTests({});
+        vi.unstubAllEnvs();
+      }
+    },
+  );
+
+  it.each(["ocr", "ocr-pdf"])(
+    "defaults omitted quality to cloud (including Korean/Arabic) when cloudOcr is default (%s)",
+    (toolId) => {
+      const provider = env.AI_PROVIDER;
+      env.AI_PROVIDER = "openai";
+      vi.stubEnv("OPENAI_API_KEY", "sk-test");
+      setAiProviderConfigForTests({ cloudOcr: "default" });
+      try {
+        const readCapability = vi.fn(() => readyCapability(["balanced", "best"]));
+        expect(resolveOcrIngressSettings(toolId, { language: "ko" }, { readCapability })).toEqual({
+          ok: true,
+          settings: { language: "ko", quality: "cloud" },
+        });
+        expect(resolveOcrIngressSettings(toolId, { language: "ar" }, { readCapability })).toEqual({
+          ok: true,
+          settings: { language: "ar", quality: "cloud" },
+        });
+        expect(
+          resolveOcrIngressSettings(
+            toolId,
+            { quality: "fast", language: "en" },
+            { readCapability },
+          ),
+        ).toEqual({
+          ok: true,
+          settings: { quality: "fast", language: "en" },
+        });
+        expect(
+          resolveOcrIngressSettings(
+            toolId,
+            { quality: "fast", language: "ko" },
+            { readCapability },
+          ),
+        ).toMatchObject({
+          ok: false,
+          code: "FEATURE_INCOMPATIBLE",
+          reason: "fast-korean-unsupported",
+        });
+        expect(readCapability).not.toHaveBeenCalled();
+      } finally {
+        env.AI_PROVIDER = provider;
+        setAiProviderConfigForTests({});
+        vi.unstubAllEnvs();
+      }
+    },
+  );
+
+  it("resolves worker quality for cloud requests and keeps legacy omitted quality as fast", () => {
+    const provider = env.AI_PROVIDER;
+    env.AI_PROVIDER = "openai";
+    vi.stubEnv("OPENAI_API_KEY", "sk-test");
+    setAiProviderConfigForTests({ cloudOcr: "default" });
+    try {
+      expect(resolveOcrWorkerQuality({ quality: "cloud" })).toBe("cloud");
+      // Legacy jobs that stored no quality stay on fast.
+      expect(resolveOcrWorkerQuality({})).toBe("fast");
+
+      setAiProviderConfigForTests({ cloudOcr: "off" });
+      expect(() => resolveOcrWorkerQuality({ quality: "cloud" })).toThrow(/Cloud OCR/i);
+    } finally {
+      env.AI_PROVIDER = provider;
+      setAiProviderConfigForTests({});
+      vi.unstubAllEnvs();
     }
   });
 });

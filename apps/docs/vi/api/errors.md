@@ -52,6 +52,12 @@ Bất kỳ mã 4xx nào khác sẽ quay về `BAD_REQUEST`, và bất kỳ mã 5
 
 Một route có thể đặt mã cụ thể hơn, khi đó phản hồi sẽ mang mã đó thay thế. Ví dụ, một công cụ không thể chạy vì thiếu gói AI sẽ trả về một mã riêng của tính năng. Các mã đó được mô tả cùng với tính năng phát sinh ra chúng.
 
+## Tính khả dụng của dịch vụ {#service-codes}
+
+| `code` | Trạng thái | Cần làm gì |
+|--------|--------|------------|
+| `SERVICE_DRAINING` | 503 | Bộ điều khiển nhàn rỗi tùy chọn đang chuẩn bị dừng máy chủ. Hãy chờ khoảng thời gian trong `Retry-After` trước khi thử lại. |
+
 ## Xác thực và quyền truy cập {#auth-codes}
 
 | `code` | Trạng thái | Cần làm gì |

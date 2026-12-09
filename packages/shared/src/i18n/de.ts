@@ -2243,6 +2243,13 @@ export const de: TranslationKeys = {
         "Schnelles OCR unterstützt Koreanisch nicht. Installieren Sie das Paket für präzises OCR und wählen Sie Ausgewogen oder Beste Qualität.",
       fastArabicUnsupported:
         "Schnelles OCR unterstützt Arabisch nicht. Installieren Sie das Paket für präzises OCR und wählen Sie Ausgewogen oder Beste Qualität.",
+      qualityCloud: "Cloud (KI-Anbieter)",
+      fastKoreanCloudHint:
+        "Schnelles OCR unterstützt kein Koreanisch. Bitte Cloud (KI-Anbieter) auswählen.",
+      fastArabicCloudHint:
+        "Schnelles OCR unterstützt kein Arabisch. Bitte Cloud (KI-Anbieter) auswählen.",
+      providerDataNotice:
+        "Dateien werden zur Verarbeitung an den konfigurierten KI-Anbieter gesendet.",
       language: "Sprache",
       autoDetect: "Automatisch erkennen",
       extractedText: "Extrahierter Text",
@@ -5309,6 +5316,7 @@ export const de: TranslationKeys = {
       usage: "Nutzung",
       apiKeys: "API-Schlüssel",
       aiFeatures: "AI-Funktionen",
+      aiProvider: "KI-Anbieter",
       tools: "Werkzeuge",
       about: "Info",
     },
@@ -5467,7 +5475,7 @@ export const de: TranslationKeys = {
       googleAccount: "Google-Konto",
       googleEmail: "Google-E-Mail-Adresse",
       googleAccountTaken: "Dieser Benutzername oder diese Google-Adresse wird bereits verwendet.",
-      googleEmailInvalid: "Gib eine gültige Google-E-Mail-Adresse ein.",
+      googleEmailInvalid: "Geben Sie eine gültige Google-E-Mail-Adresse ein.",
       disableGoogleAccount: "Google-Zugriff deaktivieren",
       enableGoogleAccount: "Google-Zugriff aktivieren",
       heading: "Personen",
@@ -5737,6 +5745,47 @@ export const de: TranslationKeys = {
       auditRetentionDays: "Aufbewahrung von Audit-Protokollen (Tage)",
       auditRetentionDaysDesc:
         "Wie lange Audit-Protokolleinträge aufbewahrt werden. 0 = unbegrenzt. Standard: unbegrenzt.",
+    },
+    aiProvider: {
+      heading: "KI-Anbieter",
+      description:
+        "Konfigurieren Sie den OpenAI-kompatiblen Endpunkt, den API-Schlüssel, die Modelle, Cloud-OCR und generative Bildwerkzeuge.",
+      loadFailed: "Einstellungen des KI-Anbieters konnten nicht geladen werden.",
+      baseUrlLabel: "Basis-URL",
+      baseUrlDescription: "HTTPS-Endpunkt für eine OpenAI-kompatible API.",
+      baseUrlPlaceholder: "https://api.openai.com/v1",
+      apiKeyLabel: "API-Schlüssel",
+      apiKeyDescription:
+        "API-Schlüssel werden außerhalb der App als Secrets eingebunden. Hier werden nur Schlüsselnamen angezeigt.",
+      apiKeyDefault: "Standard (erster eingebundener Schlüssel)",
+      noKeysWarning:
+        "Auf diesem Server sind keine API-Schlüssel eingebunden. Binden Sie ein Schlüssel-Secret ein, um externe KI-Anfragen zu aktivieren.",
+      modelsHeading: "Modelle",
+      refreshModels: "Modelle aktualisieren",
+      refreshingModels: "Modelle werden geladen...",
+      modelsLoadFailed:
+        "Modelle konnten nicht vom Anbieter abgerufen werden. Der Endpunkt unterstützt möglicherweise keine Modellliste; Modell-IDs können weiterhin manuell eingegeben werden.",
+      customModelOption: "Benutzerdefinierte Modell-ID",
+      transcriptionModelLabel: "Transkriptionsmodell",
+      visionModelLabel: "Vision-Modell (Cloud-OCR)",
+      imageModelLabel: "Bildmodell",
+      imageQualityLabel: "Bildqualität",
+      imageQualityDescription: "Qualitätsstufe für externe Bildbearbeitungsanfragen.",
+      imageQualityLow: "Niedrig",
+      imageQualityMedium: "Mittel",
+      imageQualityHigh: "Hoch",
+      cloudOcrLabel: "Cloud-OCR",
+      cloudOcrDescription: "OCR-Werkzeugen erlauben, das konfigurierte Vision-Modell zu verwenden.",
+      cloudOcrOff: "Aus",
+      cloudOcrOptional: "Als Option angeboten",
+      cloudOcrDefault: "Standard für OCR",
+      imageToolsHeading: "Generative Bildwerkzeuge",
+      imageToolsWarning:
+        "Diese Werkzeuge arbeiten generativ: Der KI-Anbieter zeichnet das Bild neu, sodass feine Details, Text und Gesichter verändert werden können. Hochgeladene Dateien werden an den konfigurierten KI-Anbieter gesendet.",
+      resetDefaults: "Auf Standard zurücksetzen",
+      saveButton: "Speichern",
+      saveSuccess: "Einstellungen des KI-Anbieters gespeichert.",
+      saveFailed: "Einstellungen des KI-Anbieters konnten nicht gespeichert werden.",
     },
     aiFeatures: {
       title: "AI-Funktionen",
@@ -6214,6 +6263,8 @@ export const de: TranslationKeys = {
       BROWSER_CRASHED: "Der Browser ist beim Rendern abgestürzt. Versuchen Sie es erneut.",
       BROWSER_NOT_AVAILABLE:
         "Der Browser, den dieses Werkzeug benötigt, ist derzeit nicht verfügbar. Versuchen Sie es gleich noch einmal, oder bitten Sie Ihren Server-Administrator, die Browser-Installation zu prüfen.",
+      CONTENT_POLICY_REJECTED:
+        "Dieses Bild konnte nicht verarbeitet werden, da der KI-Anbieter es gemäß seiner Inhaltsrichtlinie abgelehnt hat. Versuchen Sie es mit einem anderen Bild oder einer anderen Eingabe.",
       DECODED_DATA_NOT_TEXT:
         "Dieses Base64 ergibt Binärdaten statt Text und kann hier nicht angezeigt werden. Prüfen Sie, ob Sie Base64 für einen Textwert eingefügt haben, und versuchen Sie es erneut.",
       DEPENDENCY_VALIDATION_FAILED:
@@ -6445,6 +6496,8 @@ export const de: TranslationKeys = {
     aiStatusQueued: "AI-Funktion zur Installation vorgemerkt",
     aiStatusInstalling: "AI-Funktion wird installiert",
     needsAdmin: "Admin nötig",
+    generativeAiBadge: "Generative KI",
+    generativeAiTooltip: "Verarbeitung durch den KI-Anbieter; Details können sich ändern",
   },
   appLayout: {
     mobileNavTools: "Werkzeuge",
@@ -6657,6 +6710,10 @@ export const de: TranslationKeys = {
   privacyPolicy: {
     openAiTranscription:
       "Die Werkzeuge „Audio transkribieren“ und „Automatische Untertitel“ senden Audiodaten zur Transkription an OpenAI.",
+    openAiCloudOcr:
+      "Cloud-OCR sendet Bilder und PDF-Seiten zur Texterkennung an den konfigurierten KI-Anbieter.",
+    openAiImageTools:
+      "Aktivierte generative KI-Bildwerkzeuge senden Bilder zur Bearbeitung an den konfigurierten KI-Anbieter.",
     lastUpdated: "Zuletzt aktualisiert: 24. Juni 2026",
     overview: {
       heading: "Überblick",

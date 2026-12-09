@@ -9052,10 +9052,16 @@ paths:
                 type: object
                 required:
                   - authEnabled
+                  - aiProvider
                   - ssoEnforced
                 properties:
                   authEnabled:
                     type: boolean
+                  aiProvider:
+                    type: string
+                    enum:
+                      - local
+                      - openai
                   oidcEnabled:
                     type: boolean
                   oidcProviderName:
@@ -9076,6 +9082,7 @@ paths:
                     type: boolean
               example:
                 authEnabled: true
+                aiProvider: local
                 ssoEnforced: false
   /api/v1/jobs/{jobId}:
     get:

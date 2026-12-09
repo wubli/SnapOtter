@@ -89,6 +89,8 @@ export function ToolCard({
     (ICON_MAP[tool.icon] as React.ComponentType<{ className?: string }>) ?? FileImage;
 
   const aiProvider = useSettingsStore((s) => s.aiProvider);
+  const openAiImageTools = useSettingsStore((s) => s.openAiImageTools);
+  const isGenerativeAi = aiProvider === "openai" && openAiImageTools.includes(tool.id);
   const isAiTool =
     aiProvider === "local" && (PYTHON_SIDECAR_TOOLS as readonly string[]).includes(tool.id);
   const bundles = useFeaturesStore((s) => s.bundles);
@@ -119,6 +121,16 @@ export function ToolCard({
       }}
     >
       {getSectionName(t, section, section)}
+    </span>
+  ) : null;
+
+  const generativeAiBadge = isGenerativeAi ? (
+    <span
+      data-testid={`generative-ai-badge-${tool.id}`}
+      title={t.toolCard.generativeAiTooltip}
+      className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 font-medium shrink-0"
+    >
+      {t.toolCard.generativeAiBadge}
     </span>
   ) : null;
 
@@ -173,6 +185,7 @@ export function ToolCard({
               {getToolName(t, tool.id, tool.name)}
             </span>
             {sectionBadge}
+            {generativeAiBadge}
             {tool.experimental && (
               <span className="text-[10px] px-1.5 py-0.5 rounded bg-primary-subtle text-primary-ink font-medium">
                 {t.common.experimental}
@@ -212,6 +225,7 @@ export function ToolCard({
         {getToolName(t, tool.id, tool.name)}
       </span>
       {sectionBadge}
+      {generativeAiBadge}
       {tool.experimental && (
         <span className="text-[10px] px-1.5 py-0.5 rounded bg-primary-subtle text-primary-ink font-medium">
           {t.common.experimental}

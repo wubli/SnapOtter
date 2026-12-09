@@ -52,6 +52,12 @@ Qualquer outro 4xx recorre a `BAD_REQUEST`, e qualquer outro 5xx a `INTERNAL_ERR
 
 Uma rota pode definir um código mais específico, e então a resposta traz esse código no lugar. Por exemplo, uma ferramenta que não pode ser executada porque seu pacote de IA está ausente retorna um código específico do recurso. Esses códigos são descritos junto com o recurso que os gera.
 
+## Disponibilidade do serviço {#service-codes}
+
+| `code` | Status | O que fazer |
+|--------|--------|------------|
+| `SERVICE_DRAINING` | 503 | O controlador de inatividade opcional está preparando o servidor para parar. Aguarde o intervalo em `Retry-After` antes de tentar novamente. |
+
 ## Autenticação e acesso {#auth-codes}
 
 | `code` | Status | O que fazer |

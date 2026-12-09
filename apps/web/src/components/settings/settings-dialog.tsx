@@ -82,8 +82,11 @@ import { OtterLogo } from "../common/otter-logo";
 import { AdminInstallFeedbackCard } from "../feedback/admin-install-feedback-card";
 import { FeedbackDialog } from "../feedback/feedback-dialog";
 import { AiFeaturesSection } from "./ai-features-section";
+import { AiProviderSection } from "./ai-provider-section";
 import { TwoFactorSettings } from "./two-factor-settings";
 import { UsageSection } from "./usage-section";
+
+export { AiProviderSection };
 
 interface SettingsDialogProps {
   open: boolean;
@@ -113,6 +116,7 @@ type Section =
   | "usage"
   | "api-keys"
   | "ai-features"
+  | "ai-provider"
   | "tools"
   | "about";
 
@@ -184,6 +188,12 @@ function useNavItems() {
         requiredPermission: "features:manage",
       },
       {
+        id: "ai-provider",
+        label: t.settings.nav.aiProvider,
+        icon: Sparkles,
+        requiredPermission: "settings:write",
+      },
+      {
         id: "tools",
         label: t.settings.nav.tools,
         icon: Wrench,
@@ -209,6 +219,7 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
 
   const visibleNavItems = NAV_ITEMS.filter((item) => {
     if (item.id === "ai-features" && aiProvider === "openai") return false;
+    if (item.id === "ai-provider" && aiProvider !== "openai") return false;
     const permitted =
       (!item.requiredPermission || hasPermission(item.requiredPermission)) &&
       (!item.requiredPermissions || item.requiredPermissions.every((p) => hasPermission(p))) &&
@@ -256,6 +267,10 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
     [markDirty],
   );
   const markToolsDirty = useCallback((dirty: boolean) => markDirty("tools", dirty), [markDirty]);
+  const markAiProviderDirty = useCallback(
+    (dirty: boolean) => markDirty("ai-provider", dirty),
+    [markDirty],
+  );
 
   const sectionIsDirty = dirtySections.has(activeSection);
 
@@ -423,6 +438,12 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
           {activeSection === "usage" && <UsageSection />}
           {activeSection === "api-keys" && <ApiKeysSection />}
           {activeSection === "ai-features" && <AiFeaturesSection onNavigate={requestClose} />}
+          {activeSection === "ai-provider" && (
+            <AiProviderSection
+              onDirtyChange={markAiProviderDirty}
+              saveHandlerRef={saveHandlerRef}
+            />
+          )}
           {activeSection === "tools" && (
             <ToolsSection onDirtyChange={markToolsDirty} saveHandlerRef={saveHandlerRef} />
           )}
@@ -503,6 +524,12 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
           {activeSection === "usage" && <UsageSection />}
           {activeSection === "api-keys" && <ApiKeysSection />}
           {activeSection === "ai-features" && <AiFeaturesSection onNavigate={requestClose} />}
+          {activeSection === "ai-provider" && (
+            <AiProviderSection
+              onDirtyChange={markAiProviderDirty}
+              saveHandlerRef={saveHandlerRef}
+            />
+          )}
           {activeSection === "tools" && (
             <ToolsSection onDirtyChange={markToolsDirty} saveHandlerRef={saveHandlerRef} />
           )}

@@ -52,6 +52,12 @@ Cualquier otro 4xx recurre a `BAD_REQUEST`, y cualquier otro 5xx a `INTERNAL_ERR
 
 Una ruta puede definir un código más específico, y entonces la respuesta lleva ese código en su lugar. Por ejemplo, una herramienta que no puede ejecutarse porque falta su paquete de IA devuelve un código propio de la función. Esos códigos se describen junto con la función que los genera.
 
+## Disponibilidad del servicio {#service-codes}
+
+| `code` | Estado | Qué hacer |
+|--------|--------|------------|
+| `SERVICE_DRAINING` | 503 | El controlador de inactividad opcional está preparando el servidor para detenerse. Espere el intervalo indicado en `Retry-After` antes de volver a intentarlo. |
+
 ## Autenticación y acceso {#auth-codes}
 
 | `code` | Estado | Qué hacer |

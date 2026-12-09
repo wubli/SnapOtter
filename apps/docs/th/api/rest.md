@@ -1,8 +1,8 @@
 ---
 description: "เอกสารอ้างอิง REST API ฉบับสมบูรณ์ เอนด์พอยต์ของเครื่องมือ การประมวลผลแบบแบตช์ ไปป์ไลน์ คลังไฟล์ การยืนยันตัวตน ทีม และการดำเนินงานของผู้ดูแลระบบ"
-i18n_source_hash: aaf2dd713e34
+i18n_source_hash: 49420b99566c
 i18n_provenance: human
-i18n_output_hash: ddd19067de38
+i18n_output_hash: f31dbaed8cd7
 i18n_hash_version: 2
 ---
 
@@ -102,7 +102,7 @@ curl -X POST http://localhost:1349/api/v1/tools/image/resize \
 
 เมื่อเปิดใช้งาน MFA สำหรับผู้ใช้ `POST /api/auth/login` จะคืนค่า `{"requiresMfa":true,"mfaToken":"..."}` แทนโทเคนเซสชัน ส่ง `mfaToken` นั้นพร้อมรหัส TOTP หรือรหัสกู้คืนไปยัง `/api/auth/mfa/complete`
 
-`GET /api/v1/config/auth` ส่งคืน `authEnabled` และ `ssoEnforced` ในทุก instance OIDC จะเพิ่ม `oidcEnabled`, `oidcProviderName` (เป็น null เมื่อไม่ได้ตั้งค่า) และ `oidcLoginUrl` เฉพาะเมื่อเปิดใช้ OIDC SAML จะเพิ่ม `samlEnabled`, `samlProviderName` และ `samlLoginUrl` เฉพาะเมื่อเปิดใช้ SAML และได้รับสิทธิ์แล้ว `defaultCredentialsActive` จะมีเฉพาะเมื่อเปิดใช้การยืนยันตัวตน `ssoEnforced` ยังคงเป็น false เว้นแต่ instance จะได้รับสิทธิ์ให้บังคับใช้ SSO
+`GET /api/v1/config/auth` ส่งคืน `authEnabled`, `aiProvider` (`"local"` หรือ `"openai"`) และ `ssoEnforced` ในทุก instance OIDC จะเพิ่ม `oidcEnabled`, `oidcProviderName` (เป็น null เมื่อไม่ได้ตั้งค่า) และ `oidcLoginUrl` เฉพาะเมื่อเปิดใช้ OIDC SAML จะเพิ่ม `samlEnabled`, `samlProviderName` และ `samlLoginUrl` เฉพาะเมื่อเปิดใช้ SAML และได้รับสิทธิ์แล้ว `defaultCredentialsActive` จะมีเฉพาะเมื่อเปิดใช้การยืนยันตัวตน `ssoEnforced` ยังคงเป็น false เว้นแต่ instance จะได้รับสิทธิ์ให้บังคับใช้ SSO
 
 ### สิทธิ์ {#permissions}
 

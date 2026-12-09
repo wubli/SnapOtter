@@ -52,6 +52,12 @@ Diğer tüm 4xx durumları `BAD_REQUEST` koduna, diğer tüm 5xx durumları ise 
 
 Bir rota daha özel bir kod belirleyebilir; bu durumda yanıt o kodu taşır. Örneğin AI paketi eksik olduğu için çalışamayan bir araç, özelliğe özgü bir kod döndürür. Bu kodlar, onları üreten özellikle birlikte açıklanır.
 
+## Hizmet kullanılabilirliği {#service-codes}
+
+| `code` | Durum | Yapılacak |
+|--------|--------|------------|
+| `SERVICE_DRAINING` | 503 | İsteğe bağlı boşta kalma denetleyicisi sunucuyu durdurmaya hazırlıyor. Yeniden denemeden önce `Retry-After` içindeki süre kadar bekleyin. |
+
 ## Kimlik doğrulama ve erişim {#auth-codes}
 
 | `code` | Durum | Yapılacak |

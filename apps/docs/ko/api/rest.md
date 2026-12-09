@@ -1,8 +1,8 @@
 ---
 description: "전체 REST API 레퍼런스. 도구 엔드포인트, 배치 처리, 파이프라인, 파일 라이브러리, 인증, 팀, 관리 작업."
-i18n_source_hash: aaf2dd713e34
+i18n_source_hash: 49420b99566c
 i18n_provenance: human
-i18n_output_hash: 8160fc2ede66
+i18n_output_hash: 3c9750618bd4
 i18n_hash_version: 2
 ---
 
@@ -102,7 +102,7 @@ curl -X POST http://localhost:1349/api/v1/tools/image/resize \
 
 사용자에 대해 MFA가 활성화되면 `POST /api/auth/login`는 세션 토큰 대신 `{"requiresMfa":true,"mfaToken":"..."}`를 반환합니다. 해당 `mfaToken`와 함께 TOTP 또는 복구 코드를 `/api/auth/mfa/complete`로 전송하세요.
 
-`GET /api/v1/config/auth`는 모든 인스턴스에서 `authEnabled`와 `ssoEnforced`를 반환합니다. OIDC는 OIDC가 활성화된 경우에만 `oidcEnabled`, `oidcProviderName`(설정되지 않으면 null), `oidcLoginUrl`을 추가합니다. SAML은 SAML이 활성화되고 라이선스가 있는 경우에만 `samlEnabled`, `samlProviderName`, `samlLoginUrl`을 추가합니다. `defaultCredentialsActive`는 인증이 활성화된 경우에만 포함됩니다. `ssoEnforced`는 인스턴스에 SSO 강제 적용 라이선스가 없으면 false로 유지됩니다.
+`GET /api/v1/config/auth`는 모든 인스턴스에서 `authEnabled`, `aiProvider`(`"local"` 또는 `"openai"`), `ssoEnforced`를 반환합니다. OIDC는 OIDC가 활성화된 경우에만 `oidcEnabled`, `oidcProviderName`(설정되지 않으면 null), `oidcLoginUrl`을 추가합니다. SAML은 SAML이 활성화되고 라이선스가 있는 경우에만 `samlEnabled`, `samlProviderName`, `samlLoginUrl`을 추가합니다. `defaultCredentialsActive`는 인증이 활성화된 경우에만 포함됩니다. `ssoEnforced`는 인스턴스에 SSO 강제 적용 라이선스가 없으면 false로 유지됩니다.
 
 ### 권한 {#permissions}
 

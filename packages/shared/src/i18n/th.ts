@@ -2190,6 +2190,10 @@ export const th: TranslationKeys = {
         "ปรับคอนทราสต์เฉพาะจุดก่อนการรู้จำ แบบเร็วจะใช้โดยตรง ส่วนแบบสมดุลและดีที่สุดจะเก็บไว้เฉพาะเมื่อคะแนนที่ปรับเทียบแล้วทำให้ผลลัพธ์ดีขึ้น",
       fastKoreanUnsupported: "OCR แบบเร็วไม่รองรับภาษาเกาหลี ติดตั้งแพ็ก OCR แบบแม่นยำแล้วเลือกสมดุลหรือดีที่สุด",
       fastArabicUnsupported: "OCR แบบเร็วไม่รองรับภาษาอาหรับ ติดตั้งแพ็ก OCR แบบแม่นยำแล้วเลือกสมดุลหรือดีที่สุด",
+      qualityCloud: "คลาวด์ (ผู้ให้บริการ AI)",
+      fastKoreanCloudHint: "OCR แบบเร็วไม่รองรับภาษาเกาหลี กรุณาใช้คลาวด์ (ผู้ให้บริการ AI) แทน",
+      fastArabicCloudHint: "OCR แบบเร็วไม่รองรับภาษาอาหรับ กรุณาใช้คลาวด์ (ผู้ให้บริการ AI) แทน",
+      providerDataNotice: "ไฟล์จะถูกส่งไปยังผู้ให้บริการ AI ที่ตั้งค่าไว้เพื่อประมวลผล",
       language: "ภาษา",
       autoDetect: "ตรวจจับอัตโนมัติ",
       extractedText: "ข้อความที่แยกได้",
@@ -5205,6 +5209,7 @@ export const th: TranslationKeys = {
       usage: "การใช้งาน",
       apiKeys: "คีย์ API",
       aiFeatures: "ฟีเจอร์ AI",
+      aiProvider: "ผู้ให้บริการ AI",
       tools: "เครื่องมือ",
       about: "เกี่ยวกับ",
     },
@@ -5603,6 +5608,45 @@ export const th: TranslationKeys = {
       jobsRetentionDaysDesc: "ระยะเวลาเก็บรักษาข้อมูลงาน 0 = เก็บตลอด ค่าเริ่มต้น: 30 วัน",
       auditRetentionDays: "ระยะเวลาเก็บบันทึกตรวจสอบ (วัน)",
       auditRetentionDaysDesc: "ระยะเวลาเก็บรักษารายการบันทึกตรวจสอบ 0 = เก็บตลอด ค่าเริ่มต้น: เก็บตลอด",
+    },
+    aiProvider: {
+      heading: "ผู้ให้บริการ AI",
+      description:
+        "ตั้งค่าปลายทางระยะไกลที่เข้ากันได้กับ OpenAI, คีย์ API, โมเดล, Cloud OCR และเครื่องมือภาพเชิงสร้างสรรค์",
+      loadFailed: "ไม่สามารถโหลดการตั้งค่าผู้ให้บริการ AI ได้",
+      baseUrlLabel: "URL หลัก",
+      baseUrlDescription: "ปลายทาง HTTPS สำหรับ API ที่เข้ากันได้กับ OpenAI",
+      baseUrlPlaceholder: "https://api.openai.com/v1",
+      apiKeyLabel: "คีย์ API",
+      apiKeyDescription: "คีย์ API ถูกเมานต์เป็นความลับภายนอกแอป แสดงเฉพาะชื่อคีย์ที่นี่เท่านั้น",
+      apiKeyDefault: "ค่าเริ่มต้น (คีย์แรกที่เมานต์)",
+      noKeysWarning: "ไม่มีคีย์ API ที่เมานต์ไว้บนเซิร์ฟเวอร์นี้ กรุณาเมานต์ความลับของคีย์เพื่อเปิดใช้งานคำขอ AI ระยะไกล",
+      modelsHeading: "โมเดล",
+      refreshModels: "รีเฟรชโมเดล",
+      refreshingModels: "กำลังโหลดโมเดล...",
+      modelsLoadFailed:
+        "ไม่สามารถดึงรายการโมเดลจากผู้ให้บริการได้ ปลายทางอาจไม่รองรับการแสดงรายการโมเดล คุณยังคงกรอกรหัสโมเดลด้วยตนเองได้",
+      customModelOption: "รหัสโมเดลกำหนดเอง",
+      transcriptionModelLabel: "โมเดลถอดเสียง",
+      visionModelLabel: "โมเดลวิชัน (Cloud OCR)",
+      imageModelLabel: "โมเดลภาพ",
+      imageQualityLabel: "คุณภาพภาพ",
+      imageQualityDescription: "ระดับคุณภาพที่ส่งสำหรับคำขอแก้ไขภาพระยะไกล",
+      imageQualityLow: "ต่ำ",
+      imageQualityMedium: "ปานกลาง",
+      imageQualityHigh: "สูง",
+      cloudOcrLabel: "Cloud OCR",
+      cloudOcrDescription: "อนุญาตให้เครื่องมือ OCR ใช้โมเดลวิชันที่ตั้งค่าไว้",
+      cloudOcrOff: "ปิด",
+      cloudOcrOptional: "เสนอเป็นตัวเลือก",
+      cloudOcrDefault: "ค่าเริ่มต้นสำหรับ OCR",
+      imageToolsHeading: "เครื่องมือภาพเชิงสร้างสรรค์",
+      imageToolsWarning:
+        "เครื่องมือเหล่านี้เป็นแบบสร้างสรรค์: ผู้ให้บริการ AI จะวาดภาพขึ้นใหม่ ดังนั้นรายละเอียดเล็กน้อย ข้อความ และใบหน้าอาจเปลี่ยนแปลงได้ ไฟล์ที่อัปโหลดจะถูกส่งไปยังผู้ให้บริการ AI ที่ตั้งค่าไว้",
+      resetDefaults: "รีเซ็ตเป็นค่าเริ่มต้น",
+      saveButton: "บันทึก",
+      saveSuccess: "บันทึกการตั้งค่าผู้ให้บริการ AI แล้ว",
+      saveFailed: "บันทึกการตั้งค่าผู้ให้บริการ AI ไม่สำเร็จ",
     },
     aiFeatures: {
       title: "ฟีเจอร์ AI",
@@ -6049,6 +6093,8 @@ export const th: TranslationKeys = {
       BROWSER_CRASHED: "เบราว์เซอร์ขัดข้องระหว่างเรนเดอร์ ลองอีกครั้ง",
       BROWSER_NOT_AVAILABLE:
         "เบราว์เซอร์ที่เครื่องมือนี้ต้องใช้ยังไม่พร้อมใช้งานในขณะนี้ ลองอีกครั้งในอีกสักครู่ หรือขอให้ผู้ดูแลเซิร์ฟเวอร์ตรวจสอบการติดตั้งเบราว์เซอร์",
+      CONTENT_POLICY_REJECTED:
+        "ไม่สามารถประมวลผลรูปภาพนี้ได้เนื่องจากผู้ให้บริการ AI ปฏิเสธตามนโยบายความปลอดภัยของเนื้อหา ลองใช้รูปภาพหรือคำสั่งอื่น",
       DECODED_DATA_NOT_TEXT:
         "Base64 นี้ถอดรหัสได้เป็นข้อมูลไบนารี ไม่ใช่ข้อความ จึงแสดงที่นี่ไม่ได้ ตรวจสอบว่าคุณวาง Base64 ของค่าข้อความ แล้วลองอีกครั้ง",
       DEPENDENCY_VALIDATION_FAILED:
@@ -6221,6 +6267,8 @@ export const th: TranslationKeys = {
     aiStatusQueued: "ฟีเจอร์ AI อยู่ในคิวรอติดตั้ง",
     aiStatusInstalling: "กำลังติดตั้งฟีเจอร์ AI",
     needsAdmin: "ต้องใช้ผู้ดูแลระบบ",
+    generativeAiBadge: "AI เชิงสร้างสรรค์",
+    generativeAiTooltip: "ประมวลผลโดยผู้ให้บริการ AI รายละเอียดอาจเปลี่ยนแปลงได้",
   },
   appLayout: {
     mobileNavTools: "เครื่องมือ",
@@ -6428,6 +6476,8 @@ export const th: TranslationKeys = {
   },
   privacyPolicy: {
     openAiTranscription: "เครื่องมือถอดเสียงและคำบรรยายอัตโนมัติส่งเสียงไปยัง OpenAI เพื่อถอดเป็นข้อความ",
+    openAiCloudOcr: "Cloud OCR ส่งภาพและหน้า PDF ไปยังผู้ให้บริการ AI ที่ตั้งค่าไว้เพื่อรู้จำข้อความ",
+    openAiImageTools: "เครื่องมือภาพ AI เชิงสร้างสรรค์ที่เปิดใช้งานจะส่งภาพไปยังผู้ให้บริการ AI ที่ตั้งค่าไว้เพื่อแก้ไข",
     lastUpdated: "อัปเดตล่าสุด: 24 มิถุนายน 2026",
     overview: {
       heading: "ภาพรวม",

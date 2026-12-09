@@ -52,6 +52,12 @@ Toute autre erreur 4xx retombe sur `BAD_REQUEST`, et toute autre erreur 5xx sur 
 
 Une route peut définir un code plus précis, et la réponse porte alors ce code à la place. Par exemple, un outil qui ne peut pas s'exécuter parce que son bundle d'IA est absent renvoie un code propre à la fonctionnalité. Ces codes sont décrits avec la fonctionnalité qui les déclenche.
 
+## Disponibilité du service {#service-codes}
+
+| `code` | Statut | Que faire |
+|--------|--------|------------|
+| `SERVICE_DRAINING` | 503 | Le contrôleur d'inactivité optionnel prépare l'arrêt du serveur. Attendez le délai indiqué dans `Retry-After` avant de réessayer. |
+
 ## Authentification et accès {#auth-codes}
 
 | `code` | Statut | Que faire |

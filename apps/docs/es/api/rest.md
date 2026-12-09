@@ -1,8 +1,8 @@
 ---
 description: "Referencia completa de la API REST. Endpoints de herramientas, procesamiento por lotes, pipelines, biblioteca de archivos, autenticación, equipos y operaciones de administración."
-i18n_source_hash: aaf2dd713e34
+i18n_source_hash: 49420b99566c
 i18n_provenance: human
-i18n_output_hash: 85411dc10152
+i18n_output_hash: 92a8d6c55032
 i18n_hash_version: 2
 ---
 
@@ -102,7 +102,7 @@ Las claves llevan el prefijo `si_` y se almacenan como hashes scrypt; la clave e
 
 Cuando MFA está habilitado para un usuario, `POST /api/auth/login` devuelve `{"requiresMfa":true,"mfaToken":"..."}` en lugar de un token de sesión. Envía ese `mfaToken` junto con un código TOTP o de recuperación a `/api/auth/mfa/complete`.
 
-`GET /api/v1/config/auth` devuelve `authEnabled` y `ssoEnforced` en todas las instancias. OIDC añade `oidcEnabled`, `oidcProviderName` (null si no se define) y `oidcLoginUrl` solo cuando OIDC está habilitado. SAML añade `samlEnabled`, `samlProviderName` y `samlLoginUrl` solo cuando SAML está habilitado y tiene licencia. `defaultCredentialsActive` solo está presente cuando la autenticación está habilitada. `ssoEnforced` permanece en false salvo que la instancia tenga licencia para la aplicación de SSO.
+`GET /api/v1/config/auth` devuelve `authEnabled`, `aiProvider` (`"local"` o `"openai"`) y `ssoEnforced` en todas las instancias. OIDC añade `oidcEnabled`, `oidcProviderName` (null si no se define) y `oidcLoginUrl` solo cuando OIDC está habilitado. SAML añade `samlEnabled`, `samlProviderName` y `samlLoginUrl` solo cuando SAML está habilitado y tiene licencia. `defaultCredentialsActive` solo está presente cuando la autenticación está habilitada. `ssoEnforced` permanece en false salvo que la instancia tenga licencia para la aplicación de SSO.
 
 ### Permisos {#permissions}
 

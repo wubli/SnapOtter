@@ -8902,7 +8902,7 @@ paths:
       description: |
         Check whether authentication is enabled on this instance and which sign-in methods the login page should offer. Public endpoint used by the frontend to determine the login flow.
 
-        `authEnabled` and `ssoEnforced` are always present. The OIDC keys (`oidcEnabled`, `oidcProviderName`, `oidcLoginUrl`) appear only when OIDC is enabled, and `oidcProviderName` is null when no provider name is set. The SAML keys (`samlEnabled`, `samlProviderName`, `samlLoginUrl`) appear only when SAML is enabled and licensed. `defaultCredentialsActive` appears only when authentication is enabled. `ssoEnforced` is false unless the instance is licensed for SSO enforcement.
+        `authEnabled`, `aiProvider`, and `ssoEnforced` are always present. `aiProvider` is `"local"` or `"openai"` depending on `AI_PROVIDER`. The OIDC keys (`oidcEnabled`, `oidcProviderName`, `oidcLoginUrl`) appear only when OIDC is enabled, and `oidcProviderName` is null when no provider name is set. The SAML keys (`samlEnabled`, `samlProviderName`, `samlLoginUrl`) appear only when SAML is enabled and licensed. `defaultCredentialsActive` appears only when authentication is enabled. `ssoEnforced` is false unless the instance is licensed for SSO enforcement.
       security: []
       responses:
         "200":
@@ -8913,10 +8913,16 @@ paths:
                 type: object
                 required:
                   - authEnabled
+                  - aiProvider
                   - ssoEnforced
                 properties:
                   authEnabled:
                     type: boolean
+                  aiProvider:
+                    type: string
+                    enum:
+                      - local
+                      - openai
                   oidcEnabled:
                     type: boolean
                   oidcProviderName:
@@ -8937,6 +8943,7 @@ paths:
                     type: boolean
               example:
                 authEnabled: true
+                aiProvider: local
                 ssoEnforced: false
 
   /api/v1/jobs/{jobId}:

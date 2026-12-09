@@ -28,6 +28,7 @@ import {
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Crop } from "react-image-crop";
 import { Link, useLocation, useParams } from "react-router";
+import { AiProviderNotice } from "@/components/common/ai-provider-notice";
 import { BeforeAfterSlider } from "@/components/common/before-after-slider";
 import { BottomSheet } from "@/components/common/bottom-sheet";
 import { Dropzone } from "@/components/common/dropzone";
@@ -447,6 +448,9 @@ function ToolPageContent({
   const registryEntry = useMemo(() => (tool ? getToolRegistryEntry(tool.id) : undefined), [tool]);
   const docsUrl = useMemo(() => (tool ? toolDocsUrl(tool) : null), [tool]);
   const aiProvider = useSettingsStore((s) => s.aiProvider);
+  const openAiImageTools = useSettingsStore((s) => s.openAiImageTools);
+  const isGenerativeAi =
+    aiProvider === "openai" && Boolean(toolId && openAiImageTools.includes(toolId));
   const deploymentDisabled = useSettingsStore((s) =>
     toolId ? s.deploymentDisabledTools.includes(toolId) : false,
   );
@@ -1747,6 +1751,7 @@ function ToolPageContent({
 
         <div className="space-y-2">
           <h3 className="text-sm font-medium text-muted-foreground">{t.common.settings}</h3>
+          {isGenerativeAi && <AiProviderNotice />}
           {canReorder && hasMultiple && (
             <p className="text-xs text-muted-foreground">{t.dropzone.reorderHint}</p>
           )}
@@ -1837,6 +1842,7 @@ function ToolPageContent({
                 bulkModalOpen={bulkModalOpen}
                 onBulkModalOpenChange={handleBulkModalOpenChange}
                 justInstalled={justInstalled}
+                isGenerativeAi={isGenerativeAi}
               />
             </div>
           </div>
@@ -1877,9 +1883,20 @@ function ToolPageContent({
             <div className="p-2 rounded-lg bg-primary text-primary-foreground">
               <IconComponent className="h-5 w-5" />
             </div>
-            <h1 className="font-semibold text-lg text-foreground flex-1">
-              {getToolName(t, tool.id, tool.name)}
-            </h1>
+            <div className="flex-1 min-w-0 flex flex-wrap items-center gap-2">
+              <h1 className="font-semibold text-lg text-foreground">
+                {getToolName(t, tool.id, tool.name)}
+              </h1>
+              {isGenerativeAi && (
+                <span
+                  data-testid="generative-ai-badge"
+                  title={t.toolCard.generativeAiTooltip}
+                  className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 font-medium shrink-0"
+                >
+                  {t.toolCard.generativeAiBadge}
+                </span>
+              )}
+            </div>
             {docsUrl && <ToolDocsLink url={docsUrl} label={t.toolPage.docsLink} />}
             <button
               type="button"
@@ -1978,6 +1995,7 @@ function ToolPageContent({
               bulkModalOpen={bulkModalOpen}
               onBulkModalOpenChange={handleBulkModalOpenChange}
               justInstalled={justInstalled}
+              isGenerativeAi={isGenerativeAi}
             />
           </div>
         </div>
@@ -2019,9 +2037,20 @@ function ToolPageContent({
               <div className="p-2 rounded-lg bg-primary text-primary-foreground">
                 <IconComponent className="h-5 w-5" />
               </div>
-              <h1 className="font-semibold text-lg text-foreground">
-                {getToolName(t, tool.id, tool.name)}
-              </h1>
+              <div className="min-w-0 flex-1">
+                <h1 className="font-semibold text-lg text-foreground">
+                  {getToolName(t, tool.id, tool.name)}
+                </h1>
+                {isGenerativeAi && (
+                  <span
+                    data-testid="generative-ai-badge"
+                    title={t.toolCard.generativeAiTooltip}
+                    className="inline-block mt-0.5 text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 font-medium"
+                  >
+                    {t.toolCard.generativeAiBadge}
+                  </span>
+                )}
+              </div>
               {docsUrl && <ToolDocsLink url={docsUrl} label={t.toolPage.docsLink} />}
             </div>
 

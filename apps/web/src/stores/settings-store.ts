@@ -44,6 +44,9 @@ interface SettingsState {
   disabledTools: string[];
   deploymentDisabledTools: string[];
   aiProvider: "local" | "openai";
+  cloudOcrAvailable: boolean;
+  cloudOcrDefault: boolean;
+  openAiImageTools: string[];
   experimentalEnabled: boolean;
   defaultToolView: "sidebar" | "fullscreen";
   defaultTheme: Theme;
@@ -55,6 +58,8 @@ interface SettingsState {
   loaded: boolean;
   loadError: boolean;
   fetch: () => Promise<void>;
+  /** Force a fresh settings fetch (e.g. after an admin saves AI provider settings). */
+  refetch: () => Promise<void>;
   /** Merge one key into the cached payload after a successful write, so a
    * component can hide immediately without refetching. */
   setSetting: (key: string, value: string) => void;
@@ -73,57 +78,17 @@ const VALID_THEMES = new Set(["light", "dark", "system"]);
 // network load.
 let inFlight: Promise<void> | null = null;
 
-export const useSettingsStore = create<SettingsState>((set, get) => ({
-  settings: {},
-  disabledTools: [],
-  deploymentDisabledTools: [],
-  aiProvider: "local",
-  experimentalEnabled: false,
-  defaultToolView: "sidebar",
-  defaultTheme: "light",
-  hideSponsor: readLocalHideSponsor(),
-  instanceHasProcessed: false,
-  loaded: false,
-  loadError: false,
-
-  setSetting: (key, value) => {
-    set((state) => ({ settings: { ...state.settings, [key]: value } }));
-  },
-
-  setHideSponsor: (value) => {
-    set({ hideSponsor: value });
-    writeLocalHideSponsor(value);
-    // Cosmetic and offline-tolerant: a failed write keeps the local value
-    // rather than turning into a retry loop.
-    void apiPut("/v1/preferences", { [HIDE_SPONSOR_PREFERENCE_KEY]: value }).catch(() => {});
-  },
-
-  loadHideSponsor: async () => {
-    if (hideSponsorLoadStarted) return;
-    hideSponsorLoadStarted = true;
-    try {
-      const data = await apiGet<{ preferences: Record<string, unknown> }>("/v1/preferences");
-      const raw = data.preferences?.[HIDE_SPONSOR_PREFERENCE_KEY];
-      if (typeof raw === "boolean") {
-        set({ hideSponsor: raw });
-        writeLocalHideSponsor(raw);
-      }
-    } catch {
-      // No account preference (no-auth or offline): the browser value stands.
-      hideSponsorLoadStarted = false;
-    }
-  },
-
-  fetch: async () => {
-    if (get().loaded && !get().loadError) return;
-    if (inFlight) return inFlight;
-
-    inFlight = (async () => {
+export const useSettingsStore = create<SettingsState>((set, get) => {
+  const runFetch = async (): Promise<void> => {
+    const request = (async () => {
       try {
         const data = await apiGet<{
           settings: Record<string, string>;
           deploymentDisabledTools?: string[];
           aiProvider?: "openai";
+          cloudOcrAvailable?: boolean;
+          cloudOcrDefault?: boolean;
+          openAiImageTools?: string[];
         }>("/v1/settings");
 
         const defaultTheme = VALID_THEMES.has(data.settings.defaultTheme)
@@ -135,6 +100,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
           disabledTools: parseStringArray(data.settings.disabledTools),
           deploymentDisabledTools: data.deploymentDisabledTools ?? [],
           aiProvider: data.aiProvider ?? "local",
+          cloudOcrAvailable: Boolean(data.cloudOcrAvailable),
+          cloudOcrDefault: Boolean(data.cloudOcrDefault),
+          openAiImageTools: Array.isArray(data.openAiImageTools) ? data.openAiImageTools : [],
           experimentalEnabled: data.settings.enableExperimentalTools === "true",
           defaultToolView:
             data.settings.defaultToolView === "fullscreen" ? "fullscreen" : "sidebar",
@@ -148,15 +116,23 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       } catch {
         // Tool access can be granted independently of permission to read settings.
         // Load the public deployment policy so these users still see availability and
-        // the transcription data-transfer notice.
+        // the provider data-transfer notices.
         try {
           const response = await fetch(appUrl("/api/v1/config/ai"));
           if (response.ok) {
-            const data: { aiProvider?: "openai"; deploymentDisabledTools?: string[] } =
-              await response.json();
+            const data: {
+              aiProvider?: "openai";
+              deploymentDisabledTools?: string[];
+              cloudOcrAvailable?: boolean;
+              cloudOcrDefault?: boolean;
+              openAiImageTools?: string[];
+            } = await response.json();
             set({
               aiProvider: data.aiProvider ?? "local",
               deploymentDisabledTools: data.deploymentDisabledTools ?? [],
+              cloudOcrAvailable: Boolean(data.cloudOcrAvailable),
+              cloudOcrDefault: Boolean(data.cloudOcrDefault),
+              openAiImageTools: Array.isArray(data.openAiImageTools) ? data.openAiImageTools : [],
             });
           }
         } catch {}
@@ -164,10 +140,67 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       }
     })();
 
+    inFlight = request;
     try {
-      await inFlight;
+      await request;
     } finally {
-      inFlight = null;
+      if (inFlight === request) inFlight = null;
     }
-  },
-}));
+  };
+
+  return {
+    settings: {},
+    disabledTools: [],
+    deploymentDisabledTools: [],
+    aiProvider: "local",
+    cloudOcrAvailable: false,
+    cloudOcrDefault: false,
+    openAiImageTools: [],
+    experimentalEnabled: false,
+    defaultToolView: "sidebar",
+    defaultTheme: "light",
+    hideSponsor: readLocalHideSponsor(),
+    instanceHasProcessed: false,
+    loaded: false,
+    loadError: false,
+
+    setSetting: (key, value) => {
+      set((state) => ({ settings: { ...state.settings, [key]: value } }));
+    },
+
+    setHideSponsor: (value) => {
+      set({ hideSponsor: value });
+      writeLocalHideSponsor(value);
+      // Cosmetic and offline-tolerant: a failed write keeps the local value
+      // rather than turning into a retry loop.
+      void apiPut("/v1/preferences", { [HIDE_SPONSOR_PREFERENCE_KEY]: value }).catch(() => {});
+    },
+
+    loadHideSponsor: async () => {
+      if (hideSponsorLoadStarted) return;
+      hideSponsorLoadStarted = true;
+      try {
+        const data = await apiGet<{ preferences: Record<string, unknown> }>("/v1/preferences");
+        const raw = data.preferences?.[HIDE_SPONSOR_PREFERENCE_KEY];
+        if (typeof raw === "boolean") {
+          set({ hideSponsor: raw });
+          writeLocalHideSponsor(raw);
+        }
+      } catch {
+        // No account preference (no-auth or offline): the browser value stands.
+        hideSponsorLoadStarted = false;
+      }
+    },
+
+    fetch: async () => {
+      if (get().loaded && !get().loadError) return;
+      if (inFlight) return inFlight;
+      return runFetch();
+    },
+
+    refetch: async () => {
+      if (inFlight) await inFlight;
+      return runFetch();
+    },
+  };
+});

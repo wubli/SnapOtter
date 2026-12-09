@@ -2225,6 +2225,12 @@ export const vi: TranslationKeys = {
         "OCR Nhanh không hỗ trợ tiếng Hàn. Hãy cài đặt gói OCR Chính xác rồi chọn Cân bằng hoặc Tốt nhất.",
       fastArabicUnsupported:
         "OCR Nhanh không hỗ trợ tiếng Ả Rập. Hãy cài đặt gói OCR Chính xác rồi chọn Cân bằng hoặc Tốt nhất.",
+      qualityCloud: "Đám mây (nhà cung cấp AI)",
+      fastKoreanCloudHint:
+        "OCR nhanh không hỗ trợ tiếng Hàn. Hãy dùng Đám mây (nhà cung cấp AI) thay thế.",
+      fastArabicCloudHint:
+        "OCR nhanh không hỗ trợ tiếng Ả Rập. Hãy dùng Đám mây (nhà cung cấp AI) thay thế.",
+      providerDataNotice: "Tệp được gửi đến nhà cung cấp AI đã cấu hình để xử lý.",
       language: "Ngôn ngữ",
       autoDetect: "Tự động nhận diện",
       extractedText: "Văn bản trích xuất",
@@ -5267,6 +5273,7 @@ export const vi: TranslationKeys = {
       usage: "Sử dụng",
       apiKeys: "Khóa API",
       aiFeatures: "Tính năng AI",
+      aiProvider: "Nhà cung cấp AI",
       tools: "Công cụ",
       about: "Giới thiệu",
     },
@@ -5681,6 +5688,47 @@ export const vi: TranslationKeys = {
       auditRetentionDays: "Lưu giữ nhật ký kiểm tra (ngày)",
       auditRetentionDaysDesc:
         "Thời gian giữ các mục nhật ký kiểm tra. 0 = giữ mãi. Mặc định: vĩnh viễn.",
+    },
+    aiProvider: {
+      heading: "Nhà cung cấp AI",
+      description:
+        "Cấu hình điểm cuối từ xa tương thích OpenAI, khóa API, mô hình, Cloud OCR và các công cụ hình ảnh tạo sinh.",
+      loadFailed: "Không thể tải cài đặt nhà cung cấp AI.",
+      baseUrlLabel: "URL cơ sở",
+      baseUrlDescription: "Điểm cuối HTTPS cho API tương thích OpenAI.",
+      baseUrlPlaceholder: "https://api.openai.com/v1",
+      apiKeyLabel: "Khóa API",
+      apiKeyDescription:
+        "Khóa API được gắn dưới dạng bí mật bên ngoài ứng dụng. Chỉ tên khóa được hiển thị tại đây.",
+      apiKeyDefault: "Mặc định (khóa đầu tiên được gắn)",
+      noKeysWarning:
+        "Chưa có khóa API nào được gắn trên máy chủ này. Hãy gắn bí mật khóa để bật các yêu cầu AI từ xa.",
+      modelsHeading: "Mô hình",
+      refreshModels: "Làm mới mô hình",
+      refreshingModels: "Đang tải mô hình...",
+      modelsLoadFailed:
+        "Không thể liệt kê mô hình từ nhà cung cấp. Điểm cuối có thể không hỗ trợ liệt kê mô hình; bạn vẫn có thể nhập ID mô hình thủ công.",
+      customModelOption: "ID mô hình tùy chỉnh",
+      transcriptionModelLabel: "Mô hình chép lời",
+      visionModelLabel: "Mô hình thị giác (Cloud OCR)",
+      imageModelLabel: "Mô hình hình ảnh",
+      imageQualityLabel: "Chất lượng hình ảnh",
+      imageQualityDescription: "Mức chất lượng gửi cho các yêu cầu chỉnh sửa ảnh từ xa.",
+      imageQualityLow: "Thấp",
+      imageQualityMedium: "Trung bình",
+      imageQualityHigh: "Cao",
+      cloudOcrLabel: "Cloud OCR",
+      cloudOcrDescription: "Cho phép các công cụ OCR sử dụng mô hình thị giác đã cấu hình.",
+      cloudOcrOff: "Tắt",
+      cloudOcrOptional: "Cung cấp dưới dạng tùy chọn",
+      cloudOcrDefault: "Mặc định cho OCR",
+      imageToolsHeading: "Công cụ hình ảnh tạo sinh",
+      imageToolsWarning:
+        "Các công cụ này là tạo sinh: nhà cung cấp AI sẽ vẽ lại hình ảnh nên chi tiết nhỏ, văn bản và khuôn mặt có thể thay đổi. Tệp tải lên được gửi đến nhà cung cấp AI đã cấu hình.",
+      resetDefaults: "Đặt lại mặc định",
+      saveButton: "Lưu",
+      saveSuccess: "Đã lưu cài đặt nhà cung cấp AI.",
+      saveFailed: "Lưu cài đặt nhà cung cấp AI thất bại.",
     },
     aiFeatures: {
       title: "Tính năng AI",
@@ -6140,6 +6188,8 @@ export const vi: TranslationKeys = {
       BROWSER_CRASHED: "Trình duyệt đã gặp sự cố khi kết xuất. Hãy thử lại.",
       BROWSER_NOT_AVAILABLE:
         "Trình duyệt mà công cụ này cần hiện không khả dụng. Hãy thử lại sau giây lát hoặc nhờ quản trị viên máy chủ kiểm tra bản cài trình duyệt.",
+      CONTENT_POLICY_REJECTED:
+        "Không thể xử lý hình ảnh này vì nhà cung cấp AI đã từ chối theo chính sách an toàn nội dung của họ. Hãy thử hình ảnh hoặc câu lệnh khác.",
       DECODED_DATA_NOT_TEXT:
         "Base64 này giải mã ra dữ liệu nhị phân, không phải văn bản, nên không thể hiển thị ở đây. Hãy kiểm tra xem bạn đã dán Base64 của một giá trị văn bản chưa, rồi thử lại.",
       DEPENDENCY_VALIDATION_FAILED:
@@ -6347,6 +6397,8 @@ export const vi: TranslationKeys = {
     aiStatusQueued: "Tính năng AI đang chờ cài đặt",
     aiStatusInstalling: "Đang cài đặt tính năng AI",
     needsAdmin: "Cần quản trị viên",
+    generativeAiBadge: "AI tạo sinh",
+    generativeAiTooltip: "Được xử lý bởi nhà cung cấp AI; chi tiết có thể thay đổi",
   },
   appLayout: {
     mobileNavTools: "Công cụ",
@@ -6556,6 +6608,10 @@ export const vi: TranslationKeys = {
   privacyPolicy: {
     openAiTranscription:
       "Công cụ chép lời âm thanh và tạo phụ đề tự động gửi âm thanh đến OpenAI để chép lời.",
+    openAiCloudOcr:
+      "Cloud OCR gửi hình ảnh và trang PDF đến nhà cung cấp AI đã cấu hình để nhận dạng văn bản.",
+    openAiImageTools:
+      "Các công cụ hình ảnh AI tạo sinh đã bật gửi hình ảnh đến nhà cung cấp AI đã cấu hình để chỉnh sửa.",
     lastUpdated: "Cập nhật lần cuối: ngày 24 tháng 6 năm 2026",
     overview: {
       heading: "Tổng quan",

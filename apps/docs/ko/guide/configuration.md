@@ -26,6 +26,8 @@ i18n_hash_version: 2
 | `LOG_LEVEL` | `info` | 로그 상세 수준입니다. 다음 중 하나입니다: `fatal`, `error`, `warn`, `info`, `debug`, `trace`. |
 | `TRUST_PROXY` | `loopback,linklocal,uniquelocal` | `X-Forwarded-For`를 통해 클라이언트 IP를 지정할 수 있는 피어를 정합니다. 기본값은 사설 네트워크 피어만 신뢰하므로, Docker 네트워크나 LAN에 있는 리버스 프록시는 신뢰하고 공개 클라이언트가 위조한 헤더는 신뢰하지 않습니다. `true`는 직접 관리하는 프록시가 공개 주소 앞단에 있을 때만 설정하세요. |
 | `SNAPOTTER_ANALYTICS_DEFAULT` | `on` | `off`로 설정하면 새 인스턴스가 "Anonymous Product Analytics"가 꺼진 상태로 시작하여 첫 부팅부터 아무것도 전송하지 않습니다. 이 변수는 아직 아무도 값을 선택하지 않았을 때만 해당 설정을 채웁니다. 관리자나 이 변수에 의해 설정이 한 번 저장되면 변수를 바꿔도 아무 효과가 없습니다. 관리자는 여전히 Settings > System > Privacy에서 분석을 켤 수 있습니다. |
+| `SNAPOTTER_IDLE_TOKEN_FILE` | (unset) | 선택적 유휴 컨트롤러용 공유 베어러 토큰이 들어 있는 읽기 가능한 파일 경로입니다. 설정하면 `127.0.0.1:13491`의 별도 리스너에서 유휴 상태 확인과 드레인(drain) 명령이 활성화됩니다. 같은 인스턴스의 컨트롤러와 함께 사용하고 리스너를 비공개로 유지하세요. |
+| `GOOGLE_WAKE_USER_MANAGEMENT` | `false` | 웨이크(wake) 지원 배포에서 Google 로그인에 대한 관리자 승인을 활성화합니다. 이메일 연결이 활성화되고 계정 자동 생성이 비활성화된 Google OIDC가 필요합니다. |
 
 ### 인증 {#authentication}
 
@@ -110,6 +112,9 @@ i18n_hash_version: 2
 | `MAX_WORKSPACE_SIZE_GB` | `0` (무제한) | 워크스페이스의 업로드와 저장된 결과를 합친 크기의 상한(GB)입니다. 이를 넘으면 `FILE_MAX_AGE_HOURS` 후에 파일이 만료될 때까지 업로드와 도구 요청이 503을 받습니다. 0으로 설정하면 무제한이며, 로컬 스토리지는 디스크 여유 공간이 0.5 GB 미만이 되면 여전히 503으로 쓰기를 거부합니다. 배포 이미지는 `0`을 사용하고, 소스 빌드는 10에서 시작합니다. |
 | `MAX_WORKER_THREADS` | `0` (자동) | 이미지 처리에 사용하는 최대 워커 스레드 수입니다. 0으로 설정하면 사용 가능한 CPU 코어 수에 따라 자동으로 정합니다. |
 | `PROCESSING_TIMEOUT_S` | `0` (제한 없음) | AI 도구를 실행하는 Python 사이드카에 대한 각 호출의 시간 제한(초)입니다. 0으로 설정하면 제한이 없습니다. 이미지, PDF, 미디어 작업에는 상한을 두지 않으며, 이는 `JOB_TIMEOUT_FAST_S`와 `JOB_TIMEOUT_LONG_S`가 담당합니다. |
+| `AI_PROVIDER` | `local` | AI 도구를 로컬에서 실행하거나 `openai`로 설정하여 음성 도구, 선택적 Cloud OCR 및 관리자가 활성화한 이미지 도구에 OpenAI 호환 공급자를 사용합니다. OpenAI 모드는 기본 Fast OCR을 유지하고 로컬에 설치된 AI 모델이 필요한 다른 모든 도구를 비활성화합니다. |
+| `OPENAI_API_KEY` | empty | `AI_PROVIDER=openai`일 때 사용하는 서버 측 OpenAI API 자격 증명입니다. 마운트된 Docker 시크릿에서 불러오려면 `OPENAI_API_KEY_FILE`을 설정하세요. 관리자에게 `openai`라는 이름의 키로 제공됩니다. |
+| `AI_KEYS_DIR` | (unset) | `AI_PROVIDER=openai`용 이름 지정 API 키 디렉터리입니다. 소문자, 숫자, 하이픈(최대 32자)으로 된 이름의 읽기 가능한 각 파일은 관리자가 설정 > AI 공급자에서 해당 이름으로 선택할 수 있는 키가 되며, OpenAI 호환 기본 URL, 모델, Cloud OCR 및 생성형 이미지 도구와 함께 설정됩니다. 키는 컨테이너 시작 시 읽히며 데이터베이스나 브라우저로 전달되지 않습니다. |
 | `AI_SIDECAR_IDLE_TIMEOUT` | `600` | Python AI 사이드카와 정확한 OCR 런타임이 유휴 상태로 있다가 종료하여 메모리를 해제하기까지의 시간(초)입니다(웜 상태에서 각각 약 1.3 GB와 0.7 GB). 문서 도구용 Python 프로세스도 같은 시간을 따릅니다. 각각 다음 요청 때 다시 시작되므로, 유휴 종료 후 첫 호출에는 라이브러리 시작 비용으로 몇 초가 걸립니다. 0으로 설정하면 계속 실행 상태로 유지됩니다. 기본값은 `AI_SESSION_IDLE_TIMEOUT`과 같으므로, 로드된 모델이 해당 설정보다 일찍 해제되지 않습니다. `AI_SESSION_IDLE_TIMEOUT`을 늘리면 이 값도 맞춰 늘리세요. |
 | `AI_SESSION_IDLE_TIMEOUT` | `0` (자동) | 로드된 AI 모델이 마지막 사용 후 사이드카에 캐시된 채로 남아 있는 시간(초)입니다. 자동은 600입니다. Python 사이드카가 읽으며, 이 사이드카는 `AI_SIDECAR_IDLE_TIMEOUT` 후 종료할 때 캐시된 모델도 모두 버립니다. |
 | `AI_SESSION_CACHE_BYTES` | `0` (자동) | 캐시된 AI 모델의 메모리 예산(바이트)입니다. 자동은 GPU 메모리의 40%이며, CPU 전용 호스트에서는 캐시를 전혀 하지 않습니다. CPU 호스트에서 모델을 RAM에 캐시하려면 이 값을 설정하고, GPU 호스트에서 캐시를 끄려면 1로 설정하세요. Python 사이드카가 읽습니다. |

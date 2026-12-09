@@ -2219,6 +2219,11 @@ export const es: TranslationKeys = {
         "El OCR rápido no admite coreano. Instala el paquete de OCR preciso y elige Equilibrado u Óptimo.",
       fastArabicUnsupported:
         "El OCR rápido no admite árabe. Instala el paquete de OCR preciso y elige Equilibrado u Óptimo.",
+      qualityCloud: "Nube (proveedor de IA)",
+      fastKoreanCloudHint: "OCR rápido no admite coreano. Usa Nube (proveedor de IA) en su lugar.",
+      fastArabicCloudHint: "OCR rápido no admite árabe. Usa Nube (proveedor de IA) en su lugar.",
+      providerDataNotice:
+        "Los archivos se envían al proveedor de IA configurado para su procesamiento.",
       language: "Idioma",
       autoDetect: "Detección automática",
       extractedText: "Texto extraído",
@@ -5275,6 +5280,7 @@ export const es: TranslationKeys = {
       usage: "Uso",
       apiKeys: "Claves API",
       aiFeatures: "Funciones de AI",
+      aiProvider: "Proveedor de IA",
       tools: "Herramientas",
       about: "Acerca de",
     },
@@ -5700,6 +5706,49 @@ export const es: TranslationKeys = {
       auditRetentionDays: "Retención del registro de auditoría (días)",
       auditRetentionDaysDesc:
         "Tiempo de conservación de entradas del registro de auditoría. 0 = conservar siempre. Predeterminado: siempre.",
+    },
+    aiProvider: {
+      heading: "Proveedor de IA",
+      description:
+        "Configura el punto de conexión remoto compatible con OpenAI, la clave API, los modelos, Cloud OCR y las herramientas de imagen generativa.",
+      loadFailed: "No se pudo cargar la configuración del proveedor de IA.",
+      baseUrlLabel: "URL base",
+      baseUrlDescription: "Punto de conexión HTTPS para una API compatible con OpenAI.",
+      baseUrlPlaceholder: "https://api.openai.com/v1",
+      apiKeyLabel: "Clave API",
+      apiKeyDescription:
+        "Las claves API se montan como secretos fuera de la aplicación. Aquí solo se muestran los nombres de las claves.",
+      apiKeyDefault: "Predeterminada (primera clave montada)",
+      noKeysWarning:
+        "No hay claves API montadas en este servidor. Monta un secreto de clave para habilitar las solicitudes de IA remotas.",
+      modelsHeading: "Modelos",
+      refreshModels: "Actualizar modelos",
+      refreshingModels: "Cargando modelos...",
+      modelsLoadFailed:
+        "No se pudieron listar los modelos del proveedor. Es posible que el punto de conexión no admita la lista de modelos; aún puedes escribir los ID manualmente.",
+      customModelOption: "ID de modelo personalizado",
+      transcriptionModelLabel: "Modelo de transcripción",
+      visionModelLabel: "Modelo de visión (Cloud OCR)",
+      imageModelLabel: "Modelo de imagen",
+      imageQualityLabel: "Calidad de imagen",
+      imageQualityDescription:
+        "Nivel de calidad enviado para solicitudes remotas de edición de imágenes.",
+      imageQualityLow: "Baja",
+      imageQualityMedium: "Media",
+      imageQualityHigh: "Alta",
+      cloudOcrLabel: "Cloud OCR",
+      cloudOcrDescription:
+        "Permitir que las herramientas de OCR usen el modelo de visión configurado.",
+      cloudOcrOff: "Desactivado",
+      cloudOcrOptional: "Ofrecido como opción",
+      cloudOcrDefault: "Predeterminado para OCR",
+      imageToolsHeading: "Herramientas de imagen generativa",
+      imageToolsWarning:
+        "Estas herramientas son generativas: el proveedor de IA vuelve a dibujar la imagen, por lo que pueden cambiar detalles finos, texto y rostros. Los archivos subidos se envían al proveedor de IA configurado.",
+      resetDefaults: "Restablecer valores predeterminados",
+      saveButton: "Guardar",
+      saveSuccess: "Configuración del proveedor de IA guardada.",
+      saveFailed: "No se pudo guardar la configuración del proveedor de IA.",
     },
     aiFeatures: {
       title: "Funciones de AI",
@@ -6171,6 +6220,8 @@ export const es: TranslationKeys = {
       BROWSER_CRASHED: "El navegador se bloqueó durante el renderizado. Inténtalo de nuevo.",
       BROWSER_NOT_AVAILABLE:
         "El navegador que necesita esta herramienta no está disponible en este momento. Vuelve a intentarlo en un momento o pide al administrador de tu servidor que revise la instalación del navegador.",
+      CONTENT_POLICY_REJECTED:
+        "No se pudo procesar esta imagen porque el proveedor de IA la rechazó según su política de seguridad de contenido. Pruebe con otra imagen o indicación.",
       DECODED_DATA_NOT_TEXT:
         "Este Base64 contiene datos binarios, no texto, así que no se puede mostrar aquí. Comprueba que has pegado Base64 de un valor de texto y vuelve a intentarlo.",
       DEPENDENCY_VALIDATION_FAILED:
@@ -6394,6 +6445,8 @@ export const es: TranslationKeys = {
     aiStatusQueued: "Función de AI en cola para instalación",
     aiStatusInstalling: "Instalando función de AI",
     needsAdmin: "Requiere admin",
+    generativeAiBadge: "IA generativa",
+    generativeAiTooltip: "Procesado por el proveedor de IA; los detalles pueden cambiar",
   },
   appLayout: {
     mobileNavTools: "Herramientas",
@@ -6606,6 +6659,10 @@ export const es: TranslationKeys = {
   privacyPolicy: {
     openAiTranscription:
       "Transcribir audio y Subtítulos automáticos envían el audio a OpenAI para transcribirlo.",
+    openAiCloudOcr:
+      "Cloud OCR envía imágenes y páginas PDF al proveedor de IA configurado para el reconocimiento de texto.",
+    openAiImageTools:
+      "Las herramientas de imagen con IA generativa habilitadas envían imágenes al proveedor de IA configurado para su edición.",
     lastUpdated: "Última actualización: 24 de junio de 2026",
     overview: {
       heading: "Resumen",

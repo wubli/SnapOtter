@@ -26,6 +26,8 @@ i18n_hash_version: 2
 | `LOG_LEVEL` | `info` | 日志详细程度。可选值：`fatal`、`error`、`warn`、`info`、`debug`、`trace`。 |
 | `TRUST_PROXY` | `loopback,linklocal,uniquelocal` | 哪些对端可以通过 `X-Forwarded-For` 设置客户端 IP。默认值只信任私有网络中的对端，因此 Docker 网络或局域网上的反向代理会被信任，而公网客户端伪造的请求头不会。仅当你控制的代理位于公网地址之前时，才设置 `true`。 |
 | `SNAPOTTER_ANALYTICS_DEFAULT` | `on` | 设为 `off` 可让新实例在关闭“匿名产品分析”的状态下启动，因此从首次启动起就不发送任何数据。它只在尚无人做出选择时填入该设置。一旦该设置已被保存（无论是由管理员还是由此变量保存），更改此变量都不再起作用；管理员仍可在 设置 > 系统 > 隐私 中重新开启分析。 |
+| `SNAPOTTER_IDLE_TOKEN_FILE` | (unset) | 包含可选空闲控制器共享 Bearer 令牌的可读文件路径。设置后会在 `127.0.0.1:13491` 的独立监听器上启用空闲检查和排空（drain）命令。请与同一实例上的控制器配合使用，并保持该监听器为私有。 |
+| `GOOGLE_WAKE_USER_MANAGEMENT` | `false` | 为支持唤醒（wake）的部署启用 Google 登录的管理员审批。需要已启用邮箱关联且禁用自动创建账户的 Google OIDC。 |
 
 ### 认证 {#authentication}
 
@@ -110,6 +112,9 @@ i18n_hash_version: 2
 | `MAX_WORKSPACE_SIZE_GB` | `0`（无限制） | 工作区中上传文件和已存储结果的总大小上限，单位为 GB。超过后，上传和工具请求会收到 503，直到文件在 `FILE_MAX_AGE_HOURS` 之后过期。设为 0 表示无限制；当磁盘可用空间不足 0.5 GB 时，本地存储仍会以 503 拒绝写入。发布的镜像默认为 `0`；从源码构建则从 10 开始。 |
 | `MAX_WORKER_THREADS` | `0`（自动） | 图像处理的最大工作线程数。设为 0 则根据可用 CPU 核心数自动检测。 |
 | `PROCESSING_TIMEOUT_S` | `0`（无限制） | 对运行 AI 工具的 Python sidecar 的每次调用的超时时间，单位为秒。设为 0 表示不设超时。它不限制图像、PDF 或媒体作业；这些由 `JOB_TIMEOUT_FAST_S` 和 `JOB_TIMEOUT_LONG_S` 负责。 |
+| `AI_PROVIDER` | `local` | 在本地运行 AI 工具，或设为 `openai` 以使用兼容 OpenAI 的提供商来运行语音工具、可选的 Cloud OCR 以及管理员启用的图像工具。OpenAI 模式会保留原生 Fast OCR，并禁用所有其他需要本地安装 AI 模型的工具。 |
+| `OPENAI_API_KEY` | empty | 当 `AI_PROVIDER=openai` 时的服务端 OpenAI API 凭据。设置 `OPENAI_API_KEY_FILE` 可从挂载的 Docker Secret 加载。它会以名称 `openai` 提供给管理员选择。 |
+| `AI_KEYS_DIR` | (unset) | `AI_PROVIDER=openai` 的命名 API 密钥目录。每个名称由小写字母、数字和短横线组成（最多 32 个字符）的可读文件都会成为一个密钥，管理员可在 设置 > AI 提供商 中按该名称选择，同时配置兼容 OpenAI 的基础 URL、模型、Cloud OCR 和生成式图像工具。密钥在容器启动时读取，绝不会进入数据库或浏览器。 |
 | `AI_SIDECAR_IDLE_TIMEOUT` | `600` | Python AI sidecar 和精确 OCR 运行时空闲多少秒后退出并释放内存（预热后分别约 1.3 GB 和 0.7 GB）。文档工具的 Python 进程使用相同的窗口。它们各自会在下一个请求到来时重新启动，因此空闲退出后的第一次调用需要承担几秒钟的库启动开销。设为 0 可让它们保持运行。默认值与 `AI_SESSION_IDLE_TIMEOUT` 一致，因此已加载的模型不会早于该设置规定的时间被释放。如果你调高 `AI_SESSION_IDLE_TIMEOUT`，请将此值也调高到相同数值。 |
 | `AI_SESSION_IDLE_TIMEOUT` | `0`（自动） | 已加载的 AI 模型在最后一次使用后保留在 sidecar 缓存中的秒数。自动值为 600。由 Python sidecar 读取，该 sidecar 在 `AI_SIDECAR_IDLE_TIMEOUT` 之后退出时也会丢弃所有缓存的模型。 |
 | `AI_SESSION_CACHE_BYTES` | `0`（自动） | 已缓存 AI 模型的内存预算，单位为字节。自动值为 GPU 内存的 40%，在仅有 CPU 的主机上则完全不缓存。在 CPU 主机上设置它可将模型缓存在内存中；在 GPU 主机上设为 1 可关闭缓存。由 Python sidecar 读取。 |

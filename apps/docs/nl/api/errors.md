@@ -52,6 +52,12 @@ Elke andere 4xx valt terug op `BAD_REQUEST` en elke andere 5xx op `INTERNAL_ERRO
 
 Een route kan een specifiekere code instellen, en dan bevat het antwoord die code. Een tool die niet kan draaien omdat de AI-bundel ontbreekt, geeft bijvoorbeeld een functiespecifieke code terug. Die codes worden beschreven bij de functie die ze geeft.
 
+## Beschikbaarheid van de service {#service-codes}
+
+| `code` | Status | Wat te doen |
+|--------|--------|------------|
+| `SERVICE_DRAINING` | 503 | De optionele idle-controller bereidt de server voor om te stoppen. Wacht het interval in `Retry-After` af voordat u het opnieuw probeert. |
+
 ## Authenticatie en toegang {#auth-codes}
 
 | `code` | Status | Wat te doen |

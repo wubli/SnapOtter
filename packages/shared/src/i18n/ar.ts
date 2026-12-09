@@ -2209,6 +2209,12 @@ export const ar: TranslationKeys = {
         "لا يدعم OCR السريع اللغة الكورية. ثبّت حزمة OCR الدقيقة واختر متوازن أو الأفضل.",
       fastArabicUnsupported:
         "لا يدعم OCR السريع اللغة العربية. ثبّت حزمة OCR الدقيقة واختر متوازن أو الأفضل.",
+      qualityCloud: "سحابي (مزود الذكاء الاصطناعي)",
+      fastKoreanCloudHint:
+        "لا يدعم OCR السريع اللغة الكورية. استخدم الوضع السحابي (مزود الذكاء الاصطناعي) بدلاً من ذلك.",
+      fastArabicCloudHint:
+        "لا يدعم OCR السريع اللغة العربية. استخدم الوضع السحابي (مزود الذكاء الاصطناعي) بدلاً من ذلك.",
+      providerDataNotice: "يتم إرسال الملفات إلى مزود الذكاء الاصطناعي المكوّن للمعالجة.",
       language: "اللغة",
       autoDetect: "اكتشاف تلقائي",
       extractedText: "النص المستخرج",
@@ -5240,6 +5246,7 @@ export const ar: TranslationKeys = {
       usage: "الاستخدام",
       apiKeys: "مفاتيح API",
       aiFeatures: "ميزات AI",
+      aiProvider: "مزود الذكاء الاصطناعي",
       tools: "الأدوات",
       about: "حول",
     },
@@ -5646,6 +5653,46 @@ export const ar: TranslationKeys = {
       auditRetentionDays: "مدة الاحتفاظ بسجل التدقيق (بالأيام)",
       auditRetentionDaysDesc:
         "مدة الاحتفاظ بإدخالات سجل التدقيق. 0 = الاحتفاظ للأبد. الافتراضي: للأبد.",
+    },
+    aiProvider: {
+      heading: "مزود الذكاء الاصطناعي",
+      description:
+        "تكوين نقطة النهاية البعيدة المتوافقة مع OpenAI ومفتاح API والنماذج وCloud OCR وأدوات الصور التوليدية.",
+      loadFailed: "تعذر تحميل إعدادات مزود الذكاء الاصطناعي.",
+      baseUrlLabel: "عنوان URL الأساسي",
+      baseUrlDescription: "نقطة نهاية HTTPS لواجهة برمجة تطبيقات متوافقة مع OpenAI.",
+      baseUrlPlaceholder: "https://api.openai.com/v1",
+      apiKeyLabel: "مفتاح API",
+      apiKeyDescription: "يتم تحميل مفاتيح API كأسرار خارج التطبيق. تُعرض أسماء المفاتيح فقط هنا.",
+      apiKeyDefault: "الافتراضي (أول مفتاح محمّل)",
+      noKeysWarning:
+        "لا توجد مفاتيح API محمّلة على هذا الخادم. قم بتحميل سر مفتاح لتمكين طلبات الذكاء الاصطناعي البعيدة.",
+      modelsHeading: "النماذج",
+      refreshModels: "تحديث النماذج",
+      refreshingModels: "جارٍ تحميل النماذج...",
+      modelsLoadFailed:
+        "تعذر جلب قائمة النماذج من المزود. قد لا تدعم نقطة النهاية سرد النماذج؛ لا يزال بإمكانك إدخال معرفات النماذج يدوياً.",
+      customModelOption: "معرف نموذج مخصص",
+      transcriptionModelLabel: "نموذج النسخ الصوتي",
+      visionModelLabel: "نموذج الرؤية (Cloud OCR)",
+      imageModelLabel: "نموذج الصور",
+      imageQualityLabel: "جودة الصورة",
+      imageQualityDescription: "مستوى الجودة المرسل لطلبات تحرير الصور البعيدة.",
+      imageQualityLow: "منخفضة",
+      imageQualityMedium: "متوسطة",
+      imageQualityHigh: "عالية",
+      cloudOcrLabel: "Cloud OCR",
+      cloudOcrDescription: "السماح لأدوات OCR باستخدام نموذج الرؤية المكوّن.",
+      cloudOcrOff: "إيقاف",
+      cloudOcrOptional: "متاح كخيار",
+      cloudOcrDefault: "افتراضي لـ OCR",
+      imageToolsHeading: "أدوات الصور التوليدية",
+      imageToolsWarning:
+        "هذه الأدوات توليدية: يعيد مزود الذكاء الاصطناعي رسم الصورة، لذا قد تتغير التفاصيل الدقيقة والنصوص والوجوه. تُرسل الملفات المرفوعة إلى مزود الذكاء الاصطناعي المكوّن.",
+      resetDefaults: "إعادة إلى الافتراضي",
+      saveButton: "حفظ",
+      saveSuccess: "تم حفظ إعدادات مزود الذكاء الاصطناعي.",
+      saveFailed: "فشل حفظ إعدادات مزود الذكاء الاصطناعي.",
     },
     aiFeatures: {
       title: "ميزات AI",
@@ -6100,6 +6147,8 @@ export const ar: TranslationKeys = {
       BROWSER_CRASHED: "تعطّل المتصفح أثناء العرض. حاول مرة أخرى.",
       BROWSER_NOT_AVAILABLE:
         "المتصفح الذي تحتاجه هذه الأداة غير متاح حاليًا. أعد المحاولة بعد قليل، أو اطلب من مسؤول الخادم التحقق من تثبيت المتصفح.",
+      CONTENT_POLICY_REJECTED:
+        "تعذّرت معالجة هذه الصورة لأن مزود الذكاء الاصطناعي رفضها بموجب سياسة أمان المحتوى الخاصة به. جرّب صورة أو مطالبة أخرى.",
       DECODED_DATA_NOT_TEXT:
         "يحتوي Base64 هذا على بيانات ثنائية وليس نصًا، لذا لا يمكن عرضه هنا. تحقق من أنك لصقت Base64 لقيمة نصية، ثم أعد المحاولة.",
       DEPENDENCY_VALIDATION_FAILED:
@@ -6298,6 +6347,8 @@ export const ar: TranslationKeys = {
     aiStatusQueued: "ميزة AI في قائمة انتظار التثبيت",
     aiStatusInstalling: "جارٍ تثبيت ميزة AI",
     needsAdmin: "تحتاج إلى مسؤول",
+    generativeAiBadge: "ذكاء اصطناعي توليدي",
+    generativeAiTooltip: "تتم المعالجة بواسطة مزود الذكاء الاصطناعي؛ قد تتغير التفاصيل",
   },
   appLayout: {
     mobileNavTools: "الأدوات",
@@ -6505,6 +6556,10 @@ export const ar: TranslationKeys = {
   },
   privacyPolicy: {
     openAiTranscription: "ترسل أداتا نسخ الصوت والترجمة التلقائية الصوت إلى OpenAI لتحويله إلى نص.",
+    openAiCloudOcr:
+      "يرسل Cloud OCR الصور وصفحات PDF إلى مزود الذكاء الاصطناعي المكوّن للتعرف على النصوص.",
+    openAiImageTools:
+      "ترسل أدوات الصور بالذكاء الاصطناعي التوليدي المفعّلة الصور إلى مزود الذكاء الاصطناعي المكوّن للتحرير.",
     lastUpdated: "آخر تحديث: 24 يونيو 2026",
     overview: {
       heading: "نظرة عامة",

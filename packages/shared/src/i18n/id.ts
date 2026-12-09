@@ -2226,6 +2226,12 @@ export const id: TranslationKeys = {
         "OCR Cepat tidak mendukung bahasa Korea. Instal paket OCR Akurat lalu pilih Seimbang atau Terbaik.",
       fastArabicUnsupported:
         "OCR Cepat tidak mendukung bahasa Arab. Instal paket OCR Akurat lalu pilih Seimbang atau Terbaik.",
+      qualityCloud: "Cloud (penyedia AI)",
+      fastKoreanCloudHint:
+        "OCR Cepat tidak mendukung bahasa Korea. Gunakan Cloud (penyedia AI) sebagai gantinya.",
+      fastArabicCloudHint:
+        "OCR Cepat tidak mendukung bahasa Arab. Gunakan Cloud (penyedia AI) sebagai gantinya.",
+      providerDataNotice: "File dikirim ke penyedia AI yang dikonfigurasi untuk diproses.",
       language: "Bahasa",
       autoDetect: "Deteksi otomatis",
       extractedText: "Teks yang Diekstrak",
@@ -5276,6 +5282,7 @@ export const id: TranslationKeys = {
       usage: "Penggunaan",
       apiKeys: "Kunci API",
       aiFeatures: "Fitur AI",
+      aiProvider: "Penyedia AI",
       tools: "Alat",
       about: "Tentang",
     },
@@ -5695,6 +5702,48 @@ export const id: TranslationKeys = {
       auditRetentionDays: "Retensi log audit (hari)",
       auditRetentionDaysDesc:
         "Berapa lama menyimpan entri log audit. 0 = simpan selamanya. Default: selamanya.",
+    },
+    aiProvider: {
+      heading: "Penyedia AI",
+      description:
+        "Konfigurasikan endpoint jarak jauh yang kompatibel dengan OpenAI, kunci API, model, Cloud OCR, dan alat gambar generatif.",
+      loadFailed: "Tidak dapat memuat pengaturan penyedia AI.",
+      baseUrlLabel: "URL Dasar",
+      baseUrlDescription: "Endpoint HTTPS untuk API yang kompatibel dengan OpenAI.",
+      baseUrlPlaceholder: "https://api.openai.com/v1",
+      apiKeyLabel: "Kunci API",
+      apiKeyDescription:
+        "Kunci API dipasang sebagai rahasia di luar aplikasi. Hanya nama kunci yang ditampilkan di sini.",
+      apiKeyDefault: "Default (kunci pertama yang dipasang)",
+      noKeysWarning:
+        "Tidak ada kunci API yang dipasang di server ini. Pasang rahasia kunci untuk mengaktifkan permintaan AI jarak jauh.",
+      modelsHeading: "Model",
+      refreshModels: "Muat ulang model",
+      refreshingModels: "Memuat model...",
+      modelsLoadFailed:
+        "Tidak dapat memuat daftar model dari penyedia. Endpoint mungkin tidak mendukung daftar model; Anda tetap dapat memasukkan ID model secara manual.",
+      customModelOption: "ID model kustom",
+      transcriptionModelLabel: "Model Transkripsi",
+      visionModelLabel: "Model Visi (Cloud OCR)",
+      imageModelLabel: "Model Gambar",
+      imageQualityLabel: "Kualitas Gambar",
+      imageQualityDescription:
+        "Tingkat kualitas yang dikirim untuk permintaan pengeditan gambar jarak jauh.",
+      imageQualityLow: "Rendah",
+      imageQualityMedium: "Sedang",
+      imageQualityHigh: "Tinggi",
+      cloudOcrLabel: "Cloud OCR",
+      cloudOcrDescription: "Izinkan alat OCR menggunakan model visi yang dikonfigurasi.",
+      cloudOcrOff: "Nonaktif",
+      cloudOcrOptional: "Ditawarkan sebagai opsi",
+      cloudOcrDefault: "Default untuk OCR",
+      imageToolsHeading: "Alat Gambar Generatif",
+      imageToolsWarning:
+        "Alat ini bersifat generatif: penyedia AI menggambar ulang gambar sehingga detail halus, teks, dan wajah dapat berubah. File yang diunggah dikirim ke penyedia AI yang dikonfigurasi.",
+      resetDefaults: "Atur ulang ke default",
+      saveButton: "Simpan",
+      saveSuccess: "Pengaturan penyedia AI disimpan.",
+      saveFailed: "Gagal menyimpan pengaturan penyedia AI.",
     },
     aiFeatures: {
       title: "Fitur AI",
@@ -6160,6 +6209,8 @@ export const id: TranslationKeys = {
       BROWSER_CRASHED: "Peramban mengalami crash saat merender. Coba lagi.",
       BROWSER_NOT_AVAILABLE:
         "Peramban yang dibutuhkan alat ini sedang tidak tersedia. Coba lagi sebentar lagi, atau minta admin server memeriksa pemasangan peramban.",
+      CONTENT_POLICY_REJECTED:
+        "Gambar ini tidak dapat diproses karena penyedia AI menolaknya berdasarkan kebijakan keamanan kontennya. Coba gambar atau perintah lain.",
       DECODED_DATA_NOT_TEXT:
         "Base64 ini berisi data biner, bukan teks, jadi tidak bisa ditampilkan di sini. Pastikan Anda menempelkan Base64 dari nilai teks, lalu coba lagi.",
       DEPENDENCY_VALIDATION_FAILED:
@@ -6368,6 +6419,8 @@ export const id: TranslationKeys = {
     aiStatusQueued: "Fitur AI dalam antrean instalasi",
     aiStatusInstalling: "Fitur AI sedang diinstal",
     needsAdmin: "Butuh admin",
+    generativeAiBadge: "AI Generatif",
+    generativeAiTooltip: "Diproses oleh penyedia AI; detail dapat berubah",
   },
   appLayout: {
     mobileNavTools: "Alat",
@@ -6578,6 +6631,10 @@ export const id: TranslationKeys = {
   privacyPolicy: {
     openAiTranscription:
       "Transkripsi Audio dan Subtitle Otomatis mengirim audio ke OpenAI untuk ditranskripsikan.",
+    openAiCloudOcr:
+      "Cloud OCR mengirim gambar dan halaman PDF ke penyedia AI yang dikonfigurasi untuk pengenalan teks.",
+    openAiImageTools:
+      "Alat gambar AI generatif yang diaktifkan mengirim gambar ke penyedia AI yang dikonfigurasi untuk diedit.",
     lastUpdated: "Terakhir diperbarui: 24 Juni 2026",
     overview: {
       heading: "Ikhtisar",

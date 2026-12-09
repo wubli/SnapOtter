@@ -233,29 +233,34 @@ function keyEnvName(name: string): string {
   return `SNAPOTTER_AI_KEY_${name.toUpperCase().replaceAll("-", "_")}`;
 }
 
+/** The single-key setup from before named keys: OPENAI_API_KEY(_FILE). */
+function legacyKey(source?: NodeJS.ProcessEnv): string | undefined {
+  return (source ? source.OPENAI_API_KEY : process.env.OPENAI_API_KEY)?.trim() || undefined;
+}
+
 /** Names of the keys mounted into this container, in a stable order. */
-export function listAiKeyNames(source: NodeJS.ProcessEnv = process.env): string[] {
+export function listAiKeyNames(source?: NodeJS.ProcessEnv): string[] {
+  const vars = source ?? process.env;
   const names = new Set<string>();
-  for (const raw of (source.SNAPOTTER_AI_KEY_NAMES ?? "").split(",")) {
+  for (const raw of (vars.SNAPOTTER_AI_KEY_NAMES ?? "").split(",")) {
     const name = raw.trim();
-    if (KEY_NAME_PATTERN.test(name) && source[keyEnvName(name)]?.trim()) names.add(name);
+    if (KEY_NAME_PATTERN.test(name) && vars[keyEnvName(name)]?.trim()) names.add(name);
   }
-  // The single-key setup from before named keys: OPENAI_API_KEY(_FILE).
-  if (!names.has("openai") && source.OPENAI_API_KEY?.trim()) names.add("openai");
+  if (!names.has("openai") && legacyKey(source)) names.add("openai");
   return [...names].sort();
 }
 
-function readKey(name: string, source: NodeJS.ProcessEnv): string | undefined {
-  const named = source[keyEnvName(name)]?.trim();
+function readKey(name: string, source?: NodeJS.ProcessEnv): string | undefined {
+  const named = (source ?? process.env)[keyEnvName(name)]?.trim();
   if (named) return named;
-  if (name === "openai") return source.OPENAI_API_KEY?.trim() || undefined;
+  if (name === "openai") return legacyKey(source);
   return undefined;
 }
 
 /** The key the current configuration selects, or null when none is mounted. */
 export function resolveSelectedAiKey(
   config: AiProviderConfig = snapshot,
-  source: NodeJS.ProcessEnv = process.env,
+  source?: NodeJS.ProcessEnv,
 ): { name: string; key: string } | null {
   const available = listAiKeyNames(source);
   const name = config.keyName && available.includes(config.keyName) ? config.keyName : available[0];

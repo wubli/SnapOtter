@@ -379,6 +379,11 @@ bootstrap_ai_venv() {
   if [ ! -d "$_bav_base" ]; then
     return 0
   fi
+  # A remote AI provider runs no local models, so it never needs the venv.
+  if [ "${AI_PROVIDER:-local}" = openai ]; then
+    unset _bav_base _bav_venv _bav_tmp
+    return 0
+  fi
   _bav_need=false
   # The non-root preflight in entrypoint.sh runs `mkdir -p` with
   # "$DD/ai/venv" before this function, so a first start on an empty volume

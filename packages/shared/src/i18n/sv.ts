@@ -2225,6 +2225,10 @@ export const sv: TranslationKeys = {
         "Snabb OCR stöder inte koreanska. Installera paketet för exakt OCR och välj Balanserad eller Bäst.",
       fastArabicUnsupported:
         "Snabb OCR stöder inte arabiska. Installera paketet för exakt OCR och välj Balanserad eller Bäst.",
+      qualityCloud: "Moln (AI-leverantör)",
+      fastKoreanCloudHint: "Snabb OCR stöder inte koreanska. Använd Moln (AI-leverantör) istället.",
+      fastArabicCloudHint: "Snabb OCR stöder inte arabiska. Använd Moln (AI-leverantör) istället.",
+      providerDataNotice: "Filer skickas till den konfigurerade AI-leverantören för bearbetning.",
       language: "Språk",
       autoDetect: "Automatisk detektion",
       extractedText: "Extraherad text",
@@ -5273,6 +5277,7 @@ export const sv: TranslationKeys = {
       usage: "Användning",
       apiKeys: "API-nycklar",
       aiFeatures: "AI-funktioner",
+      aiProvider: "AI-leverantör",
       tools: "Verktyg",
       about: "Om",
     },
@@ -5692,6 +5697,48 @@ export const sv: TranslationKeys = {
       auditRetentionDays: "Bevarande av granskningsloggar (dagar)",
       auditRetentionDaysDesc:
         "Hur länge granskningsloggposter behålls. 0 = behåll för alltid. Standard: för alltid.",
+    },
+    aiProvider: {
+      heading: "AI-leverantör",
+      description:
+        "Konfigurera den externa OpenAI-kompatibla slutpunkten, API-nyckeln, modeller, Cloud OCR och generativa bildverktyg.",
+      loadFailed: "Kunde inte läsa in inställningar för AI-leverantören.",
+      baseUrlLabel: "Bas-URL",
+      baseUrlDescription: "HTTPS-slutpunkt för ett OpenAI-kompatibelt API.",
+      baseUrlPlaceholder: "https://api.openai.com/v1",
+      apiKeyLabel: "API-nyckel",
+      apiKeyDescription:
+        "API-nycklar monteras som hemligheter utanför appen. Endast nyckelnamn visas här.",
+      apiKeyDefault: "Standard (första monterade nyckeln)",
+      noKeysWarning:
+        "Inga API-nycklar är monterade på denna server. Montera en nyckelhemlighet för att aktivera externa AI-anrop.",
+      modelsHeading: "Modeller",
+      refreshModels: "Uppdatera modeller",
+      refreshingModels: "Läser in modeller...",
+      modelsLoadFailed:
+        "Kunde inte lista modeller från leverantören. Slutpunkten kanske inte stöder modellistor; du kan fortfarande ange modell-ID manuellt.",
+      customModelOption: "Anpassat modell-ID",
+      transcriptionModelLabel: "Transkriberingsmodell",
+      visionModelLabel: "Visionsmodell (Cloud OCR)",
+      imageModelLabel: "Bildmodell",
+      imageQualityLabel: "Bildkvalitet",
+      imageQualityDescription:
+        "Kvalitetsnivå som skickas för externa bildredigeringsförfrågningar.",
+      imageQualityLow: "Låg",
+      imageQualityMedium: "Medel",
+      imageQualityHigh: "Hög",
+      cloudOcrLabel: "Cloud OCR",
+      cloudOcrDescription: "Tillåt OCR-verktyg att använda den konfigurerade visionsmodellen.",
+      cloudOcrOff: "Av",
+      cloudOcrOptional: "Erbjuds som alternativ",
+      cloudOcrDefault: "Standard för OCR",
+      imageToolsHeading: "Generativa bildverktyg",
+      imageToolsWarning:
+        "Dessa verktyg är generativa: AI-leverantören ritar om bilden, så fina detaljer, text och ansikten kan förändras. Uppladdade filer skickas till den konfigurerade AI-leverantören.",
+      resetDefaults: "Återställ standardvärden",
+      saveButton: "Spara",
+      saveSuccess: "Inställningar för AI-leverantören sparades.",
+      saveFailed: "Kunde inte spara inställningar för AI-leverantören.",
     },
     aiFeatures: {
       title: "AI-funktioner",
@@ -6154,6 +6201,8 @@ export const sv: TranslationKeys = {
       BROWSER_CRASHED: "Webbläsaren kraschade under renderingen. Försök igen.",
       BROWSER_NOT_AVAILABLE:
         "Webbläsaren som det här verktyget behöver är inte tillgänglig just nu. Försök igen om en stund, eller be serveradministratören att kontrollera webbläsarinstallationen.",
+      CONTENT_POLICY_REJECTED:
+        "Bilden kunde inte bearbetas eftersom AI-leverantören avvisade den enligt sin policy för innehållssäkerhet. Prova en annan bild eller prompt.",
       DECODED_DATA_NOT_TEXT:
         "Den här Base64-texten innehåller binärdata, inte text, så den kan inte visas här. Kontrollera att du klistrade in Base64 för ett textvärde och försök igen.",
       DEPENDENCY_VALIDATION_FAILED:
@@ -6366,6 +6415,8 @@ export const sv: TranslationKeys = {
     aiStatusQueued: "AI-funktionen väntar på installation",
     aiStatusInstalling: "AI-funktionen installeras",
     needsAdmin: "Admin krävs",
+    generativeAiBadge: "Generativ AI",
+    generativeAiTooltip: "Bearbetas av AI-leverantören; detaljer kan ändras",
   },
   appLayout: {
     mobileNavTools: "Verktyg",
@@ -6577,6 +6628,10 @@ export const sv: TranslationKeys = {
   privacyPolicy: {
     openAiTranscription:
       "Ljudtranskribering och automatiska undertexter skickar ljud till OpenAI för transkribering.",
+    openAiCloudOcr:
+      "Cloud OCR skickar bilder och PDF-sidor till den konfigurerade AI-leverantören för textigenkänning.",
+    openAiImageTools:
+      "Aktiverade generativa AI-bildverktyg skickar bilder till den konfigurerade AI-leverantören för redigering.",
     lastUpdated: "Senast uppdaterad: 24 juni 2026",
     overview: {
       heading: "Översikt",

@@ -1,8 +1,8 @@
 ---
 description: "Полный справочник REST API. Эндпоинты инструментов, пакетная обработка, конвейеры, файловая библиотека, аутентификация, команды и административные операции."
-i18n_source_hash: aaf2dd713e34
+i18n_source_hash: 49420b99566c
 i18n_provenance: human
-i18n_output_hash: 6e39f178e319
+i18n_output_hash: 51568ac5d4e6
 i18n_hash_version: 2
 ---
 
@@ -102,7 +102,7 @@ curl -X POST http://localhost:1349/api/v1/tools/image/resize \
 
 Когда для пользователя включён MFA, `POST /api/auth/login` возвращает `{"requiresMfa":true,"mfaToken":"..."}` вместо токена сессии. Отправьте этот `mfaToken` вместе с кодом TOTP или кодом восстановления на `/api/auth/mfa/complete`.
 
-`GET /api/v1/config/auth` возвращает `authEnabled` и `ssoEnforced` на каждом экземпляре. OIDC добавляет `oidcEnabled`, `oidcProviderName` (null, если не задано) и `oidcLoginUrl` только при включённом OIDC. SAML добавляет `samlEnabled`, `samlProviderName` и `samlLoginUrl` только при включённом и лицензированном SAML. `defaultCredentialsActive` присутствует только при включённой аутентификации. `ssoEnforced` остаётся false, если экземпляр не лицензирован для принудительного SSO.
+`GET /api/v1/config/auth` возвращает `authEnabled`, `aiProvider` (`"local"` или `"openai"`) и `ssoEnforced` на каждом экземпляре. OIDC добавляет `oidcEnabled`, `oidcProviderName` (null, если не задано) и `oidcLoginUrl` только при включённом OIDC. SAML добавляет `samlEnabled`, `samlProviderName` и `samlLoginUrl` только при включённом и лицензированном SAML. `defaultCredentialsActive` присутствует только при включённой аутентификации. `ssoEnforced` остаётся false, если экземпляр не лицензирован для принудительного SSO.
 
 ### Разрешения {#permissions}
 

@@ -1,8 +1,8 @@
 ---
 description: "完整的 REST API 参考。工具端点、批处理、流水线、文件库、身份验证、团队以及管理操作。"
-i18n_source_hash: aaf2dd713e34
+i18n_source_hash: 49420b99566c
 i18n_provenance: human
-i18n_output_hash: a8ee52b4702f
+i18n_output_hash: fca557e794cc
 i18n_hash_version: 2
 ---
 
@@ -102,7 +102,7 @@ curl -X POST http://localhost:1349/api/v1/tools/image/resize \
 
 当用户启用了 MFA 时，`POST /api/auth/login` 会返回 `{"requiresMfa":true,"mfaToken":"..."}` 而不是会话令牌。将该 `mfaToken` 连同 TOTP 或恢复码一起发送到 `/api/auth/mfa/complete`。
 
-`GET /api/v1/config/auth` 在每个实例上返回 `authEnabled` 和 `ssoEnforced`。OIDC 仅在启用 OIDC 时添加 `oidcEnabled`、`oidcProviderName`（未设置时为 null）和 `oidcLoginUrl`。SAML 仅在启用 SAML 并获得许可时添加 `samlEnabled`、`samlProviderName` 和 `samlLoginUrl`。`defaultCredentialsActive` 仅在启用身份验证时存在。除非实例获得强制 SSO 的许可，否则 `ssoEnforced` 保持 false。
+`GET /api/v1/config/auth` 在每个实例上返回 `authEnabled`、`aiProvider`（`"local"` 或 `"openai"`）和 `ssoEnforced`。OIDC 仅在启用 OIDC 时添加 `oidcEnabled`、`oidcProviderName`（未设置时为 null）和 `oidcLoginUrl`。SAML 仅在启用 SAML 并获得许可时添加 `samlEnabled`、`samlProviderName` 和 `samlLoginUrl`。`defaultCredentialsActive` 仅在启用身份验证时存在。除非实例获得强制 SSO 的许可，否则 `ssoEnforced` 保持 false。
 
 ### 权限 {#permissions}
 

@@ -159,6 +159,8 @@ export function createWakeServer({ token, fetchImpl = fetch, now = Date.now } = 
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  // biome-ignore lint/suspicious/noUndeclaredEnvVars: Cloud Run sets PORT for this standalone service.
   const port = Number(process.env.PORT ?? 8080);
+  // biome-ignore lint/suspicious/noUndeclaredEnvVars: the controller's own secret, outside the app's env schema.
   createWakeServer({ token: process.env.WAKE_CONTROLLER_TOKEN }).listen(port, "0.0.0.0");
 }

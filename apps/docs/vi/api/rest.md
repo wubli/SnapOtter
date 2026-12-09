@@ -1,8 +1,8 @@
 ---
 description: "Tài liệu tham khảo REST API đầy đủ. Endpoint công cụ, xử lý hàng loạt, pipeline, thư viện tệp, xác thực, nhóm và các thao tác quản trị."
-i18n_source_hash: aaf2dd713e34
+i18n_source_hash: 49420b99566c
 i18n_provenance: human
-i18n_output_hash: 32422c7117a6
+i18n_output_hash: 13ac93e8f8dc
 i18n_hash_version: 2
 ---
 
@@ -102,7 +102,7 @@ Khóa có tiền tố `si_` và được lưu dưới dạng hash scrypt - khóa
 
 Khi MFA được bật cho một người dùng, `POST /api/auth/login` trả về `{"requiresMfa":true,"mfaToken":"..."}` thay vì token phiên. Gửi `mfaToken` đó cùng mã TOTP hoặc mã khôi phục tới `/api/auth/mfa/complete`.
 
-`GET /api/v1/config/auth` trả về `authEnabled` và `ssoEnforced` trên mọi phiên bản. OIDC chỉ thêm `oidcEnabled`, `oidcProviderName` (null khi chưa đặt) và `oidcLoginUrl` khi OIDC được bật. SAML chỉ thêm `samlEnabled`, `samlProviderName` và `samlLoginUrl` khi SAML được bật và có giấy phép. `defaultCredentialsActive` chỉ xuất hiện khi xác thực được bật. `ssoEnforced` vẫn là false trừ khi phiên bản được cấp phép áp dụng SSO.
+`GET /api/v1/config/auth` trả về `authEnabled`, `aiProvider` (`"local"` hoặc `"openai"`) và `ssoEnforced` trên mọi phiên bản. OIDC chỉ thêm `oidcEnabled`, `oidcProviderName` (null khi chưa đặt) và `oidcLoginUrl` khi OIDC được bật. SAML chỉ thêm `samlEnabled`, `samlProviderName` và `samlLoginUrl` khi SAML được bật và có giấy phép. `defaultCredentialsActive` chỉ xuất hiện khi xác thực được bật. `ssoEnforced` vẫn là false trừ khi phiên bản được cấp phép áp dụng SSO.
 
 ### Quyền hạn {#permissions}
 

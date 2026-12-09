@@ -8,8 +8,9 @@ import {
 } from "@snapotter/ai";
 import { env } from "../config.js";
 import { InputValidationError } from "../modality/contract.js";
+import { isCloudOcrAvailable, isCloudOcrDefault } from "./ai-tool-policy.js";
 
-export type OcrIngressQuality = "fast" | OcrRuntimeQuality;
+export type OcrIngressQuality = "fast" | "cloud" | OcrRuntimeQuality;
 
 const OCR_LANGUAGE_NOT_INSTALLED_GUIDANCE =
   "This language is not in the installed OCR pack. Update the Accurate OCR pack in Settings > AI Features, then run it again.";
@@ -33,6 +34,8 @@ export type OcrIngressResolution =
     };
 
 const NATIVE_ONLY_GUIDANCE = "This deployment supports only Fast OCR.";
+const CLOUD_OCR_UNAVAILABLE_GUIDANCE =
+  "Cloud OCR is not enabled on this deployment. Choose Fast OCR or enable Cloud OCR in Settings > AI Provider.";
 
 /**
  * A missing OCR pack is a conflict with the current feature state (409), while
@@ -59,7 +62,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function isOcrQuality(value: unknown): value is OcrIngressQuality {
-  return value === "fast" || value === "balanced" || value === "best";
+  return value === "fast" || value === "balanced" || value === "best" || value === "cloud";
 }
 
 /**
@@ -101,8 +104,8 @@ export function resolveOcrIngressSettings(
   let capability: OcrRuntimeCapability | undefined;
   let quality = explicitQuality ?? legacyQuality;
   if (env.AI_PROVIDER === "openai") {
-    quality ??= "fast";
-    if (quality !== "fast") {
+    quality ??= isCloudOcrDefault() ? "cloud" : "fast";
+    if (quality === "balanced" || quality === "best") {
       return {
         ok: false,
         code: "FEATURE_INCOMPATIBLE",
@@ -111,6 +114,19 @@ export function resolveOcrIngressSettings(
         guidance: NATIVE_ONLY_GUIDANCE,
       };
     }
+  }
+  if (quality === "cloud") {
+    if (!isCloudOcrAvailable()) {
+      return {
+        ok: false,
+        code: "FEATURE_INCOMPATIBLE",
+        reason: "cloud-ocr-unavailable",
+        requestedQuality: "cloud",
+        guidance: CLOUD_OCR_UNAVAILABLE_GUIDANCE,
+      };
+    }
+    const { engine: _legacyEngine, ...normalizedSettings } = parsedSettings;
+    return { ok: true, settings: { ...normalizedSettings, quality: "cloud" } };
   }
   if (!quality) {
     capability = readCapability();
@@ -193,6 +209,17 @@ export function resolveOcrWorkerQuality(settings: {
   const quality =
     settings.quality ??
     (settings.engine ? (settings.engine === "tesseract" ? "fast" : "balanced") : undefined);
+  if (quality === "cloud") {
+    if (!isCloudOcrAvailable()) {
+      throw new InputValidationError(
+        CLOUD_OCR_UNAVAILABLE_GUIDANCE,
+        503,
+        undefined,
+        "CLOUD_OCR_UNAVAILABLE",
+      );
+    }
+    return "cloud";
+  }
   if (env.AI_PROVIDER === "openai") {
     if (quality && quality !== "fast") {
       throw new InputValidationError(NATIVE_ONLY_GUIDANCE, 400);

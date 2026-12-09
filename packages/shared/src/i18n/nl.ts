@@ -2237,6 +2237,13 @@ export const nl: TranslationKeys = {
         "Snelle OCR ondersteunt geen Koreaans. Installeer het pakket voor nauwkeurige OCR en kies Gebalanceerd of Beste.",
       fastArabicUnsupported:
         "Snelle OCR ondersteunt geen Arabisch. Installeer het pakket voor nauwkeurige OCR en kies Gebalanceerd of Beste.",
+      qualityCloud: "Cloud (AI-provider)",
+      fastKoreanCloudHint:
+        "Snelle OCR ondersteunt geen Koreaans. Gebruik in plaats daarvan Cloud (AI-provider).",
+      fastArabicCloudHint:
+        "Snelle OCR ondersteunt geen Arabisch. Gebruik in plaats daarvan Cloud (AI-provider).",
+      providerDataNotice:
+        "Bestanden worden ter verwerking naar de geconfigureerde AI-provider verzonden.",
       language: "Taal",
       autoDetect: "Automatisch detecteren",
       extractedText: "Geextraheerde tekst",
@@ -5297,6 +5304,7 @@ export const nl: TranslationKeys = {
       usage: "Gebruik",
       apiKeys: "API-sleutels",
       aiFeatures: "AI-functies",
+      aiProvider: "AI-provider",
       tools: "Gereedschap",
       about: "Over",
     },
@@ -5716,6 +5724,48 @@ export const nl: TranslationKeys = {
       auditRetentionDays: "Bewaartermijn auditlog (dagen)",
       auditRetentionDaysDesc:
         "Hoe lang auditlogvermeldingen bewaard blijven. 0 = voor altijd bewaren. Standaard: voor altijd.",
+    },
+    aiProvider: {
+      heading: "AI-provider",
+      description:
+        "Configureer het externe OpenAI-compatibele eindpunt, de API-sleutel, modellen, Cloud OCR en generatieve afbeeldingstools.",
+      loadFailed: "Kan instellingen van AI-provider niet laden.",
+      baseUrlLabel: "Basis-URL",
+      baseUrlDescription: "HTTPS-eindpunt voor een OpenAI-compatibele API.",
+      baseUrlPlaceholder: "https://api.openai.com/v1",
+      apiKeyLabel: "API-sleutel",
+      apiKeyDescription:
+        "API-sleutels worden buiten de app als geheimen gekoppeld. Hier worden alleen sleutelnamen weergegeven.",
+      apiKeyDefault: "Standaard (eerste gekoppelde sleutel)",
+      noKeysWarning:
+        "Er zijn geen API-sleutels op deze server gekoppeld. Koppel een sleutelgeheim om externe AI-verzoeken in te schakelen.",
+      modelsHeading: "Modellen",
+      refreshModels: "Modellen vernieuwen",
+      refreshingModels: "Modellen laden...",
+      modelsLoadFailed:
+        "Kan geen modellen ophalen bij de provider. Het eindpunt ondersteunt mogelijk geen modellijst; u kunt model-ID's nog steeds handmatig invoeren.",
+      customModelOption: "Aangepaste model-ID",
+      transcriptionModelLabel: "Transcriptiemodel",
+      visionModelLabel: "Visiemodel (Cloud OCR)",
+      imageModelLabel: "Afbeeldingsmodel",
+      imageQualityLabel: "Afbeeldingskwaliteit",
+      imageQualityDescription:
+        "Kwaliteitsniveau dat wordt verzonden voor externe afbeeldingsbewerkingen.",
+      imageQualityLow: "Laag",
+      imageQualityMedium: "Gemiddeld",
+      imageQualityHigh: "Hoog",
+      cloudOcrLabel: "Cloud OCR",
+      cloudOcrDescription: "Sta OCR-tools toe het geconfigureerde visiemodel te gebruiken.",
+      cloudOcrOff: "Uit",
+      cloudOcrOptional: "Aangeboden als optie",
+      cloudOcrDefault: "Standaard voor OCR",
+      imageToolsHeading: "Generatieve afbeeldingstools",
+      imageToolsWarning:
+        "Deze tools zijn generatief: de AI-provider tekent de afbeelding opnieuw, waardoor fijne details, tekst en gezichten kunnen veranderen. Geüploade bestanden worden naar de geconfigureerde AI-provider verzonden.",
+      resetDefaults: "Standaardwaarden herstellen",
+      saveButton: "Opslaan",
+      saveSuccess: "Instellingen van AI-provider opgeslagen.",
+      saveFailed: "Opslaan van AI-providerinstellingen mislukt.",
     },
     aiFeatures: {
       title: "AI-functies",
@@ -6184,6 +6234,8 @@ export const nl: TranslationKeys = {
       BROWSER_CRASHED: "De browser is gecrasht tijdens het renderen. Probeer het opnieuw.",
       BROWSER_NOT_AVAILABLE:
         "De browser die dit hulpprogramma nodig heeft is nu niet beschikbaar. Probeer het zo opnieuw, of vraag je serverbeheerder om de browserinstallatie te controleren.",
+      CONTENT_POLICY_REJECTED:
+        "Deze afbeelding kon niet worden verwerkt omdat de AI-provider deze heeft geweigerd op grond van het beleid voor inhoudsveiligheid. Probeer een andere afbeelding of prompt.",
       DECODED_DATA_NOT_TEXT:
         "Deze Base64 bevat binaire gegevens, geen tekst, dus die kan hier niet worden getoond. Controleer of je Base64 van een tekstwaarde hebt geplakt en probeer het opnieuw.",
       DEPENDENCY_VALIDATION_FAILED:
@@ -6401,6 +6453,8 @@ export const nl: TranslationKeys = {
     aiStatusQueued: "AI-functie in wachtrij voor installatie",
     aiStatusInstalling: "AI-functie wordt geïnstalleerd",
     needsAdmin: "Beheerder nodig",
+    generativeAiBadge: "Generatieve AI",
+    generativeAiTooltip: "Verwerkt door de AI-provider; details kunnen veranderen",
   },
   appLayout: {
     mobileNavTools: "Tools",
@@ -6613,6 +6667,10 @@ export const nl: TranslationKeys = {
   privacyPolicy: {
     openAiTranscription:
       "Audio transcriberen en Automatische ondertitels sturen audio naar OpenAI voor transcriptie.",
+    openAiCloudOcr:
+      "Cloud OCR verzendt afbeeldingen en PDF-pagina's naar de geconfigureerde AI-provider voor tekstherkenning.",
+    openAiImageTools:
+      "Ingeschakelde generatieve AI-afbeeldingstools verzenden afbeeldingen naar de geconfigureerde AI-provider voor bewerking.",
     lastUpdated: "Laatst bijgewerkt: 24 juni 2026",
     overview: {
       heading: "Overzicht",

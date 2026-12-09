@@ -2580,7 +2580,7 @@
     "axes": [
       {
         "key": "quality",
-        "values": ["fast", "balanced", "best", null]
+        "values": ["fast", "balanced", "best", "cloud", null]
       },
       {
         "key": "language",
@@ -2646,7 +2646,7 @@
     "axes": [
       {
         "key": "quality",
-        "values": ["fast", "balanced", "best", null]
+        "values": ["fast", "balanced", "best", "cloud", null]
       },
       {
         "key": "language",

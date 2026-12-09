@@ -21,6 +21,7 @@ import {
   parseSaveModeField,
   type ToolJobData,
 } from "../../jobs/types.js";
+import { isOpenAiImageTool } from "../../lib/ai-tool-policy.js";
 import { autoOrient } from "../../lib/auto-orient.js";
 import { clientDisconnectSignal, dropIfClientGone } from "../../lib/client-disconnect-signal.js";
 import { formatZodErrors, stripInternalPaths } from "../../lib/errors.js";
@@ -355,14 +356,17 @@ export function registerTransparencyFixer(app: FastifyInstance) {
 
         // The HR matting model always takes a 2048x2048 input, so a CPU host short
         // on memory is SIGKILLed partway through. Refuse before any decode (#4510).
-        const memoryRefusal = hrMattingMemoryRefusal(
-          gpuMayBeAvailable("onnx"),
-          availableMemoryBytes(),
-        );
-        if (memoryRefusal) {
-          return reply
-            .status(422)
-            .send({ error: "Not enough memory for this image", details: memoryRefusal });
+        // Skip when the remote OpenAI image editor serves this tool.
+        if (!isOpenAiImageTool(TOOL_ID)) {
+          const memoryRefusal = hrMattingMemoryRefusal(
+            gpuMayBeAvailable("onnx"),
+            availableMemoryBytes(),
+          );
+          if (memoryRefusal) {
+            return reply
+              .status(422)
+              .send({ error: "Not enough memory for this image", details: memoryRefusal });
+          }
         }
 
         try {

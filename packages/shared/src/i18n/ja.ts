@@ -2185,6 +2185,12 @@ export const ja: TranslationKeys = {
         "高速 OCR は韓国語に対応していません。高精度 OCR パックをインストールし、バランスまたは最高を選択してください。",
       fastArabicUnsupported:
         "高速 OCR はアラビア語に対応していません。高精度 OCR パックをインストールし、バランスまたは最高を選択してください。",
+      qualityCloud: "クラウド（AIプロバイダー）",
+      fastKoreanCloudHint:
+        "高速OCRは韓国語に対応していません。代わりにクラウド（AIプロバイダー）を使用してください。",
+      fastArabicCloudHint:
+        "高速OCRはアラビア語に対応していません。代わりにクラウド（AIプロバイダー）を使用してください。",
+      providerDataNotice: "ファイルは処理のために設定されたAIプロバイダーへ送信されます。",
       language: "言語",
       autoDetect: "自動検出",
       extractedText: "抽出テキスト",
@@ -5230,6 +5236,7 @@ export const ja: TranslationKeys = {
       usage: "使用状況",
       apiKeys: "APIキー",
       aiFeatures: "AI機能",
+      aiProvider: "AIプロバイダー",
       tools: "ツール",
       about: "SnapOtterについて",
     },
@@ -5642,6 +5649,47 @@ export const ja: TranslationKeys = {
       jobsRetentionDaysDesc: "ジョブメタデータの保持期間。0 = 永久保持。デフォルト: 30日。",
       auditRetentionDays: "監査ログの保持期間（日）",
       auditRetentionDaysDesc: "監査ログエントリの保持期間。0 = 永久保持。デフォルト: 永久。",
+    },
+    aiProvider: {
+      heading: "AIプロバイダー",
+      description:
+        "リモートのOpenAI互換エンドポイント、APIキー、モデル、Cloud OCR、生成AI画像ツールを設定します。",
+      loadFailed: "AIプロバイダー設定を読み込めませんでした。",
+      baseUrlLabel: "ベースURL",
+      baseUrlDescription: "OpenAI互換APIのHTTPSエンドポイント。",
+      baseUrlPlaceholder: "https://api.openai.com/v1",
+      apiKeyLabel: "APIキー",
+      apiKeyDescription:
+        "APIキーはアプリ外のシークレットとしてマウントされます。ここにはキー名のみが表示されます。",
+      apiKeyDefault: "デフォルト（最初にマウントされたキー）",
+      noKeysWarning:
+        "このサーバーにAPIキーがマウントされていません。リモートAIリクエストを有効にするにはキーシークレットをマウントしてください。",
+      modelsHeading: "モデル",
+      refreshModels: "モデルを更新",
+      refreshingModels: "モデルを読み込み中...",
+      modelsLoadFailed:
+        "プロバイダーからモデル一覧を取得できませんでした。エンドポイントが一覧取得に対応していない可能性があります。モデルIDは手動で入力できます。",
+      customModelOption: "カスタムモデルID",
+      transcriptionModelLabel: "文字起こしモデル",
+      visionModelLabel: "ビジョンモデル（Cloud OCR）",
+      imageModelLabel: "画像モデル",
+      imageQualityLabel: "画像品質",
+      imageQualityDescription: "リモート画像編集リクエストで送信する品質レベル。",
+      imageQualityLow: "低",
+      imageQualityMedium: "中",
+      imageQualityHigh: "高",
+      cloudOcrLabel: "Cloud OCR",
+      cloudOcrDescription: "OCRツールで設定済みのビジョンモデルを使用できるようにします。",
+      cloudOcrOff: "オフ",
+      cloudOcrOptional: "オプションとして提供",
+      cloudOcrDefault: "OCRのデフォルト",
+      imageToolsHeading: "生成AI画像ツール",
+      imageToolsWarning:
+        "これらのツールは生成AIです。AIプロバイダーが画像を再描画するため、細部・文字・顔が変化する場合があります。アップロードされたファイルは設定されたAIプロバイダーへ送信されます。",
+      resetDefaults: "デフォルトに戻す",
+      saveButton: "保存",
+      saveSuccess: "AIプロバイダー設定を保存しました。",
+      saveFailed: "AIプロバイダー設定の保存に失敗しました。",
     },
     aiFeatures: {
       title: "AI 機能",
@@ -6108,6 +6156,8 @@ export const ja: TranslationKeys = {
       BROWSER_CRASHED: "レンダリング中にブラウザがクラッシュしました。もう一度お試しください。",
       BROWSER_NOT_AVAILABLE:
         "このツールに必要なブラウザは現在利用できません。しばらくしてからもう一度試すか、サーバー管理者にブラウザのインストール状況を確認してもらってください。",
+      CONTENT_POLICY_REJECTED:
+        "AI プロバイダーのコンテンツ安全性ポリシーにより拒否されたため、この画像を処理できませんでした。別の画像またはプロンプトでお試しください。",
       DECODED_DATA_NOT_TEXT:
         "この Base64 はテキストではなくバイナリデータになるため、ここには表示できません。テキスト値のBase64を貼り付けたか確認して、もう一度試してください。",
       DEPENDENCY_VALIDATION_FAILED:
@@ -6328,6 +6378,8 @@ export const ja: TranslationKeys = {
     aiStatusQueued: "AI機能はインストール待ちです",
     aiStatusInstalling: "AI機能をインストールしています",
     needsAdmin: "管理者が必要",
+    generativeAiBadge: "生成AI",
+    generativeAiTooltip: "AIプロバイダーで処理されます。細部が変化する場合があります",
   },
   appLayout: {
     mobileNavTools: "ツール",
@@ -6537,6 +6589,10 @@ export const ja: TranslationKeys = {
   privacyPolicy: {
     openAiTranscription:
       "音声文字起こしと自動字幕は、文字起こしのために音声を OpenAI に送信します。",
+    openAiCloudOcr:
+      "Cloud OCRは文字認識のために画像やPDFページを設定されたAIプロバイダーへ送信します。",
+    openAiImageTools:
+      "有効化された生成AI画像ツールは編集のために画像を設定されたAIプロバイダーへ送信します。",
     lastUpdated: "最終更新：2026年6月24日",
     overview: {
       heading: "概要",

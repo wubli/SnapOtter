@@ -2164,6 +2164,12 @@ export const ko: TranslationKeys = {
         "빠른 OCR은 한국어를 지원하지 않습니다. 정확한 OCR 팩을 설치하고 균형 또는 최고를 선택하세요.",
       fastArabicUnsupported:
         "빠른 OCR은 아랍어를 지원하지 않습니다. 정확한 OCR 팩을 설치하고 균형 또는 최고를 선택하세요.",
+      qualityCloud: "클라우드 (AI 공급자)",
+      fastKoreanCloudHint:
+        "빠른 OCR은 한국어를 지원하지 않습니다. 대신 클라우드 (AI 공급자)를 사용하세요.",
+      fastArabicCloudHint:
+        "빠른 OCR은 아랍어를 지원하지 않습니다. 대신 클라우드 (AI 공급자)를 사용하세요.",
+      providerDataNotice: "처리를 위해 파일이 설정된 AI 공급자로 전송됩니다.",
       language: "언어",
       autoDetect: "자동 감지",
       extractedText: "추출된 텍스트",
@@ -5202,6 +5208,7 @@ export const ko: TranslationKeys = {
       usage: "사용량",
       apiKeys: "API 키",
       aiFeatures: "AI 기능",
+      aiProvider: "AI 공급자",
       tools: "도구",
       about: "정보",
     },
@@ -5610,6 +5617,47 @@ export const ko: TranslationKeys = {
       jobsRetentionDaysDesc: "작업 메타데이터 보관 기간입니다. 0 = 영구 보관. 기본값: 30일.",
       auditRetentionDays: "감사 로그 보관 기간(일)",
       auditRetentionDaysDesc: "감사 로그 항목 보관 기간입니다. 0 = 영구 보관. 기본값: 영구 보관.",
+    },
+    aiProvider: {
+      heading: "AI 공급자",
+      description:
+        "원격 OpenAI 호환 엔드포인트, API 키, 모델, Cloud OCR 및 생성형 이미지 도구를 구성합니다.",
+      loadFailed: "AI 공급자 설정을 불러올 수 없습니다.",
+      baseUrlLabel: "기본 URL",
+      baseUrlDescription: "OpenAI 호환 API용 HTTPS 엔드포인트입니다.",
+      baseUrlPlaceholder: "https://api.openai.com/v1",
+      apiKeyLabel: "API 키",
+      apiKeyDescription:
+        "API 키는 앱 외부의 시크릿으로 마운트됩니다. 여기에는 키 이름만 표시됩니다.",
+      apiKeyDefault: "기본값 (첫 번째 마운트된 키)",
+      noKeysWarning:
+        "이 서버에 마운트된 API 키가 없습니다. 원격 AI 요청을 활성화하려면 키 시크릿을 마운트하세요.",
+      modelsHeading: "모델",
+      refreshModels: "모델 새로고침",
+      refreshingModels: "모델 불러오는 중...",
+      modelsLoadFailed:
+        "공급자에서 모델 목록을 가져올 수 없습니다. 엔드포인트가 모델 목록 조회를 지원하지 않을 수 있으며, 모델 ID를 직접 입력할 수 있습니다.",
+      customModelOption: "사용자 지정 모델 ID",
+      transcriptionModelLabel: "음성 인식 모델",
+      visionModelLabel: "비전 모델 (Cloud OCR)",
+      imageModelLabel: "이미지 모델",
+      imageQualityLabel: "이미지 품질",
+      imageQualityDescription: "원격 이미지 편집 요청에 전송되는 품질 수준입니다.",
+      imageQualityLow: "낮음",
+      imageQualityMedium: "중간",
+      imageQualityHigh: "높음",
+      cloudOcrLabel: "Cloud OCR",
+      cloudOcrDescription: "OCR 도구에서 설정된 비전 모델을 사용할 수 있도록 허용합니다.",
+      cloudOcrOff: "끄기",
+      cloudOcrOptional: "옵션으로 제공",
+      cloudOcrDefault: "OCR 기본값",
+      imageToolsHeading: "생성형 이미지 도구",
+      imageToolsWarning:
+        "이 도구들은 생성형입니다. AI 공급자가 이미지를 다시 그리므로 세부 묘사, 텍스트, 얼굴이 달라질 수 있습니다. 업로드된 파일은 설정된 AI 공급자로 전송됩니다.",
+      resetDefaults: "기본값으로 재설정",
+      saveButton: "저장",
+      saveSuccess: "AI 공급자 설정이 저장되었습니다.",
+      saveFailed: "AI 공급자 설정을 저장하지 못했습니다.",
     },
     aiFeatures: {
       title: "AI 기능",
@@ -6066,6 +6114,8 @@ export const ko: TranslationKeys = {
       BROWSER_CRASHED: "렌더링 중 브라우저가 종료되었습니다. 다시 시도하세요.",
       BROWSER_NOT_AVAILABLE:
         "이 도구에 필요한 브라우저를 지금은 사용할 수 없습니다. 잠시 후 다시 시도하거나 서버 관리자에게 브라우저 설치 상태를 확인해 달라고 하세요.",
+      CONTENT_POLICY_REJECTED:
+        "AI 공급자의 콘텐츠 안전 정책에 따라 거부되어 이 이미지를 처리할 수 없습니다. 다른 이미지나 프롬프트로 다시 시도해 보세요.",
       DECODED_DATA_NOT_TEXT:
         "이 Base64는 텍스트가 아닌 바이너리 데이터라서 여기에 표시할 수 없습니다. 텍스트 값의 Base64를 붙여넣었는지 확인한 후 다시 시도하세요.",
       DEPENDENCY_VALIDATION_FAILED:
@@ -6273,6 +6323,8 @@ export const ko: TranslationKeys = {
     aiStatusQueued: "AI 기능이 설치 대기 중입니다",
     aiStatusInstalling: "AI 기능을 설치하는 중입니다",
     needsAdmin: "관리자 필요",
+    generativeAiBadge: "생성형 AI",
+    generativeAiTooltip: "AI 공급자가 처리하며 세부 내용이 변경될 수 있습니다",
   },
   appLayout: {
     mobileNavTools: "도구",
@@ -6482,6 +6534,10 @@ export const ko: TranslationKeys = {
   privacyPolicy: {
     openAiTranscription:
       "오디오 받아쓰기 및 자동 자막 기능은 텍스트 변환을 위해 오디오를 OpenAI로 전송합니다.",
+    openAiCloudOcr:
+      "Cloud OCR은 텍스트 인식을 위해 이미지와 PDF 페이지를 설정된 AI 공급자로 전송합니다.",
+    openAiImageTools:
+      "활성화된 생성형 AI 이미지 도구는 편집을 위해 이미지를 설정된 AI 공급자로 전송합니다.",
     lastUpdated: "최종 업데이트: 2026년 6월 24일",
     overview: {
       heading: "개요",

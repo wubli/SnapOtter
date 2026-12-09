@@ -2234,6 +2234,12 @@ export const tr: TranslationKeys = {
         "Hızlı OCR Koreceyi desteklemez. Doğru OCR paketini yükleyip Dengeli veya En İyi seçeneğini seçin.",
       fastArabicUnsupported:
         "Hızlı OCR Arapçayı desteklemez. Doğru OCR paketini yükleyip Dengeli veya En İyi seçeneğini seçin.",
+      qualityCloud: "Bulut (YZ sağlayıcısı)",
+      fastKoreanCloudHint:
+        "Hızlı OCR Koreceyi desteklemez. Bunun yerine Bulut (YZ sağlayıcısı) kullanın.",
+      fastArabicCloudHint:
+        "Hızlı OCR Arapçayı desteklemez. Bunun yerine Bulut (YZ sağlayıcısı) kullanın.",
+      providerDataNotice: "Dosyalar işlenmek üzere yapılandırılmış YZ sağlayıcısına gönderilir.",
       language: "Dil",
       autoDetect: "Otomatik algıla",
       extractedText: "Çıkarılan Metin",
@@ -5282,6 +5288,7 @@ export const tr: TranslationKeys = {
       usage: "Kullanım",
       apiKeys: "API Anahtarları",
       aiFeatures: "AI Özellikleri",
+      aiProvider: "YZ Sağlayıcısı",
       tools: "Araçlar",
       about: "Hakkında",
     },
@@ -5702,6 +5709,48 @@ export const tr: TranslationKeys = {
       auditRetentionDays: "Denetim günlüğü saklama süresi (gün)",
       auditRetentionDaysDesc:
         "Denetim günlüğü kayıtlarının saklanma süresi. 0 = süresiz. Varsayılan: süresiz.",
+    },
+    aiProvider: {
+      heading: "YZ Sağlayıcısı",
+      description:
+        "Uzak OpenAI uyumlu uç noktayı, API anahtarını, modelleri, Cloud OCR'ı ve üretken görüntü araçlarını yapılandırın.",
+      loadFailed: "YZ sağlayıcısı ayarları yüklenemedi.",
+      baseUrlLabel: "Temel URL",
+      baseUrlDescription: "OpenAI uyumlu bir API için HTTPS uç noktası.",
+      baseUrlPlaceholder: "https://api.openai.com/v1",
+      apiKeyLabel: "API Anahtarı",
+      apiKeyDescription:
+        "API anahtarları uygulamanın dışında gizli veri olarak bağlanır. Burada yalnızca anahtar adları gösterilir.",
+      apiKeyDefault: "Varsayılan (ilk bağlı anahtar)",
+      noKeysWarning:
+        "Bu sunucuda bağlı API anahtarı yok. Uzak YZ isteklerini etkinleştirmek için bir anahtar gizli verisi bağlayın.",
+      modelsHeading: "Modeller",
+      refreshModels: "Modelleri yenile",
+      refreshingModels: "Modeller yükleniyor...",
+      modelsLoadFailed:
+        "Sağlayıcıdan modeller listelenemedi. Uç nokta model listelemeyi desteklemiyor olabilir; model kimliklerini yine de elle girebilirsiniz.",
+      customModelOption: "Özel model kimliği",
+      transcriptionModelLabel: "Transkripsiyon Modeli",
+      visionModelLabel: "Görüş Modeli (Cloud OCR)",
+      imageModelLabel: "Görüntü Modeli",
+      imageQualityLabel: "Görüntü Kalitesi",
+      imageQualityDescription: "Uzak görüntü düzenleme istekleri için gönderilen kalite düzeyi.",
+      imageQualityLow: "Düşük",
+      imageQualityMedium: "Orta",
+      imageQualityHigh: "Yüksek",
+      cloudOcrLabel: "Cloud OCR",
+      cloudOcrDescription:
+        "OCR araçlarının yapılandırılmış görüş modelini kullanmasına izin verin.",
+      cloudOcrOff: "Kapalı",
+      cloudOcrOptional: "Seçenek olarak sunulur",
+      cloudOcrDefault: "OCR için varsayılan",
+      imageToolsHeading: "Üretken Görüntü Araçları",
+      imageToolsWarning:
+        "Bu araçlar üretkendir: YZ sağlayıcısı görüntüyü yeniden çizer, bu nedenle ince ayrıntılar, metin ve yüzler değişebilir. Yüklenen dosyalar yapılandırılmış YZ sağlayıcısına gönderilir.",
+      resetDefaults: "Varsayılanlara sıfırla",
+      saveButton: "Kaydet",
+      saveSuccess: "YZ sağlayıcısı ayarları kaydedildi.",
+      saveFailed: "YZ sağlayıcısı ayarları kaydedilemedi.",
     },
     aiFeatures: {
       title: "AI Özellikleri",
@@ -6167,6 +6216,8 @@ export const tr: TranslationKeys = {
       BROWSER_CRASHED: "Tarayıcı oluşturma sırasında çöktü. Yeniden deneyin.",
       BROWSER_NOT_AVAILABLE:
         "Bu aracın ihtiyaç duyduğu tarayıcı şu anda kullanılamıyor. Birazdan tekrar deneyin veya sunucu yöneticinizden tarayıcı kurulumunu kontrol etmesini isteyin.",
+      CONTENT_POLICY_REJECTED:
+        "Bu görsel, yapay zeka sağlayıcısının içerik güvenliği politikası kapsamında reddedildiği için işlenemedi. Farklı bir görsel veya istem deneyin.",
       DECODED_DATA_NOT_TEXT:
         "Bu Base64 metin değil, ikili veri içeriyor; bu yüzden burada gösterilemiyor. Bir metin değerinin Base64'ünü yapıştırdığınızdan emin olun ve tekrar deneyin.",
       DEPENDENCY_VALIDATION_FAILED:
@@ -6374,6 +6425,8 @@ export const tr: TranslationKeys = {
     aiStatusQueued: "AI özelliği kurulum için sırada",
     aiStatusInstalling: "AI özelliği yükleniyor",
     needsAdmin: "Yönetici gerekli",
+    generativeAiBadge: "Üretken YZ",
+    generativeAiTooltip: "YZ sağlayıcısı tarafından işlenir; ayrıntılar değişebilir",
   },
   appLayout: {
     mobileNavTools: "Araçlar",
@@ -6585,6 +6638,10 @@ export const tr: TranslationKeys = {
   privacyPolicy: {
     openAiTranscription:
       "Ses Yazıya Dökme ve Otomatik Altyazı araçları, sesi yazıya dökülmesi için OpenAI’a gönderir.",
+    openAiCloudOcr:
+      "Cloud OCR, metin tanıma için görüntüleri ve PDF sayfalarını yapılandırılmış YZ sağlayıcısına gönderir.",
+    openAiImageTools:
+      "Etkinleştirilmiş üretken YZ görüntü araçları, düzenleme için görüntüleri yapılandırılmış YZ sağlayıcısına gönderir.",
     lastUpdated: "Son güncelleme: 24 Haziran 2026",
     overview: {
       heading: "Genel Bakış",

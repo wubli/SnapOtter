@@ -38,13 +38,27 @@ function SentenceWithCode({
 export function PrivacyPolicyPage() {
   const { t } = useTranslation();
   const [aiProvider, setAiProvider] = useState<"local" | "openai">();
+  const [cloudOcrAvailable, setCloudOcrAvailable] = useState(false);
+  const [openAiImageTools, setOpenAiImageTools] = useState<string[]>([]);
   useEffect(() => {
     const controller = new AbortController();
     fetch(appUrl("/api/v1/config/ai"), { signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) return;
-        const { aiProvider } = await response.json();
-        if (aiProvider === "local" || aiProvider === "openai") setAiProvider(aiProvider);
+        const data: {
+          aiProvider?: unknown;
+          cloudOcrAvailable?: unknown;
+          openAiImageTools?: unknown;
+        } = await response.json();
+        if (data.aiProvider === "local" || data.aiProvider === "openai") {
+          setAiProvider(data.aiProvider);
+        }
+        setCloudOcrAvailable(Boolean(data.cloudOcrAvailable));
+        setOpenAiImageTools(
+          Array.isArray(data.openAiImageTools)
+            ? data.openAiImageTools.filter((id): id is string => typeof id === "string")
+            : [],
+        );
       })
       .catch(() => {});
     return () => controller.abort();
@@ -117,6 +131,12 @@ export function PrivacyPolicyPage() {
                   ? t.privacyPolicy.openAiTranscription
                   : t.privacyPolicy.thirdParty.body}
               </p>
+              {aiProvider === "openai" && cloudOcrAvailable && (
+                <p className="mt-2">{t.privacyPolicy.openAiCloudOcr}</p>
+              )}
+              {aiProvider === "openai" && openAiImageTools.length > 0 && (
+                <p className="mt-2">{t.privacyPolicy.openAiImageTools}</p>
+              )}
             </section>
           )}
 

@@ -37,6 +37,7 @@ const ENHANCE_DEFAULTS: Record<OcrQuality, boolean> = {
   // Best evaluates the conservative contrast variant and keeps it only when
   // the calibrated selector scores it above the original.
   best: true,
+  cloud: false,
 };
 
 function SectionLabel({ children }: { children: React.ReactNode }) {

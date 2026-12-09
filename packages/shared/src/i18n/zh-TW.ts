@@ -1928,6 +1928,10 @@ export const zhTW: TranslationKeys = {
         "快速 OCR 不支援韓語。請安裝精確 OCR 套件，然後選擇「均衡」或「最佳」。",
       fastArabicUnsupported:
         "快速 OCR 不支援阿拉伯語。請安裝精確 OCR 套件，然後選擇「均衡」或「最佳」。",
+      qualityCloud: "雲端（AI 供應商）",
+      fastKoreanCloudHint: "快速 OCR 不支援韓文。請改用雲端（AI 供應商）。",
+      fastArabicCloudHint: "快速 OCR 不支援阿拉伯文。請改用雲端（AI 供應商）。",
+      providerDataNotice: "檔案將傳送至已設定的 AI 供應商進行處理。",
       language: "語言",
       autoDetect: "自動偵測",
       extractedText: "擷取的文字",
@@ -4935,6 +4939,7 @@ export const zhTW: TranslationKeys = {
       usage: "使用量",
       apiKeys: "API金鑰",
       aiFeatures: "AI功能",
+      aiProvider: "AI 供應商",
       tools: "工具",
       about: "關於",
     },
@@ -5331,6 +5336,44 @@ export const zhTW: TranslationKeys = {
       jobsRetentionDaysDesc: "工作中繼資料的保留時間。0 = 永久保留。預設：30 天。",
       auditRetentionDays: "稽核記錄保留時間（天）",
       auditRetentionDaysDesc: "稽核記錄項目的保留時間。0 = 永久保留。預設：永久保留。",
+    },
+    aiProvider: {
+      heading: "AI 供應商",
+      description: "設定遠端 OpenAI 相容端點、API 金鑰、模型、雲端 OCR 與生成式圖片工具。",
+      loadFailed: "無法載入 AI 供應商設定。",
+      baseUrlLabel: "基礎 URL",
+      baseUrlDescription: "OpenAI 相容 API 的 HTTPS 端點。",
+      baseUrlPlaceholder: "https://api.openai.com/v1",
+      apiKeyLabel: "API 金鑰",
+      apiKeyDescription: "API 金鑰於應用程式外部以密鑰掛載，此處僅顯示金鑰名稱。",
+      apiKeyDefault: "預設（第一個已掛載金鑰）",
+      noKeysWarning: "此伺服器尚未掛載任何 API 金鑰。請掛載金鑰密鑰以啟用遠端 AI 請求。",
+      modelsHeading: "模型",
+      refreshModels: "重新整理模型",
+      refreshingModels: "正在載入模型...",
+      modelsLoadFailed:
+        "無法從供應商取得模型清單。該端點可能不支援列出模型，您仍可手動輸入模型 ID。",
+      customModelOption: "自訂模型 ID",
+      transcriptionModelLabel: "語音轉錄模型",
+      visionModelLabel: "視覺模型（雲端 OCR）",
+      imageModelLabel: "圖片模型",
+      imageQualityLabel: "圖片品質",
+      imageQualityDescription: "遠端圖片編輯請求所使用的品質等級。",
+      imageQualityLow: "低",
+      imageQualityMedium: "中",
+      imageQualityHigh: "高",
+      cloudOcrLabel: "雲端 OCR",
+      cloudOcrDescription: "允許 OCR 工具使用已設定的視覺模型。",
+      cloudOcrOff: "關閉",
+      cloudOcrOptional: "作為選項提供",
+      cloudOcrDefault: "設為 OCR 預設值",
+      imageToolsHeading: "生成式圖片工具",
+      imageToolsWarning:
+        "這些工具屬於生成式處理：AI 供應商會重新繪製圖片，細節、文字與人臉可能會有所變動。上傳的檔案將傳送至已設定的 AI 供應商。",
+      resetDefaults: "重設為預設值",
+      saveButton: "儲存",
+      saveSuccess: "已儲存 AI 供應商設定。",
+      saveFailed: "儲存 AI 供應商設定失敗。",
     },
     aiFeatures: {
       title: "AI 功能",
@@ -5778,6 +5821,8 @@ export const zhTW: TranslationKeys = {
       BROWSER_CRASHED: "瀏覽器在算繪時當機。請再試一次。",
       BROWSER_NOT_AVAILABLE:
         "此工具所需的瀏覽器目前無法使用。請稍後重試，或請伺服器管理員檢查瀏覽器安裝情況。",
+      CONTENT_POLICY_REJECTED:
+        "無法處理此圖片，因為 AI 供應商依據其內容安全政策拒絕了該請求。請嘗試更換圖片或提示詞。",
       DECODED_DATA_NOT_TEXT:
         "此 Base64 解碼後是二進位資料而不是文字，無法在此顯示。請確認貼上的是文字值的 Base64，然後重試。",
       DEPENDENCY_VALIDATION_FAILED:
@@ -5947,6 +5992,8 @@ export const zhTW: TranslationKeys = {
     aiStatusQueued: "AI 功能已加入安裝佇列",
     aiStatusInstalling: "正在安裝 AI 功能",
     needsAdmin: "需要管理員",
+    generativeAiBadge: "生成式 AI",
+    generativeAiTooltip: "由 AI 供應商處理；細節可能會改變",
   },
   appLayout: {
     mobileNavTools: "工具",
@@ -6154,6 +6201,8 @@ export const zhTW: TranslationKeys = {
   },
   privacyPolicy: {
     openAiTranscription: "音訊轉錄和自動字幕工具會將音訊傳送至 OpenAI 進行轉錄。",
+    openAiCloudOcr: "雲端 OCR 會將圖片與 PDF 頁面傳送至已設定的 AI 供應商進行文字辨識。",
+    openAiImageTools: "已啟用的生成式 AI 圖片工具會將圖片傳送至已設定的 AI 供應商進行編輯。",
     lastUpdated: "最後更新：2026 年 6 月 24 日",
     overview: {
       heading: "總覽",

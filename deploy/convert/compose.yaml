@@ -33,6 +33,8 @@ services:
       SKIP_MUST_CHANGE_PASSWORD: "false"
       AI_PROVIDER: openai
       OPENAI_API_KEY_FILE: /run/secrets/openai_api_key
+      # Named keys an admin can select under Settings > AI provider.
+      AI_KEYS_DIR: /run/ai-keys
       OIDC_ENABLED: "false"
       SAML_ENABLED: "false"
       EXTERNAL_URL: https://convert.henesys.shop
@@ -55,6 +57,7 @@ services:
     volumes:
       - app-data:/data
       - workspace:/tmp/workspace
+      - ./secrets/ai_keys:/run/ai-keys:ro
     networks:
       - frontend
       - backend

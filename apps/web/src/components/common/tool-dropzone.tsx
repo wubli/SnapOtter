@@ -8,6 +8,7 @@ import { format } from "@/lib/format";
 import { ICON_MAP } from "@/lib/icon-map";
 import { MULTI_FILE_TOOLS } from "@/lib/tool-display-modes";
 import { getToolDescription, getToolName } from "@/lib/tool-i18n";
+import { AiProviderNotice } from "./ai-provider-notice";
 import { Dropzone } from "./dropzone";
 
 interface ToolDropzoneProps {
@@ -22,6 +23,8 @@ interface ToolDropzoneProps {
   onBulkModalOpenChange?: (open: boolean) => void;
   /** The tool's AI bundle finished installing on this page; say it's ready for a file. */
   justInstalled?: boolean;
+  /** The tool is served by the remote generative image editor. */
+  isGenerativeAi?: boolean;
 }
 
 const FORMATS_LIMIT = 8;
@@ -56,6 +59,7 @@ export function ToolDropzone({
   bulkModalOpen,
   onBulkModalOpenChange,
   justInstalled = false,
+  isGenerativeAi = false,
 }: ToolDropzoneProps) {
   const { t } = useTranslation();
 
@@ -91,10 +95,21 @@ export function ToolDropzone({
         <h1 className="text-xl font-semibold text-foreground">
           {getToolName(t, tool.id, tool.name)}
         </h1>
+        {isGenerativeAi && (
+          <span
+            data-testid="generative-ai-badge"
+            title={t.toolCard.generativeAiTooltip}
+            className="text-xs px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 font-medium"
+          >
+            {t.toolCard.generativeAiBadge}
+          </span>
+        )}
         <p className="text-sm text-muted-foreground max-w-sm">
           {getToolDescription(t, tool.id, tool.description)}
         </p>
       </div>
+
+      {isGenerativeAi && <AiProviderNotice className="w-full" />}
 
       {justInstalled && (
         <p

@@ -152,6 +152,17 @@ Tools, batch runs, and pipelines that need an optional AI bundle use these codes
 | `ENGINE_UNAVAILABLE` | 503 | A required engine could not start, or an OCR runtime was removed after the request was validated. | Retry after an administrator repairs or reinstalls the feature. |
 | `BROWSER_NOT_AVAILABLE` | 503 | Chromium is not installed, so HTML to image cannot run. | Ask an administrator to install the browser. |
 | `BROWSER_CRASHED` | 503 | The screenshot browser crashed while rendering. | Retry the request. |
+| `AI_PROVIDER_NOT_REMOTE` | 409 | Admin AI provider settings exist only when `AI_PROVIDER=openai`. | Run the deployment with `AI_PROVIDER=openai`, or skip remote AI provider settings. |
+| `AI_PROVIDER_ERROR` | 502 | The remote AI provider answered with an error when listing models. | Check the provider base URL, API key, and outbound network access, then retry. |
+| `AI_PROVIDER_UNREACHABLE` | 500 | The server could not reach the remote AI image provider, or the request timed out. | Retry later, or check the provider URL and outbound network access. |
+| `AI_PROVIDER_INVALID_RESPONSE` | 500 | The remote AI image provider returned an invalid or unexpected response. | Retry later, or check that the configured endpoint and model match the OpenAI image edit API. |
+| `UNSUPPORTED_OPENAI_IMAGE_TOOL` | 500 | A tool ID was routed to the OpenAI image adapter that it does not support. | Report the problem with the `requestId` and tool ID. |
+| `CLOUD_OCR_UNAVAILABLE` | 503 | Cloud OCR is not enabled on this deployment, or no API key is configured for it. | Choose Fast OCR, or ask an administrator to enable Cloud OCR and configure an API key under Settings > AI provider. |
+| `CLOUD_OCR_TIMEOUT` | 504 | The Cloud OCR request timed out before the provider replied. | Retry the request, or try fewer pages or Fast OCR. |
+| `CLOUD_OCR_UNREACHABLE` | 502 | The server could not reach the Cloud OCR provider. | Retry later, or ask an administrator to check the provider URL and outbound network access. |
+| `CLOUD_OCR_FAILED` | 502 | The Cloud OCR provider failed to process the request. | Retry later, or check the configured Cloud OCR model and API key. |
+| `CLOUD_OCR_INVALID_RESPONSE` | 502 | The Cloud OCR provider returned a response that could not be parsed. | Retry later, or check that the configured Cloud OCR model supports vision chat completions. |
+| `CLOUD_OCR_INCOMPLETE` | 502 | The Cloud OCR provider returned a truncated or incomplete result. | Retry the request, or split the input into smaller pages. |
 
 ## Tools {#tool-codes}
 
@@ -189,6 +200,7 @@ Tools, batch runs, and pipelines that need an optional AI bundle use these codes
 | `OCR_OUTPUT_TOO_LARGE` | 500 | OCR on a multi-page TIFF read more than 1,000,000 bytes of text across its pages, which is more than one result can store. | Split the TIFF into smaller files and run OCR on each. |
 | `METADATA_DAMAGED` | 400 | Edit Metadata found the image's existing EXIF data damaged, so it can't rewrite it safely. | Strip the metadata with Remove Image Metadata first, then edit. |
 | `REMOTE_RESOURCES_DISABLED` | 400 | HTML or Markdown to PDF found a reference to an image, stylesheet, or font on the network, which the server doesn't fetch. | Embed the resource in the file (for example as a `data:` URI), then retry. |
+| `CONTENT_POLICY_REJECTED` | 400 | The image provider refused the edit under its content safety policy. | Adjust the image or prompt to comply with the provider's content policy, then retry. |
 
 ## Files {#file-codes}
 

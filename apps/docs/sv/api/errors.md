@@ -52,6 +52,12 @@ Alla andra 4xx-fel faller tillbaka på `BAD_REQUEST`, och alla andra 5xx-fel på
 
 En route kan ange en mer specifik kod, och då innehåller svaret den koden i stället. Till exempel returnerar ett verktyg som inte kan köras eftersom dess AI-paket saknas en funktionsspecifik kod. Dessa koder beskrivs tillsammans med den funktion som utlöser dem.
 
+## Tjänstens tillgänglighet {#service-codes}
+
+| `code` | Status | Vad du ska göra |
+|--------|--------|------------|
+| `SERVICE_DRAINING` | 503 | Den valfria inaktivitetskontrollern förbereder servern för stopp. Vänta under intervallet i `Retry-After` innan du försöker igen. |
+
 ## Autentisering och åtkomst {#auth-codes}
 
 | `code` | Status | Vad du ska göra |

@@ -52,6 +52,12 @@ Każdy inny status 4xx przechodzi na `BAD_REQUEST`, a każdy inny status 5xx na 
 
 Trasa może ustawić bardziej szczegółowy kod i wtedy odpowiedź zawiera właśnie ten kod. Na przykład narzędzie, którego nie można uruchomić z powodu braku pakietu AI, zwraca kod specyficzny dla funkcji. Te kody opisano przy funkcji, która je zgłasza.
 
+## Dostępność usługi {#service-codes}
+
+| `code` | Status | Co zrobić |
+|--------|--------|------------|
+| `SERVICE_DRAINING` | 503 | Opcjonalny kontroler bezczynności przygotowuje serwer do zatrzymania. Poczekaj przez czas podany w `Retry-After`, zanim spróbujesz ponownie. |
+
 ## Uwierzytelnianie i dostęp {#auth-codes}
 
 | `code` | Status | Co zrobić |

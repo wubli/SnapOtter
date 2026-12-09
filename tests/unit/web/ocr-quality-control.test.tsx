@@ -66,7 +66,11 @@ beforeEach(() => {
   // The real de chunk import can outlast findBy's 1 s budget on a slow host (#5202).
   vi.spyOn(localeLoaders, "de").mockResolvedValue({ de });
   storage.clear();
-  useSettingsStore.setState({ aiProvider: "local" });
+  useSettingsStore.setState({
+    aiProvider: "local",
+    cloudOcrAvailable: false,
+    cloudOcrDefault: false,
+  });
   useAuth.mockReturnValue({ hasPermission: () => true });
   useFeaturesStore.setState({
     bundles: [ocrBundle()],
@@ -87,7 +91,11 @@ afterEach(() => {
 
 describe("OCR optional accurate pack control", () => {
   it("shows only Fast in an OpenAI deployment, even with an installed Accurate pack", () => {
-    useSettingsStore.setState({ aiProvider: "openai" });
+    useSettingsStore.setState({
+      aiProvider: "openai",
+      cloudOcrAvailable: false,
+      cloudOcrDefault: false,
+    });
     useFeaturesStore.setState({
       bundles: [
         ocrBundle({ status: "installed", availableQualities: ["fast", "balanced", "best"] }),
@@ -99,7 +107,59 @@ describe("OCR optional accurate pack control", () => {
     expect(screen.getByTestId("can-run")).toHaveTextContent("true");
     expect(screen.queryByRole("button", { name: "Balanced" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Best" })).toBeNull();
+    expect(screen.queryByRole("button", { name: en.toolSettings.ocr.qualityCloud })).toBeNull();
     expect(screen.queryByRole("button", { name: /Enable OCR/ })).toBeNull();
+  });
+
+  it("offers Cloud (AI provider) next to Fast in openai mode when cloudOcrAvailable and shows provider notice when selected", () => {
+    useSettingsStore.setState({
+      aiProvider: "openai",
+      cloudOcrAvailable: true,
+      cloudOcrDefault: false,
+    });
+
+    render(<Harness />);
+    expect(screen.getByTestId("quality")).toHaveTextContent("fast");
+    expect(screen.getByTestId("can-run")).toHaveTextContent("true");
+    expect(screen.queryByTestId("ai-provider-notice")).toBeNull();
+
+    const cloudBtn = screen.getByRole("button", { name: en.toolSettings.ocr.qualityCloud });
+    fireEvent.click(cloudBtn);
+
+    expect(screen.getByTestId("quality")).toHaveTextContent("cloud");
+    expect(screen.getByTestId("can-run")).toHaveTextContent("true");
+    expect(screen.getByTestId("ai-provider-notice")).toHaveTextContent(
+      en.toolSettings.ocr.providerDataNotice,
+    );
+  });
+
+  it("preselects Cloud when cloudOcrDefault is true and lets Korean run on Cloud", () => {
+    useSettingsStore.setState({
+      aiProvider: "openai",
+      cloudOcrAvailable: true,
+      cloudOcrDefault: true,
+    });
+
+    render(<Harness initialLanguage="ko" />);
+    expect(screen.getByTestId("quality")).toHaveTextContent("cloud");
+    expect(screen.getByTestId("can-run")).toHaveTextContent("true");
+    expect(screen.getByRole("button", { name: "Fast" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Fast" })).toHaveAccessibleDescription(
+      en.toolSettings.ocr.fastKoreanCloudHint,
+    );
+    expect(screen.getByRole("button", { name: en.toolSettings.ocr.qualityCloud })).toBeEnabled();
+    expect(screen.getByTestId("ai-provider-notice")).toBeInTheDocument();
+  });
+
+  it("does not offer Cloud in local mode even if cloudOcrAvailable is set", () => {
+    useSettingsStore.setState({
+      aiProvider: "local",
+      cloudOcrAvailable: true,
+      cloudOcrDefault: true,
+    });
+
+    render(<Harness />);
+    expect(screen.queryByRole("button", { name: en.toolSettings.ocr.qualityCloud })).toBeNull();
   });
 
   it("defaults to runnable Fast and offers an exact-size install for an accurate tier", () => {

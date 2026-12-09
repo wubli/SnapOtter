@@ -113,10 +113,8 @@ if [ "$(id -u)" != "0" ]; then
 fi
 
 # Seed or refresh the AI venv from the image's base venv (first run or upgrade).
-# A remote AI provider runs no local models, so it skips the AI venv entirely.
-if [ "${AI_PROVIDER:-local}" != openai ]; then
-  bootstrap_ai_venv /opt/venv /data/ai /usr/local/bin/reseed-ai-venv.sh || exit 1
-fi
+# With AI_PROVIDER=openai it returns without copying: no local models run.
+bootstrap_ai_venv /opt/venv /data/ai /usr/local/bin/reseed-ai-venv.sh || exit 1
 
 # Wait for Postgres to be reachable before starting the app (external mode only;
 # in embedded mode s6 starts Postgres and gates the app on a pg_isready oneshot).

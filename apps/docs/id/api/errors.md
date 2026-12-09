@@ -52,6 +52,12 @@ Status 4xx lainnya menggunakan `BAD_REQUEST`, dan status 5xx lainnya menggunakan
 
 Sebuah rute dapat menetapkan kode yang lebih spesifik, dan respons akan membawa kode tersebut. Misalnya, alat yang tidak dapat berjalan karena bundel AI-nya hilang akan mengembalikan kode khusus fitur. Kode-kode itu dijelaskan bersama fitur yang memunculkannya.
 
+## Ketersediaan layanan {#service-codes}
+
+| `code` | Status | Yang perlu dilakukan |
+|--------|--------|------------|
+| `SERVICE_DRAINING` | 503 | Pengontrol idle opsional sedang menyiapkan server untuk berhenti. Tunggu selama interval di `Retry-After` sebelum mencoba lagi. |
+
 ## Autentikasi dan akses {#auth-codes}
 
 | `code` | Status | Yang perlu dilakukan |

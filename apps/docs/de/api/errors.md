@@ -52,6 +52,12 @@ Jeder andere 4xx-Status fällt auf `BAD_REQUEST` zurück, jeder andere 5xx-Statu
 
 Eine Route kann einen spezifischeren Code setzen; dann enthält die Antwort stattdessen diesen Code. Ein Tool, das nicht laufen kann, weil sein KI-Bundle fehlt, liefert beispielsweise einen funktionsspezifischen Code. Diese Codes werden bei der Funktion beschrieben, die sie auslöst.
 
+## Dienstverfügbarkeit {#service-codes}
+
+| `code` | Status | Was zu tun ist |
+|--------|--------|------------|
+| `SERVICE_DRAINING` | 503 | Der optionale Idle-Controller bereitet den Server auf das Herunterfahren vor. Warten Sie das Intervall in `Retry-After` ab, bevor Sie es erneut versuchen. |
+
 ## Authentifizierung und Zugriff {#auth-codes}
 
 | `code` | Status | Was zu tun ist |

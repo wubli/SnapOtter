@@ -2171,6 +2171,10 @@ export const en = {
         "Fast OCR does not support Korean. Install the Accurate OCR pack and choose Balanced or Best.",
       fastArabicUnsupported:
         "Fast OCR does not support Arabic. Install the Accurate OCR pack and choose Balanced or Best.",
+      qualityCloud: "Cloud (AI provider)",
+      fastKoreanCloudHint: "Fast OCR does not support Korean. Use Cloud (AI provider) instead.",
+      fastArabicCloudHint: "Fast OCR does not support Arabic. Use Cloud (AI provider) instead.",
+      providerDataNotice: "Files are sent to the configured AI provider for processing.",
       language: "Language",
       autoDetect: "Auto-detect",
       extractedText: "Extracted Text",
@@ -5208,6 +5212,7 @@ export const en = {
       usage: "Usage",
       apiKeys: "API Keys",
       aiFeatures: "AI Features",
+      aiProvider: "AI Provider",
       tools: "Tools",
       about: "About",
     },
@@ -5602,6 +5607,47 @@ export const en = {
     experimental: {
       label: "Enable Experimental Tools",
       description: "Show tools that are still in development. These may be unstable.",
+    },
+    aiProvider: {
+      heading: "AI Provider",
+      description:
+        "Configure the remote OpenAI-compatible endpoint, API key, models, Cloud OCR, and generative image tools.",
+      loadFailed: "Could not load AI provider settings.",
+      baseUrlLabel: "Base URL",
+      baseUrlDescription: "HTTPS endpoint for an OpenAI-compatible API.",
+      baseUrlPlaceholder: "https://api.openai.com/v1",
+      apiKeyLabel: "API Key",
+      apiKeyDescription:
+        "API keys are mounted as secrets outside the app. Only key names are shown here.",
+      apiKeyDefault: "Default (first mounted key)",
+      noKeysWarning:
+        "No API keys are mounted on this server. Mount a key secret to enable remote AI requests.",
+      modelsHeading: "Models",
+      refreshModels: "Refresh models",
+      refreshingModels: "Loading models...",
+      modelsLoadFailed:
+        "Could not list models from the provider. The endpoint may not support model listing; you can still enter model IDs manually.",
+      customModelOption: "Custom model ID",
+      transcriptionModelLabel: "Transcription Model",
+      visionModelLabel: "Vision Model (Cloud OCR)",
+      imageModelLabel: "Image Model",
+      imageQualityLabel: "Image Quality",
+      imageQualityDescription: "Quality level sent for remote image editing requests.",
+      imageQualityLow: "Low",
+      imageQualityMedium: "Medium",
+      imageQualityHigh: "High",
+      cloudOcrLabel: "Cloud OCR",
+      cloudOcrDescription: "Allow OCR tools to use the configured vision model.",
+      cloudOcrOff: "Off",
+      cloudOcrOptional: "Offered as an option",
+      cloudOcrDefault: "Default for OCR",
+      imageToolsHeading: "Generative Image Tools",
+      imageToolsWarning:
+        "These tools are generative: the AI provider redraws the image, so fine details, text, and faces may change. Uploaded files are sent to the configured AI provider.",
+      resetDefaults: "Reset to defaults",
+      saveButton: "Save",
+      saveSuccess: "AI provider settings saved.",
+      saveFailed: "Failed to save AI provider settings.",
     },
     aiFeatures: {
       title: "AI Features",
@@ -6076,6 +6122,8 @@ export const en = {
       BROWSER_CRASHED: "The browser crashed while rendering. Try again.",
       BROWSER_NOT_AVAILABLE:
         "The browser this tool needs isn't available right now. Try again in a moment, or ask your server admin to check the browser install.",
+      CONTENT_POLICY_REJECTED:
+        "This image couldn't be processed because the AI provider rejected it under its content safety policy. Try a different image or prompt.",
       DECODED_DATA_NOT_TEXT:
         "This Base64 decodes to binary data, not text, so it can't be shown here. Check that you pasted Base64 for a text value and try again.",
       DEPENDENCY_VALIDATION_FAILED:
@@ -6280,6 +6328,8 @@ export const en = {
     aiStatusQueued: "AI feature queued for installation",
     aiStatusInstalling: "AI feature installing",
     needsAdmin: "Needs admin",
+    generativeAiBadge: "Generative AI",
+    generativeAiTooltip: "Processed by the AI provider; details may change",
   },
   appLayout: {
     mobileNavTools: "Tools",
@@ -6489,6 +6539,10 @@ export const en = {
   privacyPolicy: {
     openAiTranscription:
       "Transcribe Audio and Auto Subtitles send audio to OpenAI for transcription.",
+    openAiCloudOcr:
+      "Cloud OCR sends images and PDF pages to the configured AI provider for text recognition.",
+    openAiImageTools:
+      "Enabled generative AI image tools send images to the configured AI provider for editing.",
     lastUpdated: "Last updated: June 24, 2026",
     overview: {
       heading: "Overview",

@@ -52,6 +52,12 @@ Qualsiasi altro 4xx ricade su `BAD_REQUEST` e qualsiasi altro 5xx su `INTERNAL_E
 
 Una route può impostare un codice più specifico, e in tal caso la risposta riporta quel codice. Ad esempio, uno strumento che non può essere eseguito perché manca il suo bundle AI restituisce un codice specifico della funzionalità. Questi codici sono descritti insieme alla funzionalità che li genera.
 
+## Disponibilità del servizio {#service-codes}
+
+| `code` | Stato | Cosa fare |
+|--------|--------|------------|
+| `SERVICE_DRAINING` | 503 | Il controller di inattività opzionale sta preparando il server all'arresto. Attendi l'intervallo indicato in `Retry-After` prima di riprovare. |
+
 ## Autenticazione e accesso {#auth-codes}
 
 | `code` | Stato | Cosa fare |
