@@ -43,6 +43,34 @@ export function withSingleRoot(data: object): object {
   return singleElement ? data : { root: data };
 }
 
+const INVALID_TEXT_NODE = "INVALID_TEXT_NODE";
+
+/**
+ * Reject a `#text` value the builder can't write as element text (#4985). An
+ * array made it throw a plain TypeError, and an object became the text
+ * `[object Object]`. Scalars and null still convert, so XML -> JSON output
+ * (`{"@_id": "1", "#text": "hi"}`) round-trips. Deeper than the nesting cap
+ * the builder refuses the document anyway, so the walk stops there.
+ */
+export function assertScalarTextNodes(value: unknown, depth = 0): void {
+  if (value === null || typeof value !== "object" || depth > MAX_NESTING) return;
+  if (Array.isArray(value)) {
+    for (const item of value) assertScalarTextNodes(item, depth + 1);
+    return;
+  }
+  for (const [key, child] of Object.entries(value)) {
+    if (key === "#text" && child !== null && typeof child === "object") {
+      throw new InputValidationError(
+        'JSON "#text" values must be text, a number, a boolean or null',
+        400,
+        undefined,
+        INVALID_TEXT_NODE,
+      );
+    }
+    assertScalarTextNodes(child, depth + 1);
+  }
+}
+
 // Approximates the XML 1.0 Name production by Unicode category. Colons stay
 // legal past the first character so prefixed names from the XML-to-JSON
 // branch (`soap:Envelope`, `@_xmlns:soap`) round-trip.
@@ -121,6 +149,23 @@ const settingsSchema = z.object({
   pretty: z.boolean().default(true),
 });
 
+/**
+ * Parse XML for the XML -> JSON direction. fast-xml-parser refuses external
+ * entities (its XXE guard) with a plain Error, which classifyError read as our
+ * bug and sent to Sentry (NODE-9Y); the file is what can't be parsed, so report
+ * it as a 400 like the JSON direction does. The nesting cap keeps its code.
+ */
+export function parseXmlDocument(text: string): unknown {
+  const parser = new XMLParser({ ignoreAttributes: false, maxNestedTags: MAX_NESTING });
+  try {
+    return parser.parse(text);
+  } catch (err: unknown) {
+    if (isNestingLimitError(err)) throw nestingTooDeep("XML");
+    const msg = err instanceof Error ? err.message : String(err);
+    throw new InputValidationError(`XML parse failed: ${msg.split("\n")[0]}`);
+  }
+}
+
 export function registerJsonXml(app: FastifyInstance) {
   createToolRoute(app, {
     toolId: "json-xml",
@@ -138,14 +183,7 @@ export function registerJsonXml(app: FastifyInstance) {
       if (lower.endsWith(".xml")) {
         // xml -> json
         assertWellFormedXml(text);
-        const parser = new XMLParser({ ignoreAttributes: false, maxNestedTags: MAX_NESTING });
-        let parsed: unknown;
-        try {
-          parsed = parser.parse(text);
-        } catch (err: unknown) {
-          if (isNestingLimitError(err)) throw nestingTooDeep("XML");
-          throw err;
-        }
+        const parsed = parseXmlDocument(text);
         const json = JSON.stringify(parsed, null, settings.pretty ? 2 : 0);
         return {
           buffer: Buffer.from(json, "utf8"),
@@ -167,6 +205,7 @@ export function registerJsonXml(app: FastifyInstance) {
       if (data === null || typeof data !== "object") {
         throw new InputValidationError("JSON must be an object or array to convert to XML");
       }
+      assertScalarTextNodes(data);
       const wrapped = withSingleRoot(withXmlNames(data) as object);
       const builder = new XMLBuilder({
         format: settings.pretty,

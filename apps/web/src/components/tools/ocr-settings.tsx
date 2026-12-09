@@ -7,7 +7,7 @@ import {
 import { Check, CheckCircle2, ChevronDown, ChevronRight, Copy, Download, Info } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Link } from "react-router";
-import { CopyFeedback } from "@/components/common/copy-feedback";
+import { CopyFeedback, useCopyNonce } from "@/components/common/copy-feedback";
 import { ProgressCard } from "@/components/common/progress-card";
 import { useTranslation } from "@/contexts/i18n-context";
 import { useTimeouts } from "@/hooks/use-timeouts";
@@ -393,6 +393,7 @@ export function OcrSettings() {
     getOcrResultSnapshot,
   );
   const [copyStatus, setCopyStatus] = useState<"copied" | "failed" | null>(null);
+  const [copyNonce, bumpCopyNonce] = useCopyNonce();
   const later = useTimeouts();
 
   useEffect(() => {
@@ -751,6 +752,7 @@ export function OcrSettings() {
         useFileStore.getState().markClaimedById(entryId, expectedUrl);
       }
       setCopyStatus(ok ? "copied" : "failed");
+      bumpCopyNonce();
       later(() => setCopyStatus(null), 2000, "copyStatus");
     }
   };
@@ -907,7 +909,7 @@ export function OcrSettings() {
                     ? t.common.copyFailed
                     : t.common.copy}
               </button>
-              <CopyFeedback status={copyStatus} />
+              <CopyFeedback status={copyStatus} nonce={copyNonce} />
             </div>
           </div>
           {text.length > 0 ? (

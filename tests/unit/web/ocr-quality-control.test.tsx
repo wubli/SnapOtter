@@ -19,7 +19,7 @@ vi.stubGlobal("localStorage", {
 });
 
 import { OcrQualityControl, useOcrQuality } from "@/components/tools/ocr-quality-control";
-import { I18nProvider } from "@/contexts/i18n-context";
+import { I18nProvider, localeLoaders } from "@/contexts/i18n-context";
 import { format } from "@/lib/format";
 import { useFeaturesStore } from "@/stores/features-store";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -63,6 +63,8 @@ function Harness({ initialLanguage = "auto" }: { initialLanguage?: string }) {
 }
 
 beforeEach(() => {
+  // The real de chunk import can outlast findBy's 1 s budget on a slow host (#5202).
+  vi.spyOn(localeLoaders, "de").mockResolvedValue({ de });
   storage.clear();
   useSettingsStore.setState({ aiProvider: "local" });
   useAuth.mockReturnValue({ hasPermission: () => true });
@@ -74,7 +76,6 @@ beforeEach(() => {
     errors: {},
     queued: [],
     installAllActive: false,
-    startTimes: {},
     installBundle: vi.fn(),
   });
 });

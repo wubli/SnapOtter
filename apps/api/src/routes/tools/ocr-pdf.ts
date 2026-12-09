@@ -1,7 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { extractPdfText, getOcrRuntimeCapability } from "@snapotter/ai";
-import { getOptionalBundleForTool, TOOL_OPTIONAL_BUNDLE_MAP } from "@snapotter/shared";
+import {
+  getOptionalBundleForTool,
+  isToolInputError,
+  TOOL_OPTIONAL_BUNDLE_MAP,
+} from "@snapotter/shared";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { env } from "../../config.js";
@@ -20,6 +24,7 @@ import { trackClientDisconnect } from "../../lib/ingress-disconnect.js";
 import { multipartFailure } from "../../lib/multipart-parts.js";
 import { copyObjectToFile, deleteObject } from "../../lib/object-storage.js";
 import {
+  ocrIngressStatus,
   ocrRuntimeUnavailable,
   resolveOcrIngressSettings,
   resolveOcrWorkerQuality,
@@ -29,6 +34,7 @@ import {
   ocrUploadErrorStatus,
   resolveOcrEncodedInputLimit,
 } from "../../lib/ocr-limits.js";
+import { assertOcrPdfPageSelection } from "../../lib/ocr-pdf-ingress.js";
 import { withRouteScratch } from "../../lib/route-scratch.js";
 import { hasPersistedJobRow, settleUnenqueuedAlias } from "../../lib/upload-cleanup.js";
 import { receiveUpload } from "../../lib/upload-stream.js";
@@ -55,7 +61,7 @@ registerAiPathJobHandler("ocr-pdf", async (input, data, ctx) => {
   if (quality !== "fast") {
     const capability = getOcrRuntimeCapability();
     if (!capability.available || !capability.qualities.includes(quality)) {
-      throw ocrRuntimeUnavailable(quality);
+      throw ocrRuntimeUnavailable(quality, capability);
     }
   }
 
@@ -64,6 +70,7 @@ registerAiPathJobHandler("ocr-pdf", async (input, data, ctx) => {
   await validatePdfPath(input.path, {
     rejectPasswordProtected: true,
     signal: ctx.signal,
+    log: ctx.log,
   });
 
   ctx.report(10, "Extracting text from PDF");
@@ -75,6 +82,7 @@ registerAiPathJobHandler("ocr-pdf", async (input, data, ctx) => {
       language: settings.language,
       pages: settings.pages,
       enhance: settings.enhance ?? quality === "best",
+      maxPages: env.MAX_OCR_PDF_PAGES,
       signal: ctx.signal,
       onTimeBudget: ctx.extendDeadline,
     },
@@ -223,7 +231,7 @@ export function registerOcrPdf(app: FastifyInstance) {
         await discardUpload(uploadedInputKey);
         const bundleId = TOOL_OPTIONAL_BUNDLE_MAP[toolId];
         const bundle = getOptionalBundleForTool(toolId);
-        return reply.status(501).send({
+        return reply.status(ocrIngressStatus(ocrResolution.code)).send({
           error:
             ocrResolution.code === "FEATURE_INCOMPATIBLE"
               ? "Feature incompatible"
@@ -252,6 +260,14 @@ export function registerOcrPdf(app: FastifyInstance) {
             signal: disconnect.signal,
             log: request.log,
           });
+          // Resolve the page selection against the real page count before
+          // queueing so an over-limit request is a 400 instead of a 202 that
+          // fails in the worker. The worker keeps the same guard as a backstop.
+          await assertOcrPdfPageSelection(validationPath, settings.pages, {
+            maxPages: env.MAX_OCR_PDF_PAGES,
+            signal: disconnect.signal,
+            log: request.log,
+          });
         });
       } catch (err) {
         if (disconnect.clientGone()) {
@@ -265,6 +281,13 @@ export function registerOcrPdf(app: FastifyInstance) {
           return;
         }
         await discardUpload(uploadedInputKey);
+        if (isToolInputError(err)) {
+          const code = (err as { code?: string }).code;
+          return reply.status(400).send({
+            error: err.message,
+            ...(code && { code }),
+          });
+        }
         if (err instanceof InputValidationError) {
           reportEngineUnavailable(err, toolId, request.log);
           return reply.status(err.statusCode).send({

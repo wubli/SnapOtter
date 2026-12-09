@@ -9,6 +9,7 @@ import {
   type Page,
   type PageAssertionsToHaveScreenshotOptions,
 } from "@playwright/test";
+import { FEATURE_BUNDLES } from "@snapotter/shared";
 
 // ---------------------------------------------------------------------------
 // login(): fill the login form and submit (for tests that need fresh login)
@@ -179,6 +180,20 @@ export async function mockAiFeaturesInstalled(
   );
 }
 
+// Report every shipped AI bundle as installed. Specs that drive AI tool pages
+// (the test image carries no bundles) call this in beforeEach instead of
+// listing bundles one by one.
+export async function mockAllAiFeaturesInstalled(page: Page): Promise<void> {
+  await mockAiFeaturesInstalled(
+    page,
+    Object.values(FEATURE_BUNDLES).map((b) => ({
+      id: b.id,
+      name: b.name,
+      enablesTools: b.enablesTools,
+    })),
+  );
+}
+
 // ---------------------------------------------------------------------------
 // waitForProcessing(): wait for processing to complete
 // ---------------------------------------------------------------------------
@@ -230,6 +245,52 @@ export async function putPreferences(
     data,
   });
   return { ok: res.ok(), status: res.status() };
+}
+
+/**
+ * Make the shared admin look like it has never opened a tool (#5454). Recent
+ * tools live on the server now, so clearing localStorage is not enough. The
+ * interception is read-only: the GET answer loses `recentTools`, and writes
+ * pass through.
+ */
+export async function hideServerRecentTools(page: Page): Promise<void> {
+  await page.route("**/api/v1/preferences", async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    const response = await route.fetch();
+    const body = (await response.json()) as { preferences: Record<string, unknown> };
+    delete body.preferences.recentTools;
+    await route.fulfill({ response, json: body });
+  });
+}
+
+/**
+ * Make the shared admin look like it has never opened a tool (#5454) or
+ * dismissed the first-run starter block (#5447), both of which live on the
+ * server now. The GET answer loses `recentTools` and `starterJobsDismissedAt`.
+ * A starter dismissal write is answered here and replayed on later GETs
+ * instead of reaching the shared account, so a parallel spec cannot inherit
+ * it; every other write passes through.
+ */
+export async function hideServerFirstRunState(page: Page): Promise<void> {
+  let starterDismissedAt: string | null = null;
+  await page.route("**/api/v1/preferences", async (route) => {
+    const request = route.request();
+    if (request.method() === "PUT") {
+      const body = request.postDataJSON() as Record<string, unknown>;
+      if (typeof body.starterJobsDismissedAt === "string") {
+        starterDismissedAt = body.starterJobsDismissedAt;
+        return route.fulfill({ status: 200, json: { ok: true } });
+      }
+      return route.continue();
+    }
+    if (request.method() !== "GET") return route.continue();
+    const response = await route.fetch();
+    const body = (await response.json()) as { preferences: Record<string, unknown> };
+    delete body.preferences.recentTools;
+    if (starterDismissedAt === null) delete body.preferences.starterJobsDismissedAt;
+    else body.preferences.starterJobsDismissedAt = starterDismissedAt;
+    await route.fulfill({ response, json: body });
+  });
 }
 
 /**
@@ -327,6 +388,20 @@ export async function openSettings(page: Page): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
+// Pipeline step settings: /pipeline/save validates each step against the
+// tool's schema, so a step left at its form defaults is rejected with a 400
+// and the save form stays open. Both helpers act on the just-added step,
+// which is the one the builder auto-expands.
+// ---------------------------------------------------------------------------
+export async function giveResizeStepWidth(page: Page, width = "150"): Promise<void> {
+  await page.locator("#resize-width").fill(width);
+}
+
+export async function chooseCompressQuality(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Quality", exact: true }).click();
+}
+
+// ---------------------------------------------------------------------------
 // compressToSlider(): run compress on the test image and return the
 // before/after slider, failing if it never mounts (#1896)
 // ---------------------------------------------------------------------------
@@ -337,8 +412,7 @@ export async function compressToSlider(page: Page): Promise<Locator> {
   // "Process" peek bar opens, and the open sheet covers the preview.
   const isMobile = (page.viewportSize()?.width ?? 1280) < 768;
   if (isMobile) await page.getByRole("button", { name: "Process", exact: true }).click();
-  // The default Target Size mode starts empty with the button disabled.
-  // Quality mode has a default, so pick it.
+  // Quality is the default and has a value, so pick it explicitly.
   await page.getByRole("button", { name: "Quality", exact: true }).click();
   await page.getByTestId("compress-submit").click();
   const slider = page.getByRole("slider", { name: "Before/after comparison slider" });

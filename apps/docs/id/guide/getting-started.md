@@ -1,8 +1,8 @@
 ---
-description: "Instal SnapOtter dengan Docker dalam satu perintah, masuk, lalu buka alat pertama Anda. Mencakup akselerasi GPU, mesin kecil, Docker Compose, dan build dari source."
-i18n_source_hash: c2aae540add0
+description: "Instal SnapOtter dengan Docker hanya dengan satu perintah, masuk, lalu buka alat pertama Anda. Mencakup akselerasi GPU, mesin kecil, Docker Compose, dan build dari source."
+i18n_source_hash: ff805974340c
 i18n_provenance: machine
-i18n_output_hash: b74ee775acaa
+i18n_output_hash: 8b2ef3d33393
 i18n_hash_version: 2
 ---
 
@@ -24,7 +24,7 @@ Lalu buka [http://localhost:1349](http://localhost:1349) dan masuk dengan `admin
 
 Sekarang buka sebuah alat. Pilih satu dari sidebar, atau langsung ke [Resize](http://localhost:1349/image/resize), letakkan gambar, lalu unduh hasilnya.
 
-Hanya itu instalasinya. Satu container ini menjalankan semua yang dibutuhkan: tanpa `DATABASE_URL` yang diatur, container memulai PostgreSQL dan Redis sendiri pada antarmuka loopback (mode embedded) dan menyimpan semua data di volume `SnapOtter-data`. Ini adalah cara tercepat untuk mencoba SnapOtter atau self-host di homelab. Mode embedded berjalan sebagai root (default) dan mati secara otomatis begitu Anda mengatur `DATABASE_URL`. Untuk produksi, gunakan [stack Docker Compose](#docker-compose), yang menjaga PostgreSQL dan Redis dalam container masing-masing.
+Hanya itu instalasinya. Satu container ini menjalankan semua yang dibutuhkan: tanpa [`DATABASE_URL`](/id/guide/configuration#env-database-url) yang diatur, container memulai PostgreSQL dan Redis sendiri pada antarmuka loopback (mode embedded) dan menyimpan semua data di volume `SnapOtter-data`. Ini adalah cara tercepat untuk mencoba SnapOtter atau self-host di homelab. Mode embedded berjalan sebagai root (default) dan mati secara otomatis begitu Anda mengatur `DATABASE_URL`. Untuk produksi, gunakan [stack Docker Compose](#docker-compose), yang menjaga PostgreSQL dan Redis dalam container masing-masing.
 
 Hasil job tidak disimpan di volume data, jadi hasilnya hilang saat container diganti (misalnya saat upgrade image) dan tautan unduhnya berhenti berfungsi. [Menyimpan output job](/id/guide/deployment#keeping-job-output) di panduan Deployment menjelaskan cara menyimpannya.
 
@@ -86,6 +86,8 @@ volumes:
 
 Seperti perintah `docker run`, ini ditujukan untuk mencoba SnapOtter dan instalasi kecil. Setiap pengaturan di [Konfigurasi](/id/guide/configuration) ditempatkan di bawah `environment`.
 
+Di Podman dengan SELinux, lihat [Podman dan SELinux](/id/guide/deployment#podman-selinux).
+
 ### Docker Compose (produksi) {#docker-compose}
 
 Gunakan file produksi yang dirawat dan diuji pada setiap rilis, jangan menyalin contoh Compose ringkas dari halaman ini:
@@ -93,7 +95,7 @@ Gunakan file produksi yang dirawat dan diuji pada setiap rilis, jangan menyalin 
 ```bash
 install -d -m 700 snapotter && cd snapotter
 curl --proto '=https' --tlsv1.2 -fsSLo docker-compose.yml \
-  https://raw.githubusercontent.com/snapotter-hq/SnapOtter/v2.3.0/docker/docker-compose.yml
+  https://raw.githubusercontent.com/snapotter-hq/SnapOtter/v2.4.0/docker/docker-compose.yml
 
 # Keep generated service credentials out of shell history and world-readable files.
 umask 077
@@ -108,7 +110,7 @@ docker compose -f docker-compose.yml up -d --no-build
 
 Buka [http://localhost:1349](http://localhost:1349) dan masuk dengan `admin` / `admin`.
 
-[`docker/docker-compose.yml`](https://github.com/snapotter-hq/SnapOtter/blob/v2.3.0/docker/docker-compose.yml) kanonis mencakup keempat volume runtime, health check, batas sumber daya, konfigurasi Redis yang tahan lama, image database/cache yang dipatok versinya, dan hardening container terkini. Ganti password admin default segera setelah login pertama. Untuk deployment yang dapat direproduksi, patok image aplikasi SnapOtter ke tag rilis atau digest yang telah Anda verifikasi, jangan mengikuti `latest`.
+[`docker/docker-compose.yml`](https://github.com/snapotter-hq/SnapOtter/blob/v2.4.0/docker/docker-compose.yml) kanonis mencakup keempat volume runtime, health check, batas sumber daya, konfigurasi Redis yang tahan lama, image database/cache yang dipatok versinya, dan hardening container terkini. Ganti password admin default segera setelah login pertama. Untuk deployment yang dapat direproduksi, patok image aplikasi SnapOtter ke tag rilis atau digest yang telah Anda verifikasi, jangan mengikuti `latest`.
 
 Lihat [Konfigurasi](/id/guide/configuration) untuk semua variabel lingkungan dan [Keamanan & Hardening](/id/guide/security) untuk secret, kebijakan jaringan, dan panduan backup.
 
@@ -141,11 +143,11 @@ pnpm dev
 
 | Modalitas | Jumlah | Contoh Alat |
 |----------|-------|---------------|
-| **Gambar** | 112 | Resize, Crop, Compress, Convert, Remove Background, Upscale, OCR, Watermark, Collage, Colorize, GIF Tools, preset format |
+| **Gambar** | 114 | Resize, Crop, Compress, Convert, Remove Background, Upscale, OCR, Watermark, Collage, Colorize, GIF Tools, preset format |
 | **Video** | 63 | Trim, Crop, Compress, Convert, Merge, Extract Audio, Auto Subtitles, Video to GIF, Resize, Stabilize, preset format |
 | **Audio** | 57 | Trim, Merge, Convert, Normalize, Noise Reduction, Transcribe, Pitch Shift, Fade, Ringtone Maker, preset format |
 | **PDF / Dokumen** | 37 | Merge, Split, Compress, OCR, Watermark, Redact, Word to PDF, Excel to PDF, Rotate, Protect, Repair |
-| **File** | 25 | CSV to JSON, JSON to XML, Merge CSVs, Split CSV, Create ZIP, Extract ZIP, Chart Maker, YAML/JSON |
+| **File** | 32 | CSV to JSON, JSON to XML, Merge CSVs, Split CSV, Create ZIP, Extract ZIP, Chart Maker, YAML/JSON, Convert Font, Proportion Calculator, Base64, preset format |
 
 ### Pipeline {#pipelines}
 
@@ -156,13 +158,13 @@ Rangkai alat menjadi alur kerja multi-langkah dan terapkan pada satu gambar atau
 3. Jalankan pada satu file, atau seluruh batch sekaligus.
 4. Simpan pipeline untuk digunakan kembali nanti.
 
-Pipeline mengizinkan 20 langkah secara default. Atur `MAX_PIPELINE_STEPS=0` untuk membuat batasnya tanpa batas.
+Pipeline mengizinkan 20 langkah secara default. Atur [`MAX_PIPELINE_STEPS=0`](/id/guide/configuration#env-max-pipeline-steps) untuk membuat batasnya tanpa batas.
 
 ### Pustaka File {#file-library}
 
 Setiap file yang Anda proses dapat disimpan ke pustaka **Files** Anda. SnapOtter melacak riwayat versi lengkap sehingga Anda dapat menelusuri setiap langkah pemrosesan dari unggahan asli hingga hasil akhir.
 
-Penyimpanan bersifat eksplisit: hasil yang Anda simpan ke pustaka dipertahankan sampai Anda menghapusnya, sedangkan hasil yang Anda proses dan biarkan tidak tersimpan dibersihkan otomatis setelah 72 jam (dapat dikonfigurasi melalui `FILE_MAX_AGE_HOURS`).
+Penyimpanan bersifat eksplisit: hasil yang Anda simpan ke pustaka dipertahankan sampai Anda menghapusnya, sedangkan hasil yang Anda proses dan biarkan tidak tersimpan dibersihkan otomatis setelah 72 jam (dapat dikonfigurasi melalui [`FILE_MAX_AGE_HOURS`](/id/guide/configuration#env-file-max-age-hours)).
 
 ### REST API & API Key {#rest-api-api-keys}
 
@@ -186,7 +188,15 @@ Aktifkan banyak pengguna dengan kontrol akses berbasis peran:
 
 Buat tim di bawah **Settings → Teams** untuk mengelompokkan pengguna.
 
-Atur `AUTH_ENABLED=true` (atau `false` untuk satu pengguna/penggunaan pribadi tanpa login).
+Atur [`AUTH_ENABLED=true`](/id/guide/configuration#env-auth-enabled) (atau `false` untuk satu pengguna/penggunaan pribadi tanpa login).
+
+### Bahasa {#languages}
+
+Antarmuka tersedia dalam 21 bahasa, termasuk dukungan kanan ke kiri untuk bahasa Arab. Setiap pengguna memilih bahasa di Pengaturan, dari pemilih globe di footer, atau di halaman masuk. Admin menetapkan bahasa bawaan instans di Pengaturan → Sistem. Panduan terjemahan mencantumkan semua bahasa yang didukung.
+
+### Platform {#platforms}
+
+Image aplikasi berjalan native di x86-64 dan arm64: server Intel dan AMD, Mac Apple Silicon, serta host ARM 64-bit. ARM 32-bit (armv7) tidak didukung. Periksa persyaratan perangkat keras di panduan penerapan sebelum memilih mesin.
 
 ## Gunakan dari Ponsel Anda {#use-it-from-your-phone}
 

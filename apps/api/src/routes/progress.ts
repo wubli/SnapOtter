@@ -68,6 +68,13 @@ export interface SingleFileProgress {
   phase: "processing" | "complete" | "failed";
   stage?: string;
   percent: number;
+  /**
+   * Bytes transferred so far, with the expected total, on a download frame.
+   * A client estimates the time left from their rate; both are absent on
+   * frames whose percent is a stage marker (#1050).
+   */
+  bytes?: number;
+  total?: number;
   error?: string;
   /** Machine-readable reason for a failed frame, such as ENGINE_UNAVAILABLE. */
   code?: string;
@@ -1054,9 +1061,10 @@ export async function registerProgressRoutes(app: FastifyInstance): Promise<void
   // Ensure the Redis subscriber is running when routes are registered
   ensureSubscriber();
 
+  // No route-level limit: it would replace the global RATE_LIMIT_PER_MIN
+  // limiter and pin 300/min regardless of the operator setting (#5418).
   app.get(
     "/api/v1/jobs/:jobId/progress",
-    { config: { rateLimit: { max: 300, timeWindow: "1 minute" } } },
     async (request: FastifyRequest<{ Params: { jobId: string } }>, reply: FastifyReply) => {
       // /api/v1/jobs/ is a public prefix, so this route checks for itself.
       const user = requireAuth(request, reply);

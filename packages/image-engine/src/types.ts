@@ -44,6 +44,18 @@ export interface ResizeOptions {
   fit?: "contain" | "cover" | "fill" | "inside" | "outside";
   withoutEnlargement?: boolean;
   percentage?: number;
+  /**
+   * Width x height ceiling for the output, in pixels. Undefined uses
+   * MAX_RESIZE_OUTPUT_PIXELS; 0 or a negative value lifts the pixel cap (the
+   * per-side MAX_RESIZE_OUTPUT_DIMENSION ceiling still applies). The API passes
+   * MAX_RESIZE_OUTPUT_PIXELS from the environment here.
+   */
+  maxOutputPixels?: number;
+  /**
+   * Padding colour for `fit: "contain"`. Sharp defaults to opaque black;
+   * callers pass `alpha: 0` when the output format can carry transparency.
+   */
+  background?: { r: number; g: number; b: number; alpha: number };
 }
 
 export interface CropOptions {
@@ -57,6 +69,12 @@ export interface CropOptions {
 export interface RotateOptions {
   angle: number;
   background?: string;
+  /**
+   * Fill the corners an off-quarter rotation expands into with transparency
+   * instead of the opaque black default. Encoders that cannot carry an alpha
+   * channel flatten it, so the caller decides by output format.
+   */
+  transparent?: boolean;
 }
 
 export interface FlipOptions {
@@ -134,7 +152,7 @@ export interface SharpenAdvancedOptions {
   y2?: number; // 0-50, max brightening (halo clamp)
   y3?: number; // 0-50, max darkening (halo clamp)
   // Unsharp mask params
-  amount?: number; // 0-500, intensity percentage
+  amount?: number; // 0-100000000, intensity percentage (Sharp's m1/m2 cap at 1,000,000)
   radius?: number; // 0.1-5.0, blur radius
   threshold?: number; // 0-255, minimum edge brightness
   // High-pass params

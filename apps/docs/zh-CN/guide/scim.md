@@ -1,8 +1,8 @@
 ---
 description: "设置 SCIM 2.0 预配以将用户和组从你的身份提供商同步到 SnapOtter。涵盖 Okta、Azure AD / Entra ID 以及自定义集成。"
-i18n_source_hash: 77ea64b4082e
-i18n_provenance: human
-i18n_output_hash: a637c53f2dff
+i18n_source_hash: 23d21f09c0e0
+i18n_provenance: machine
+i18n_output_hash: 61f6e9d100dc
 i18n_hash_version: 2
 ---
 
@@ -50,7 +50,7 @@ SCIM 端点使用专用的 Bearer 令牌，与用户会话和 API 密钥分开�
 
 ### 生成令牌 {#generating-a-token}
 
-`POST /api/v1/enterprise/scim/token` 生成新的 SCIM 代币。由于令牌可以跨实例配置和更改用户，因此此端点需要具有完整有效管理权限集的内置 `admin` 角色。将 `users:manage` 保留在自定义角色中是不够的。
+`POST /api/v1/enterprise/scim/token` 生成新的 SCIM 令牌。由于令牌可以跨实例配置和更改用户，因此此端点需要具有完整有效管理权限集的内置 `admin` 角色。将 `users:manage` 保留在自定义角色中是不够的。
 
 令牌以明文形式仅返回一次。SnapOtter 只存储 scrypt 哈希值。如果你丢失了令牌，请吊销它并生成一个新的。
 
@@ -112,7 +112,7 @@ SCIM Group 映射到 SnapOtter **团队**，而非角色。SCIM 无法设置用�
 
 `PUT /api/v1/scim/v2/Users/:id`
 
-替换用户的属性。支持 `userName`、`externalId`、`emails` 和 `active`。用户名更改会检查冲突（如果新用户名已被另一用户占用，则返回 409）。
+替换用户的属性。支持 `userName`、`externalId`、`emails` 和 `active`。`userName` 和 `externalId` 都会检查是否与其他 SCIM 用户冲突。已被其他用户占用的用户名返回 409 和 `detail: "userName already taken"`；已被其他用户占用的 `externalId` 返回 409 和 `detail: "externalId already assigned to another user"`。两者都带有 `scimType: "uniqueness"`。
 
 ### 修补用户 {#patch-user}
 
@@ -145,7 +145,7 @@ SnapOtter 不会通过 SCIM 硬删除用户。DELETE 会执行软停用：
 
 ### 重新激活用户 {#reactivate-user}
 
-要重新激活先前已停用的用户，请发送带有 `active: true` 的 `PUT` 或 `PATCH` 请求。SnapOtter 会恢复停用前的原始角色（例如 `disabled:editor` 再次变为 `editor`）。如果无法确定原始角色，则回退为 `user`。
+要重新激活先前已停用的用户，请发送 `PUT` 或 `PATCH` 请求，并带上 `active: true`。SnapOtter 会恢复停用前的原始角色（例如 `disabled:editor` 再次变为 `editor`）。如果无法确定原始角色，则回退为 `user`。
 
 ::: details 示例：通过 PATCH 停用和重新激活
 ```json
@@ -276,7 +276,7 @@ Azure 会按固定的同步周期（通常每 40 分钟）预配用户和组。
 
 ### 403 "SCIM provisioning requires an enterprise license with the scim feature" {#_403-scim-provisioning-requires-an-enterprise-license-with-the-scim-feature}
 
-你的许可证不包含 `scim` 功能，或者未配置许可证。SCIM 需要 enterprise 计划许可证。请确认已设置 `SNAPOTTER_LICENSE_KEY` 且许可证包含 `scim` 功能。
+你的许可证不包含 `scim` 功能，或者未配置许可证。SCIM 需要 enterprise 计划许可证。请确认已设置 [`SNAPOTTER_LICENSE_KEY`](/zh-CN/guide/configuration#env-snapotter-license-key) 且许可证包含 `scim` 功能。
 
 ### 401 "Bearer token required" {#_401-bearer-token-required}
 
@@ -290,9 +290,11 @@ SCIM 请求未包含 `Authorization: Bearer <token>` 标头。请检查你的 Id
 
 尚未生成任何 SCIM 令牌。请使用 `POST /api/v1/enterprise/scim/token` 端点创建一个。
 
-### 409 "User already exists" / "userName already taken" {#_409-user-already-exists-username-already-taken}
+### 409 "User already exists" / "userName already taken" / "externalId already assigned to another user" {#_409-user-already-exists-username-already-taken}
 
-已存在同名用户名的用户。当 IdP 重试失败的创建操作时，可能会发生这种情况。请在 SnapOtter 管理面板中检查是否有重复的用户名。
+创建 (`POST`) 返回 409 和 `detail: "User already exists"`，条件是用户名或 `externalId` 已经被预配。这通常意味着 IdP 正在重试一个已经成功的创建，因此再次发送前请先查找现有用户。
+
+更新 (`PUT` 或 `PATCH`) 会指明发生冲突的字段。已被其他用户占用的用户名返回 409 和 `detail: "userName already taken"`；已被其他用户占用的 `externalId` 返回 409 和 `detail: "externalId already assigned to another user"`。两者都带有 `scimType: "uniqueness"`。在 IdP 中找到持有重复值的用户，并在重试前更改或清除该值。
 
 ### 429 "SCIM rate limit exceeded" {#_429-scim-rate-limit-exceeded}
 

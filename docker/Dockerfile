@@ -17,7 +17,7 @@ FROM mwader/static-ffmpeg:8.1.2@sha256:33f770f812cbfc3de96c547157fc9faf8bd95a364
 # Stage 0b: Static pdfcpu binary (pure Go, no CGO)
 # ============================================
 # CGO_ENABLED=0 produces a fully static binary; no cross-compiler needed.
-FROM --platform=$BUILDPLATFORM golang:1.27.3-bookworm@sha256:d9b6a1beb9474adc2a1ce842573639b44b2a0dd49b6669f51d3821baf9ec37c9 AS pdfcpu-builder
+FROM --platform=$BUILDPLATFORM golang:1.27.3-bookworm@sha256:dc0963f32053e4bc451d24d87e3892d42d01021b61f093e98eb95c0352bb84b0 AS pdfcpu-builder
 ARG TARGETOS=linux
 ARG TARGETARCH
 WORKDIR /build
@@ -34,16 +34,17 @@ RUN go mod download all && go mod verify && \
 # packages.redis.io build killed redis-server AND redis-cli on 16 KiB hosts
 # (Asahi Linux, some Apple-silicon VMs) and 64 KiB hosts (aarch64 RHEL), hanging
 # the container in the redis-ready probe (#734). The official images are no help
-# either: redis:8-bookworm is frozen on 8.4.0, and redis:8-trixie needs glibc
-# 2.38 against this base's 2.36. Page flags follow Debian's jemalloc rules, the
-# same ones docker-library/redis copies: 4 KiB on x86, which is always 4 KiB
-# paged, and 64 KiB elsewhere so one arm64 binary covers 4/16/64 KiB kernels.
+# either: redis:8-bookworm is frozen on 8.4.0, and redis:8-trixie needed glibc
+# 2.38 back when the arm64 runtime was Debian 12 (2.36). Page flags follow
+# Debian's jemalloc rules, the same ones docker-library/redis copies: 4 KiB on
+# x86, which is always 4 KiB paged, and 64 KiB elsewhere so one arm64 binary
+# covers 4/16/64 KiB kernels.
 # Tarball pinned and checksum-verified against the upstream release asset.
 # Deliberately no --platform=$BUILDPLATFORM, unlike the frontend builder above:
 # these binaries ship inside the runtime image, so they must be built for
 # TARGETPLATFORM. Pinning this to the build platform would put a foreign-arch
 # redis-server in the image, which fails the same way #734 did.
-FROM node:22.23.4-bookworm@sha256:18a6d90fd60542269850c80ca03b29b1d9b14d6b221ac7ee8e35b0d33ef904bd AS redis-builder
+FROM node:22.23.4-bookworm@sha256:7702d8aa4d5910871692af4480eb3ba86f23047a6417a44d857d06c95d060d3f AS redis-builder
 ARG REDIS_VERSION=8.10.1
 RUN set -eux; \
     for i in 1 2 3; do apt-get -o Acquire::Retries=3 update && break || sleep $((i * 15)); done; \
@@ -86,7 +87,7 @@ RUN set -eux; \
 # Run on the native build platform to avoid QEMU crashes with esbuild on
 # Apple Silicon.  The output (HTML/CSS/JS) is architecture-agnostic so it
 # is safe to build on arm64 and copy into the amd64 production layer.
-FROM --platform=$BUILDPLATFORM node:22.23.4-bookworm@sha256:18a6d90fd60542269850c80ca03b29b1d9b14d6b221ac7ee8e35b0d33ef904bd AS builder
+FROM --platform=$BUILDPLATFORM node:22.23.4-bookworm@sha256:7702d8aa4d5910871692af4480eb3ba86f23047a6417a44d857d06c95d060d3f AS builder
 
 RUN corepack enable && corepack prepare pnpm@9.15.4 --activate
 
@@ -153,7 +154,7 @@ RUN --mount=type=cache,id=turbo-cache,target=/app/.turbo \
 # on Apple Silicon when cross-compiling for linux/amd64.
 # caire imports gioui.org/app which requires CGO on Linux, so we use a
 # proper C cross-compiler instead of CGO_ENABLED=0.
-FROM --platform=$BUILDPLATFORM golang:1.27.3-bookworm@sha256:d9b6a1beb9474adc2a1ce842573639b44b2a0dd49b6669f51d3821baf9ec37c9 AS caire-builder
+FROM --platform=$BUILDPLATFORM golang:1.27.3-bookworm@sha256:dc0963f32053e4bc451d24d87e3892d42d01021b61f093e98eb95c0352bb84b0 AS caire-builder
 
 ARG TARGETOS=linux
 ARG TARGETARCH
@@ -220,7 +221,7 @@ RUN set -e; \
 # files with multiple auxiliary images (depth maps, HDR gain maps).
 # Build libheif >= 1.19 from source for the fix (GitHub #183).
 # Base images match production to avoid shared-library ABI mismatches.
-FROM debian:bookworm@sha256:813017f3d62be4b5891a7acca6a01bdcd4b8513daa81b1ab99d3a50385b26931 AS libheif-base-arm64
+FROM ubuntu:24.04@sha256:786a8b558f7be160c6c8c4a54f9a57274f3b4fb1491cf65146521ae77ff1dc54 AS libheif-base-arm64
 FROM ubuntu:24.04@sha256:786a8b558f7be160c6c8c4a54f9a57274f3b4fb1491cf65146521ae77ff1dc54 AS libheif-base-amd64
 
 ARG TARGETARCH
@@ -236,9 +237,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # libde265 is the HEVC decoder libheif hands every .heic and .heif upload to, so
 # attacker-controlled bitstreams reach it directly through heif-dec (decodeHeic in
-# apps/api/src/lib/heic-converter.ts). Debian 12 ships 1.0.11, which the tracker
-# marks vulnerable to twelve unfixed advisories, mostly heap overflows, and
-# trixie's 1.0.15 is still vulnerable to most of them. Upstream cleared them in
+# apps/api/src/lib/heic-converter.ts). Debian 12's 1.0.11 is marked vulnerable
+# to twelve unfixed advisories, mostly heap overflows, and the 1.0.15 line that
+# trixie and Ubuntu 24.04 (the runtime base on both arches) package is still
+# marked vulnerable to most of them in Debian's tracker. Upstream cleared them in
 # the 1.1.x line, so build that from source into the same prefix as libheif and
 # let LD_LIBRARY_PATH shadow the distro copy. Built BEFORE libheif so libheif
 # links this one rather than the distro headers.
@@ -287,7 +289,8 @@ RUN curl --fail --location --silent --show-error --retry 3 \
 # five unfixed advisories with no backport planned: CVE-2026-20884,
 # CVE-2026-24450 and CVE-2026-24660 (arbitrary code execution, CVSS 9.8) plus
 # CVE-2026-20889 and CVE-2026-21413. Trixie's 0.21.4 is still marked vulnerable,
-# so a base bump would not clear them; upstream fixed the set in 0.22.1.
+# so a base bump would not clear them, and Ubuntu 24.04 (the runtime base on
+# both arches) packages the 0.21 line too; upstream fixed the set in 0.22.1.
 # dcraw_emu is the first-choice decoder for user-supplied camera RAW uploads
 # (decodeRaw in apps/api/src/lib/format-decoders.ts), which puts attacker bytes
 # straight into LibRaw, so both architectures build the fixed line from source
@@ -321,7 +324,7 @@ RUN curl --fail --location --silent --show-error --retry 3 \
 # Stage 3: Platform-specific base images
 # Pin tags to a stable upstream series; release digests provide artifact provenance.
 # ============================================
-FROM node:22.23.4-bookworm@sha256:18a6d90fd60542269850c80ca03b29b1d9b14d6b221ac7ee8e35b0d33ef904bd AS base-linux-arm64
+FROM ubuntu:24.04@sha256:786a8b558f7be160c6c8c4a54f9a57274f3b4fb1491cf65146521ae77ff1dc54 AS base-linux-arm64
 # CUDA base must match the remaining GPU AI bundles' torch/onnxruntime wheels
 # (cu126) and the libcublas-12-6 install below. It also sets the NVIDIA_REQUIRE_CUDA
 # driver gate enforced by nvidia-container-toolkit at container start: a 12.6 base
@@ -330,9 +333,9 @@ FROM node:22.23.4-bookworm@sha256:18a6d90fd60542269850c80ca03b29b1d9b14d6b221ac7
 FROM nvidia/cuda:12.6.3-cudnn-runtime-ubuntu24.04@sha256:8aef630a54bc5c5146ae5ce68e6af5caa3df0fb690bb91544175c91f307e4356 AS base-linux-amd64
 FROM ubuntu:24.04@sha256:786a8b558f7be160c6c8c4a54f9a57274f3b4fb1491cf65146521ae77ff1dc54 AS base-linux-amd64-cpu
 
-# Node.js donor: provides Node binaries for the CUDA amd64 image without
+# Node.js donor: provides Node binaries for both Ubuntu runtime images without
 # relying on NodeSource apt repos or Ubuntu mirrors (which are flaky on CI).
-FROM node:22.23.4-bookworm@sha256:18a6d90fd60542269850c80ca03b29b1d9b14d6b221ac7ee8e35b0d33ef904bd AS node-bins
+FROM node:22.23.4-bookworm@sha256:7702d8aa4d5910871692af4480eb3ba86f23047a6417a44d857d06c95d060d3f AS node-bins
 
 # ============================================
 # Stage 4: Production runtime
@@ -357,8 +360,9 @@ ENV SNAPOTTER_OFFICIAL_CONTAINER=${SNAPOTTER_OFFICIAL_CONTAINER}
 # browser installation so pnpm is not part of the production runtime surface.
 ENV COREPACK_HOME=/usr/local/share/corepack
 
-# Install Node.js on amd64 by copying from the official node image.
-# This avoids flaky Ubuntu/NodeSource apt mirrors that frequently fail on CI.
+# Install Node.js by copying it from the official node image. Both arches run on
+# a base with no Node (CUDA Ubuntu on amd64, plain Ubuntu on arm64), and this
+# avoids flaky Ubuntu/NodeSource apt mirrors that frequently fail on CI.
 COPY --from=node-bins /usr/local/bin/node /usr/local/bin/
 COPY --from=node-bins /usr/local/lib/node_modules /usr/local/lib/node_modules
 RUN ln -sf ../lib/node_modules/corepack/dist/corepack.js /usr/local/bin/corepack && \
@@ -371,6 +375,10 @@ RUN corepack enable && corepack prepare pnpm@9.15.4 --activate && \
 # Fontconfig alias that maps Aptos to Carlito (#4879). It sits in conf.d before
 # fontconfig is installed so the apt layer's fc-match guard below can check it.
 COPY docker/fontconfig/35-snapotter-aptos.conf /etc/fonts/conf.d/
+
+# Shared with CI and the test image: the EXR coder and libx265 probes, fallback
+# order and bounded installs live in one script (#4191).
+COPY scripts/install-image-codecs.sh /usr/local/bin/install-image-codecs.sh
 
 # System dependencies (all platforms)
 # Split into runtime deps and build deps to minimize final image size.
@@ -416,19 +424,7 @@ RUN for i in 1 2 3; do apt-get -o Acquire::Retries=3 update && break || sleep $(
     && fc-match Cambria | grep -q Caladea \
     && fc-match Aptos | grep -q Carlito \
     && fc-match "Aptos Display" | grep -q Carlito \
-    && if apt-cache show libmagickcore-6.q16-7-extra >/dev/null 2>&1; then \
-         timeout -k 30 300 apt-get install -y --no-install-recommends libmagickcore-6.q16-7-extra; \
-       elif apt-cache show libmagickcore-6.q16-6-extra >/dev/null 2>&1; then \
-         timeout -k 30 300 apt-get install -y --no-install-recommends libmagickcore-6.q16-6-extra; \
-       else \
-         echo "No supported ImageMagick EXR coder package found" >&2; exit 1; \
-       fi \
-    && convert -list format | grep -Eq '^[[:space:]]*EXR([*[:space:]]|$)' \
-    && if apt-cache show libx265-199 >/dev/null 2>&1; then \
-         timeout -k 30 300 apt-get install -y --no-install-recommends libx265-199; \
-       elif apt-cache show libx265-209 >/dev/null 2>&1; then \
-         timeout -k 30 300 apt-get install -y --no-install-recommends libx265-209; \
-       fi \
+    && install-image-codecs.sh all \
     && if apt-cache show libcublas-12-6 >/dev/null 2>&1; then \
          apt-get install -y --no-install-recommends libcublas-12-6; \
        fi \
@@ -586,8 +582,12 @@ RUN --mount=type=cache,target=/root/.cache/pip \
 
 # Stamp the venv so the entrypoint can detect base-package upgrades.
 # If the frozen package list changes, the hash changes, and containers
-# with a stale /data/ai/venv will get a fresh copy on next start.
-RUN /opt/venv/bin/pip freeze | sha256sum | cut -d' ' -f1 > /opt/venv/.venv-version
+# with a stale /data/ai/venv will get a fresh copy on next start. The
+# interpreter's major.minor is hashed too: identical pins on a new Python
+# (arm64 went from 3.11 to 3.12) freeze the same, and a copy built for the old
+# interpreter would otherwise be kept even though it can no longer run.
+RUN { /opt/venv/bin/python -c 'import sys; print("python=%d.%d" % sys.version_info[:2])' \
+      && /opt/venv/bin/pip freeze; } | sha256sum | cut -d' ' -f1 > /opt/venv/.venv-version
 
 # On-demand AI feature installer and manifest
 COPY docker/feature-manifest.json /app/docker/feature-manifest.json
@@ -764,6 +764,7 @@ ENV PORT=1349 \
     MAX_PIPELINE_STEPS=20 \
     MAX_CANVAS_PIXELS=0 \
     MAX_SVG_SIZE_MB=50 \
+    MAX_LOGO_SIZE_KB=2048 \
     MAX_SPLIT_GRID=100 \
     MAX_PDF_PAGES=0 \
     SESSION_DURATION_HOURS=168 \

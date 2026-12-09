@@ -6,8 +6,10 @@ import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { env } from "../../../apps/api/src/config.js";
 import { db, schema } from "../../../apps/api/src/db/index.js";
+import { ENTERPRISE_REQUIRED_CODE } from "../../../apps/api/src/lib/enterprise-feature.js";
 import { deletePrefix, objectExists, putObject } from "../../../apps/api/src/lib/object-storage.js";
 import { ensureAnonymousUser } from "../../../apps/api/src/plugins/auth.js";
+import { expectOutcome } from "../../helpers/response-oracle.js";
 import { buildTestApp, loginAsAdmin, type TestApp } from "../test-server.js";
 
 describe("GDPR lifecycle without enterprise license", () => {
@@ -33,6 +35,7 @@ describe("GDPR lifecycle without enterprise license", () => {
       expect(res.statusCode).toBe(403);
       const body = JSON.parse(res.body);
       expect(body.error).toContain("enterprise");
+      expect(body.code).toBe(ENTERPRISE_REQUIRED_CODE);
     });
 
     it("returns 403 for GET without enterprise license", async () => {
@@ -44,6 +47,7 @@ describe("GDPR lifecycle without enterprise license", () => {
       expect(res.statusCode).toBe(403);
       const body = JSON.parse(res.body);
       expect(body.error).toContain("enterprise");
+      expect(body.code).toBe(ENTERPRISE_REQUIRED_CODE);
     });
 
     it("returns 401 for POST without auth", async () => {
@@ -116,6 +120,7 @@ describe("GDPR lifecycle without enterprise license", () => {
       expect(res.statusCode).toBe(403);
       const body = JSON.parse(res.body);
       expect(body.error).toContain("enterprise");
+      expect(body.code).toBe(ENTERPRISE_REQUIRED_CODE);
     });
 
     it("returns 403 without enterprise license for team purge", async () => {
@@ -128,6 +133,7 @@ describe("GDPR lifecycle without enterprise license", () => {
       expect(res.statusCode).toBe(403);
       const body = JSON.parse(res.body);
       expect(body.error).toContain("enterprise");
+      expect(body.code).toBe(ENTERPRISE_REQUIRED_CODE);
     });
 
     it("requires confirmation body for purge", async () => {
@@ -138,7 +144,7 @@ describe("GDPR lifecycle without enterprise license", () => {
         payload: {},
       });
       // Should fail validation (400 or 403 depending on feature check order)
-      expect([400, 403]).toContain(res.statusCode);
+      expectOutcome(res, [400, 403]);
     });
 
     it("rejects purge with confirm: false", async () => {
@@ -148,7 +154,7 @@ describe("GDPR lifecycle without enterprise license", () => {
         headers: { authorization: `Bearer ${adminToken}` },
         payload: { confirm: false },
       });
-      expect([400, 403]).toContain(res.statusCode);
+      expectOutcome(res, [400, 403]);
     });
 
     it("returns 401 for user purge without auth", async () => {
@@ -198,7 +204,7 @@ describe("GDPR lifecycle without enterprise license", () => {
         headers: { authorization: `Bearer ${adminToken}` },
         payload: { confirm: "true" },
       });
-      expect([400, 403]).toContain(res.statusCode);
+      expectOutcome(res, [400, 403]);
     });
 
     it("rejects purge with confirm: null", async () => {
@@ -208,7 +214,7 @@ describe("GDPR lifecycle without enterprise license", () => {
         headers: { authorization: `Bearer ${adminToken}` },
         payload: { confirm: null },
       });
-      expect([400, 403]).toContain(res.statusCode);
+      expectOutcome(res, [400, 403]);
     });
 
     it("rejects purge with no body at all", async () => {
@@ -217,7 +223,7 @@ describe("GDPR lifecycle without enterprise license", () => {
         url: "/api/v1/enterprise/users/some-id/purge",
         headers: { authorization: `Bearer ${adminToken}` },
       });
-      expect([400, 403]).toContain(res.statusCode);
+      expectOutcome(res, [400, 403]);
     });
 
     it("returns 403 for non-existent user ID without enterprise license", async () => {
@@ -230,6 +236,7 @@ describe("GDPR lifecycle without enterprise license", () => {
       expect(res.statusCode).toBe(403);
       const body = JSON.parse(res.body);
       expect(body.error).toContain("enterprise");
+      expect(body.code).toBe(ENTERPRISE_REQUIRED_CODE);
     });
   });
 
@@ -481,6 +488,29 @@ describe("GDPR purge role hierarchy", () => {
       .from(schema.jobs)
       .where(and(eq(schema.jobs.userId, "anonymous"), eq(schema.jobs.toolId, "gdpr-export")));
     expect(job).toBeUndefined();
+  });
+
+  it("does not report the status of an export job filed under the synthetic anonymous row", async () => {
+    await ensureAnonymousUser();
+    const jobId = randomUUID();
+    await db.insert(schema.jobs).values({
+      id: jobId,
+      userId: "anonymous",
+      toolId: "gdpr-export",
+      pool: "system",
+      type: "system",
+      status: "completed",
+    });
+
+    const res = await licensedApp.app.inject({
+      method: "GET",
+      url: `/api/v1/enterprise/users/anonymous/export/${jobId}`,
+      headers: { authorization: `Bearer ${licensedAdminToken}` },
+    });
+
+    expect(res.statusCode).toBe(404);
+    expect(res.body).not.toContain(jobId);
+    await db.delete(schema.jobs).where(eq(schema.jobs.id, jobId));
   });
 
   it("refuses to purge the synthetic anonymous row (#4047)", async () => {
@@ -1093,6 +1123,158 @@ describe("GDPR purge role hierarchy", () => {
         await deletePrefix(`outputs/${exportJobId}/`).catch(() => {});
         await db.delete(schema.jobs).where(eq(schema.jobs.id, exportJobId));
       }
+      await db.delete(schema.users).where(eq(schema.users.id, targetId));
+    }
+  }, 30_000);
+
+  it("reports a GDPR export as processing with a start time while it runs, then completed or failed (#1499)", async () => {
+    const fileStorage = await import("../../../apps/api/src/lib/file-storage.js");
+    const { getQueue } = await import("../../../apps/api/src/jobs/queues.js");
+    const { SYSTEM_JOBS } = await import("../../../apps/api/src/jobs/system-jobs.js");
+    const targetId = await createTarget("user");
+    const fileId = randomUUID();
+    const storedName = await fileStorage.saveFile(Buffer.from("library bytes"), "export-me.png");
+    await db.insert(schema.userFiles).values({
+      id: fileId,
+      userId: targetId,
+      originalName: "export-me.png",
+      storedName,
+      mimeType: "image/png",
+      size: 13,
+    });
+
+    const runningId = randomUUID();
+    const queuedId = randomUUID();
+    const failingId = randomUUID();
+    for (const id of [runningId, queuedId, failingId]) {
+      await db.insert(schema.jobs).values({
+        id,
+        userId: targetId,
+        toolId: "gdpr-export",
+        pool: "system",
+        type: "system",
+        status: "queued",
+      });
+    }
+
+    // Gate the two successful exports inside their library-file read so the
+    // single-concurrency system worker holds the first one while the second is
+    // still queued, then fails the third so the failure path is covered too.
+    const realReadStoredFile = fileStorage.readStoredFile;
+    let readCount = 0;
+    let firstReading!: () => void;
+    const firstReadStarted = new Promise<void>((resolve) => {
+      firstReading = resolve;
+    });
+    let releaseFirst!: () => void;
+    const firstGate = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+    let secondReading!: () => void;
+    const secondReadStarted = new Promise<void>((resolve) => {
+      secondReading = resolve;
+    });
+    let releaseSecond!: () => void;
+    const secondGate = new Promise<void>((resolve) => {
+      releaseSecond = resolve;
+    });
+    const readSpy = vi.spyOn(fileStorage, "readStoredFile").mockImplementation(async (name) => {
+      readCount += 1;
+      if (readCount === 1) {
+        firstReading();
+        await firstGate;
+        return realReadStoredFile(name);
+      }
+      if (readCount === 2) {
+        secondReading();
+        await secondGate;
+        return realReadStoredFile(name);
+      }
+      throw Object.assign(new Error("EACCES: permission denied, open 'export-me.png'"), {
+        code: "EACCES",
+      });
+    });
+
+    const systemQueue = getQueue("system");
+    const readStatus = async (jobId: string) => {
+      const res = await licensedApp.app.inject({
+        method: "GET",
+        url: `/api/v1/enterprise/users/${targetId}/export/${jobId}`,
+        headers: { authorization: `Bearer ${licensedAdminToken}` },
+      });
+      expect(res.statusCode, res.body).toBe(200);
+      return JSON.parse(res.body) as { status: string; progress?: number; downloadUrl?: string };
+    };
+    const readRow = async (jobId: string) => {
+      const [row] = await db.select().from(schema.jobs).where(eq(schema.jobs.id, jobId));
+      return row;
+    };
+
+    try {
+      // Same user and file for all three, so the worker runs them in order.
+      for (const jobId of [runningId, queuedId, failingId]) {
+        await systemQueue.add(SYSTEM_JOBS.gdprExport, { userId: targetId, jobId } as never, {
+          jobId,
+          attempts: 1,
+        });
+      }
+
+      await firstReadStarted;
+      // The running row reports processing with a start time, not "queued, 0%".
+      expect(await readStatus(runningId)).toEqual({ status: "processing", progress: 0 });
+      const runningRow = await readRow(runningId);
+      expect(runningRow?.status).toBe("processing");
+      expect(runningRow?.startedAt).toBeInstanceOf(Date);
+      // The one behind it has not been picked up yet.
+      expect(await readStatus(queuedId)).toEqual({ status: "queued", progress: 0 });
+      expect((await readRow(queuedId))?.startedAt).toBeNull();
+
+      releaseFirst();
+      await vi.waitFor(
+        async () => {
+          const body = await readStatus(runningId);
+          expect(body.status).toBe("completed");
+          expect(body.downloadUrl).toBe(`/api/v1/download/${runningId}/gdpr-export.zip`);
+        },
+        { timeout: 10_000, interval: 50 },
+      );
+      const completedRow = await readRow(runningId);
+      expect(completedRow?.completedAt).toBeInstanceOf(Date);
+      expect(completedRow?.startedAt).toBeInstanceOf(Date);
+
+      await secondReadStarted;
+      expect(await readStatus(queuedId)).toEqual({ status: "processing", progress: 0 });
+      expect((await readRow(queuedId))?.startedAt).toBeInstanceOf(Date);
+
+      releaseSecond();
+      await vi.waitFor(
+        async () => {
+          expect((await readStatus(queuedId)).status).toBe("completed");
+        },
+        { timeout: 10_000, interval: 50 },
+      );
+
+      // The export that faults on its library read still lands failed, and the
+      // dispatcher had already moved its row to processing.
+      await vi.waitFor(
+        async () => {
+          const body = await readStatus(failingId);
+          expect(body.status).toBe("failed");
+        },
+        { timeout: 10_000, interval: 50 },
+      );
+      expect((await readRow(failingId))?.startedAt).toBeInstanceOf(Date);
+    } finally {
+      releaseFirst();
+      releaseSecond();
+      readSpy.mockRestore();
+      for (const jobId of [runningId, queuedId, failingId]) {
+        await systemQueue.remove(jobId).catch(() => {});
+        await deletePrefix(`outputs/${jobId}/`).catch(() => {});
+        await db.delete(schema.jobs).where(eq(schema.jobs.id, jobId));
+      }
+      await fileStorage.deleteStoredFile(storedName).catch(() => {});
+      await db.delete(schema.userFiles).where(eq(schema.userFiles.id, fileId));
       await db.delete(schema.users).where(eq(schema.users.id, targetId));
     }
   }, 30_000);

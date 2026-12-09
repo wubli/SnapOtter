@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { SUPPORTED_LOCALES } from "@snapotter/shared";
 import Fastify from "fastify";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -5,6 +6,7 @@ import {
   loadEnv,
   resolveConcurrency,
   resolveWorkerThreads,
+  warnIfDefaultLocaleUnsupported,
 } from "../../../../apps/api/src/lib/env.js";
 
 const originalEnv = { ...process.env };
@@ -152,6 +154,74 @@ describe("loadEnv edge validation", () => {
       OIDC_ISSUER_URL: " keycloak.lan:8080/realms/x\n",
     });
     expect(env.OIDC_ISSUER_URL).toBe("keycloak.lan:8080/realms/x");
+  });
+
+  it("defaults OIDC_RP_LOGOUT to true and OIDC_POST_LOGOUT_URL to the login page (#1057)", () => {
+    restoreEnv();
+    const rawEnv: NodeJS.ProcessEnv = { ...process.env };
+    delete rawEnv.OIDC_RP_LOGOUT;
+    delete rawEnv.OIDC_POST_LOGOUT_URL;
+    const env = loadEnv({
+      ...rawEnv,
+      OIDC_ENABLED: "true",
+      OIDC_ISSUER_URL: "https://auth.example.com/realms/myrealm",
+      OIDC_CLIENT_ID: "client",
+      OIDC_CLIENT_SECRET: "secret",
+      EXTERNAL_URL: "https://photos.example.com",
+    });
+    expect(env.OIDC_RP_LOGOUT).toBe(true);
+    expect(env.OIDC_POST_LOGOUT_URL).toBe("");
+  });
+
+  it.each([
+    ["true", true],
+    ["false", false],
+  ])("parses OIDC_RP_LOGOUT=%j as %j (#1057)", (value, expected) => {
+    restoreEnv();
+    const env = loadEnv({ ...process.env, OIDC_RP_LOGOUT: value });
+    expect(env.OIDC_RP_LOGOUT).toBe(expected);
+  });
+
+  it("rejects an OIDC_RP_LOGOUT value that is not true or false (#1057)", () => {
+    expectLoadEnvError({ OIDC_RP_LOGOUT: "yes" }, "Invalid enum value");
+  });
+
+  it.each([
+    ["https://photos.example.com/signed-out", "https://photos.example.com/signed-out"],
+    [" http://snapotter.lan:1349/login\n", "http://snapotter.lan:1349/login"],
+  ])("accepts and trims OIDC_POST_LOGOUT_URL %j to %j (#1057)", (url, expected) => {
+    restoreEnv();
+    const env = loadEnv({
+      ...process.env,
+      OIDC_ENABLED: "true",
+      OIDC_ISSUER_URL: "https://auth.example.com/realms/myrealm",
+      OIDC_CLIENT_ID: "client",
+      OIDC_CLIENT_SECRET: "secret",
+      EXTERNAL_URL: "http://snapotter.lan:1349",
+      OIDC_POST_LOGOUT_URL: url,
+    });
+    expect(env.OIDC_POST_LOGOUT_URL).toBe(expected);
+  });
+
+  it.each([
+    "javascript:alert(1)",
+    "data:text/html,bye",
+    "snapotter.lan/login",
+    "ftp://photos.example.com/login",
+    "https://",
+  ])("rejects OIDC_POST_LOGOUT_URL %j when OIDC is enabled (#1057)", (url) => {
+    expectLoadEnvError(
+      {
+        OIDC_ENABLED: "true",
+        OIDC_ISSUER_URL: "https://auth.example.com/realms/myrealm",
+        OIDC_CLIENT_ID: "client",
+        OIDC_CLIENT_SECRET: "secret",
+        EXTERNAL_URL: "http://snapotter.lan:1349",
+        OIDC_POST_LOGOUT_URL: url,
+      },
+      "OIDC_POST_LOGOUT_URL must be an http(s) URL such as https://example.com/login",
+      ["OIDC_POST_LOGOUT_URL"],
+    );
   });
 
   it.each(["", "   ", "\t\n "])(
@@ -669,28 +739,69 @@ describe("loadEnv GDPR_EXPORT_TIMEOUT_MS (#1497)", () => {
   });
 });
 
-describe("loadEnv DEFAULT_LOCALE validation (#3958)", () => {
+describe("loadEnv DEFAULT_LOCALE fallback (#4265)", () => {
   it("defaults DEFAULT_LOCALE to en when unset", () => {
     const { DEFAULT_LOCALE: _omitted, ...withoutDefaultLocale } = originalEnv;
     expect(loadEnv(withoutDefaultLocale).DEFAULT_LOCALE).toBe("en");
   });
 
-  it("accepts every locale code in SUPPORTED_LOCALES", () => {
+  it("keeps every locale code in SUPPORTED_LOCALES unchanged", () => {
     for (const { code } of SUPPORTED_LOCALES) {
       expect(loadEnv({ ...originalEnv, DEFAULT_LOCALE: code }).DEFAULT_LOCALE).toBe(code);
     }
   });
 
-  it.each(["", "   ", " de ", "de_DE", "french", "xx-invalid", "ZH-CN", "en-US"])(
-    "rejects unsupported DEFAULT_LOCALE %j and lists valid codes (#3958)",
+  it.each([
+    ["ZH-CN", "zh-CN"],
+    [" zh_cn ", "zh-CN"],
+    ["PT-br", "pt-BR"],
+    [" de ", "de"],
+  ])("normalises the supported DEFAULT_LOCALE %j to %j", (value, expected) => {
+    expect(loadEnv({ ...originalEnv, DEFAULT_LOCALE: value }).DEFAULT_LOCALE).toBe(expected);
+  });
+
+  it.each(["", "   ", "xx", "french", "xx-invalid", "en-US", "en-GB", "fr-FR", "de_DE"])(
+    "falls back to en without failing the boot for DEFAULT_LOCALE %j (#4265)",
     (locale) => {
-      expectLoadEnvError(
-        { DEFAULT_LOCALE: locale },
-        "Must be a supported locale (en, zh-CN, zh-TW,",
-        ["DEFAULT_LOCALE"],
-      );
+      expect(() => loadEnv({ ...originalEnv, DEFAULT_LOCALE: locale })).not.toThrow();
+      expect(loadEnv({ ...originalEnv, DEFAULT_LOCALE: locale }).DEFAULT_LOCALE).toBe("en");
     },
   );
+});
+
+describe("warnIfDefaultLocaleUnsupported (#4265)", () => {
+  it.each(["xx", "en-US", "french", " de_DE "])(
+    "warns and names the fallback when DEFAULT_LOCALE is %j",
+    (configured) => {
+      const warn = vi.fn();
+      warnIfDefaultLocaleUnsupported({ warn }, { ...originalEnv, DEFAULT_LOCALE: configured });
+      expect(warn).toHaveBeenCalledTimes(1);
+      const [fields, message] = warn.mock.calls[0] as [Record<string, unknown>, string];
+      expect(fields).toEqual({ configuredDefaultLocale: configured, fallbackLocale: "en" });
+      expect(message).toContain(JSON.stringify(configured));
+      expect(message).toContain('using "en"');
+    },
+  );
+
+  it.each([undefined, "", "   ", "en", "de", "ZH-CN", "zh_cn"])(
+    "stays quiet for DEFAULT_LOCALE %j",
+    (configured) => {
+      const warn = vi.fn();
+      const env: NodeJS.ProcessEnv = { ...originalEnv };
+      if (configured === undefined) delete env.DEFAULT_LOCALE;
+      else env.DEFAULT_LOCALE = configured;
+      warnIfDefaultLocaleUnsupported({ warn }, env);
+      expect(warn).not.toHaveBeenCalled();
+    },
+  );
+
+  it("wires the warning at server boot", () => {
+    const source = readFileSync(
+      new URL("../../../../apps/api/src/index.ts", import.meta.url),
+      "utf8",
+    );
+    expect(source).toContain("warnIfDefaultLocaleUnsupported(app.log, process.env)");
+  });
 });
 
 describe("configRoutes GET /api/v1/config/locale (#3958)", () => {
@@ -825,7 +936,7 @@ describe("loadEnv HOST", () => {
 describe("loadEnv instance and analytics seeds", () => {
   const SEED_ID = "3f2c1a9e-8b7d-4c6e-9a5f-1e2d3c4b5a69";
 
-  it("accepts a lowercase v4 instance id and leaves the analytics default unset (#4910)", () => {
+  it("accepts a lowercase v4 instance id and defaults analytics to on", () => {
     restoreEnv();
     const parsed = loadEnv({
       ...process.env,
@@ -833,7 +944,7 @@ describe("loadEnv instance and analytics seeds", () => {
       SNAPOTTER_ANALYTICS_DEFAULT: undefined,
     });
     expect(parsed.SNAPOTTER_INSTANCE_ID).toBe(SEED_ID);
-    expect(parsed.SNAPOTTER_ANALYTICS_DEFAULT).toBeUndefined();
+    expect(parsed.SNAPOTTER_ANALYTICS_DEFAULT).toBe("on");
   });
 
   it("defaults the instance id to empty, which tells ensureInstanceId to generate one", () => {

@@ -1,8 +1,9 @@
 ---
 description: "完整的 REST API 參考。工具端點、批次處理、管線、檔案庫、驗證、團隊與管理操作。"
-i18n_output_hash: e21be9a4863c
-i18n_source_hash: 73d17e904bb2
+i18n_source_hash: aaf2dd713e34
 i18n_provenance: human
+i18n_output_hash: f8d8e4ca666a
+i18n_hash_version: 2
 ---
 
 # REST API 參考 {#rest-api-reference}
@@ -13,6 +14,10 @@ i18n_provenance: human
 - `/api/v1/openapi.yaml` - OpenAPI 3.1 規格
 - `/llms.txt` - 便於 LLM 使用的摘要
 - `/llms-full.txt` - 完整的 LLM 友善文件
+
+## 速率限制 {#rate-limits}
+
+所有操作都會經過全域限流器，因此只要用戶端超出其時間視窗，任何端點都可能傳回 `429`，即使該操作沒有設定自己的限制。自帶限制的操作也會在回應中列出 `429`。`Retry-After` 標頭說明何時重試。
 
 ## 驗證 {#authentication}
 
@@ -83,7 +88,7 @@ Key 以 `si_` 為前綴並以 scrypt 雜湊儲存，原始 key 只會顯示一�
 | `PUT` | `/api/auth/users/:id` | Admin（`users:manage`；目標權限） | 更新使用者角色或團隊 |
 | `POST` | `/api/auth/users/:id/reset-password` | Admin（`users:manage`；目標權限） | 重設使用者密碼 |
 | `DELETE` | `/api/auth/users/:id` | Admin（`users:manage`；目標權限） | 刪除使用者 |
-| `GET` | `/api/v1/config/auth` | Public | 檢查是否已啟用驗證（`{ authEnabled: bool }`） |
+| `GET` | `/api/v1/config/auth` | Public | 檢查是否已啟用驗證以及提供哪些 SSO 方式 |
 | `POST` | `/api/auth/mfa/enroll` | Auth | 啟動 TOTP MFA 註冊。需要企業版 `mfa` 功能 |
 | `POST` | `/api/auth/mfa/verify` | Auth | 以 TOTP 代碼確認 MFA 註冊 |
 | `POST` | `/api/auth/mfa/complete` | Public | 完成待處理的 MFA 登入挑戰 |
@@ -96,6 +101,8 @@ Key 以 `si_` 為前綴並以 scrypt 雜湊儲存，原始 key 只會顯示一�
 | `POST` | `/api/auth/saml/callback` | Public | SAML assertion consumer service |
 
 當使用者啟用 MFA 時，`POST /api/auth/login` 會回傳 `{"requiresMfa":true,"mfaToken":"..."}` 而非 session token。將該 `mfaToken` 加上 TOTP 或復原代碼送至 `/api/auth/mfa/complete`。
+
+`GET /api/v1/config/auth` 在每個執行個體上傳回 `authEnabled` 與 `ssoEnforced`。OIDC 僅在啟用 OIDC 時加入 `oidcEnabled`、`oidcProviderName`（未設定時為 null）與 `oidcLoginUrl`。SAML 僅在啟用 SAML 並取得授權時加入 `samlEnabled`、`samlProviderName` 與 `samlLoginUrl`。`defaultCredentialsActive` 僅在啟用驗證時存在。除非執行個體取得強制 SSO 的授權，否則 `ssoEnforced` 維持 false。
 
 ### 權限 {#permissions}
 
@@ -120,19 +127,19 @@ Key 以 `si_` 為前綴並以 scrypt 雜湊儲存，原始 key 只會顯示一�
 
 每個工具都遵循相同模式：
 
-```bash
+```bash example
 # Single file
-curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId> \
+curl -X POST http://localhost:1349/api/v1/tools/image/resize \
   -H "Authorization: Bearer <token>" \
   -F "file=@input.jpg" \
   -F 'settings={"width":800,"height":600}'
 
 # Batch (returns ZIP)
-curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
+curl -X POST http://localhost:1349/api/v1/tools/image/resize/batch \
   -H "Authorization: Bearer <token>" \
   -F "files=@a.jpg" \
   -F "files=@b.jpg" \
-  -F 'settings={...}'
+  -F 'settings={"width":800}'
 ```
 
 `<section>` 是 `image`、`video`、`audio`、`pdf` 或 `files` 其中之一。
@@ -142,7 +149,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 - `clientJobId` 是選用的表單欄位，用於呼叫端提供的進度關聯。
 - `fileId` 是選用的表單欄位，參照現有的檔案庫項目。存在時，處理後的輸出會另存為新版本，且回應會包含 `savedFileId`。
 - **快速工具**通常回傳 200 JSON：`{"jobId":"...","downloadUrl":"/api/v1/download/<jobId>/<filename>","originalSize":1234,"processedSize":567}`。從 `downloadUrl` 取回處理後的檔案。
-- **任何排入佇列的工具**若為長時間執行或超過同步等待視窗，可能回傳 202 JSON：`{"jobId":"...","async":true}`。連線至 SSE 取得進度，完成後再下載（請見 [進度追蹤](#progress-tracking)）。
+- **任何排入佇列的工具**若為長時間執行或超過同步等待視窗，可能回傳 202 JSON：`{"jobId":"...","async":true,"statusUrl":"/api/v1/jobs/<jobId>","progressUrl":"/api/v1/jobs/<jobId>/progress"}`。`Location` 標頭帶有相同的 `statusUrl`。連線至 SSE 取得進度，或輪詢[工作狀態](#job-status)，完成後再下載（請見 [進度追蹤](#progress-tracking)）。
 - **批次**路由會直接串流回傳 ZIP 封存（帶有 `X-Job-Id` 標頭），適用於註冊在通用批次登錄表中的工具。
 
 ## 工具參考 {#tools-reference}
@@ -155,7 +162,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 
 每個預設都會鎖定輸出格式，並委派給某個基底工具，例如 `convert`、`convert-video`、`extract-audio`、`convert-audio`、`image-to-pdf`、`pdf-to-image`、`svg-to-raster` 或 `convert-spreadsheet`。完整的路由表與選用設定請見 [轉換預設](/zh-TW/tools/conversion-presets)。
 
-壓縮預設的運作方式相同。`compress-image-to-20kb`、`compress-image-to-50kb`、`compress-image-to-100kb`、`compress-image-to-200kb` 與 `compress-image-to-500kb` 執行 `compress`；`compress-pdf-to-100kb`、`compress-pdf-to-200kb`、`compress-pdf-to-500kb`、`compress-pdf-to-1mb` 與 `compress-pdf-to-2mb` 執行 `compress-pdf`。每個預設都會將 `mode` 鎖定為 `targetSize`，並將 `targetSizeKb` 鎖定為名稱中的大小。
+壓縮預設的運作方式相同。`compress-image-to-20kb`、`compress-image-to-50kb`、`compress-image-to-100kb`、`compress-image-to-200kb` 與 `compress-image-to-500kb` 執行 `compress`；`compress-pdf-to-100kb`、`compress-pdf-to-200kb`、`compress-pdf-to-500kb`、`compress-pdf-to-1mb` 與 `compress-pdf-to-2mb` 執行 `compress-pdf`。每個預設都會將 `mode` 鎖定為 `targetSize`，並將 `targetSizeKb` 鎖定為名稱中的大小。 五個 `compress-image-to-*kb` 路徑已棄用，但仍可使用。請改為呼叫 `compress`，並傳入 `{"mode":"targetSize","targetSizeKb":N}`。
 
 ### 基本功能 {#essentials}
 
@@ -163,7 +170,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 |---------|------|-------------|
 | `resize` | 調整大小 | `width`、`height`、`fit`（cover/contain/fill/inside/outside）、`percentage`、`withoutEnlargement`，另有 23 個社群媒體預設 |
 | `crop` | 裁切 | `left`、`top`、`width`、`height`、`unit`（px/percent） |
-| `rotate` | 旋轉與翻轉 | `angle`、`horizontal`（bool）、`vertical`（bool） |
+| `rotate` | 旋轉與翻轉 | `angle`、`horizontal`（bool）、`vertical`（bool）、`transparent`（bool；僅 PNG/WebP/AVIF/TIFF/JXL，JPEG/GIF 保持黑色） |
 | `convert` | 轉換 | `format`（jpg/png/webp/avif/tiff/gif/heic/heif）、`quality` |
 | `compress` | 壓縮 | `mode`（quality/targetSize）、`quality`（1–100）、`targetSizeKb` |
 
@@ -172,6 +179,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 | Tool ID | 名稱 | 主要設定 |
 |---------|------|-------------|
 | `optimize-for-web` | Web 最佳化 | `format`（webp/jpeg/avif/png）、`quality`、`maxWidth`、`maxHeight`、`progressive`、`stripMetadata` |
+| `optimize-svg` | SVG 最佳化 | `precision`（0-8）、`multipass`（bool）、`removeMetadata`（bool）、`pretty`（bool） |
 | `strip-metadata` | 移除中繼資料 | - |
 | `edit-metadata` | 編輯中繼資料 | `title`、`description`、`author`、`copyright`、`keywords`、`gps`（lat/lon）、`dateTime` |
 | `bulk-rename` | 批次重新命名 | `pattern`（支援 `{n}`、`{date}`、`{original}`）、`startIndex`、`padding` |
@@ -247,7 +255,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 
 | Tool ID | 名稱 | 主要設定 |
 |---------|------|-------------|
-| `collage` | 拼貼／網格 | `template`（25+ 種版面）、`gap`、`backgroundColor`、`borderRadius` - 多檔案 |
+| `collage` | 拼貼／網格 | `template`、`gap`、`backgroundColor`、`borderRadius` - 多檔案 |
 | `stitch` | 拼接／合併 | `direction`（horizontal/vertical/grid）、`gap`、`backgroundColor`、`alignment` - 多檔案 |
 | `split` | 影像分割 | `mode`（grid/rows/cols）、`rows`、`cols`、`tileWidth`、`tileHeight` |
 | `border` | 邊框與框架 | `width`、`color`、`style`（solid/gradient/pattern）、`borderRadius`、`padding`、`shadow` |
@@ -281,7 +289,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 | `change-fps` | 變更 FPS | `fps`（1-120） |
 | `video-color` | 影片色彩 | `brightness`、`contrast`、`saturation`、`gamma` |
 | `video-speed` | 影片速度 | `factor`（0.25-4）、`keepPitch`（bool） |
-| `reverse-video` | 倒轉影片 | - （最多 5 分鐘） |
+| `reverse-video` | 倒轉影片 | - （預設最多 5 分鐘，`REVERSE_VIDEO_MAX_DURATION_S`） |
 | `video-loudnorm` | 正規化音訊 | - （EBU R128） |
 | `aspect-pad` | 比例填充 | `target`（16:9/9:16/1:1/4:3/3:4）、`color`（hex） |
 | `blur-pad` | 模糊填充 | `target`（16:9/9:16/1:1/4:3/3:4）、`blur`（2-50） |
@@ -310,7 +318,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 | `trim-audio` | 修剪音訊 | `mode`（range/ends）、`startS`、`endS`、`cutStartS`、`cutEndS` |
 | `volume-adjust` | 音量調整 | `gainDb`（-30 至 30） |
 | `normalize-audio` | 正規化音訊 | - （EBU R128，-16 LUFS） |
-| `fade-audio` | 淡入淡出音訊 | `fadeInS`（0-30）、`fadeOutS`（0-30） |
+| `fade-audio` | 淡入淡出音訊 | `fadeInS`（0-30）、`fadeOutS`（0-30）；至少要有一個大於 0 |
 | `reverse-audio` | 倒轉音訊 | - |
 | `audio-speed` | 音訊速度 | `factor`（0.25-4） |
 | `pitch-shift` | 音高位移 | `semitones`（-12 至 12） |
@@ -342,7 +350,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 | `linearize-pdf` | Web 最佳化 PDF | - （線性化以便快速網頁檢視） |
 | `grayscale-pdf` | 灰階 PDF | - |
 | `pdfa-convert` | PDF/A 轉換 | - （封存用 PDF/A-2） |
-| `crop-pdf` | 裁切 PDF | `margin`（0-2000 點） |
+| `crop-pdf` | 裁切 PDF | `mode`（uniform/sides/region）, `margin`（0-2000 點）, `top`/`right`/`bottom`/`left`, `x`/`y`/`width`/`height` |
 | `resize-pdf-pages` | 調整 PDF 頁面尺寸 | `pageSize` (`4x6in`, `100x150mm`, `a4`, `a5`, `a6`, `letter`, `legal`, `custom`), `width`, `height`, `unit` (`in`, `mm`), `keepOrientation` |
 | `nup-pdf` | N-up PDF | `perSheet`（2/3/4/8/9/12/16） |
 | `booklet-pdf` | 小冊子 PDF | `perSheet`（2/4/6/8） |
@@ -470,7 +478,7 @@ curl -X POST http://localhost:1349/api/v1/tools/image/html-to-image \
 
 `ocr-pdf` 工具支援此通用 `/batch` 路由。
 
-```bash
+```bash example
 curl -X POST http://localhost:1349/api/v1/tools/image/compress/batch \
   -H "Authorization: Bearer <token>" \
   -F "files=@a.jpg" \
@@ -485,7 +493,7 @@ curl -X POST http://localhost:1349/api/v1/tools/image/compress/batch \
 
 ### 執行管線 {#execute-a-pipeline}
 
-```bash
+```bash example
 # Single file
 curl -X POST http://localhost:1349/api/v1/pipeline/execute \
   -H "Authorization: Bearer <token>" \
@@ -512,8 +520,10 @@ curl -X POST http://localhost:1349/api/v1/pipeline/batch \
 |--------|------|-------------|
 | `POST` | `/api/v1/pipeline/save` | 儲存具名管線（`name`、`description`、`steps[]`） |
 | `GET` | `/api/v1/pipeline/list` | 列出已儲存的管線（管理員看全部；使用者看自己的） |
+| `GET` | `/api/v1/pipeline/:id` | 讀取已儲存的管線（擁有者、管理員或無擁有者的舊管線） |
+| `PUT` | `/api/v1/pipeline/:id` | 更新管線的名稱、說明與步驟（擁有者或管理員） |
 | `DELETE` | `/api/v1/pipeline/:id` | 刪除（擁有者或管理員） |
-| `GET` | `/api/v1/pipeline/tools` | 列出可用於管線步驟的工具 ID |
+| `GET` | `/api/v1/pipeline/tools` | 列出可用於管線步驟的工具 ID，並在工具具有目錄中繼資料時附上名稱、模態與可接受的輸入 |
 
 ## 進度追蹤 {#progress-tracking}
 
@@ -530,6 +540,8 @@ curl -N http://localhost:1349/api/v1/jobs/<jobId>/progress \
 data: {"jobId":"...","type":"single","phase":"processing","stage":"Upscaling","percent":42}
 data: {"jobId":"...","type":"single","phase":"complete","percent":100,"result":{"downloadUrl":"/api/v1/download/..."}}
 data: {"jobId":"...","type":"batch","status":"processing","completedFiles":2,"totalFiles":5,"failedFiles":0,"errors":[]}
+data: {"jobId":"...","type":"batch","status":"failed","completedFiles":0,"totalFiles":5,"failedFiles":5,"errors":[{"filename":"","error":"FFmpeg is not available: Check FFMPEG_PATH"}],"code":"ENGINE_UNAVAILABLE","details":"Check FFMPEG_PATH"}
+data: {"jobId":"...","type":"batch","status":"completed","completedFiles":5,"totalFiles":5,"failedFiles":0,"errors":[],"result":{"downloadUrl":"/api/v1/download/...","fileResults":{}}}
 ```
 
 你可以用 `POST /api/v1/jobs/:jobId/cancel` 對排入佇列或執行中的工作要求取消。回應為 `{"canceled":true|false}`。
@@ -673,7 +685,7 @@ curl -X POST http://localhost:1349/api/v1/admin/features/import \
   -F "archive=@ocr-linux-amd64-cpu-py312.tar.gz"
 ```
 
-在 arm64 上使用 `linux-arm64-cpu-py311` 檔案。另一個目標的簽名工件被拒絕而不是安裝。
+在 arm64 上使用 `linux-arm64-cpu-py312` 檔案。另一個目標的簽名工件被拒絕而不是安裝。
 
 ## 管理操作 {#admin-operations}
 
@@ -772,5 +784,5 @@ SCIM 探索端點為公開。使用者與群組端點需要上方產生的 SCIM 
 | 413 | 檔案太大（見 `MAX_UPLOAD_SIZE_MB`） |
 | 422 | 通過驗證後處理失敗 |
 | 429 | 受速率限制（見 `RATE_LIMIT_PER_MIN`） |
-| 501 | 未安裝所需的 AI 功能 bundle（`FEATURE_NOT_INSTALLED`） |
+| 409 | 未安裝所需的 AI 功能 bundle（`FEATURE_NOT_INSTALLED`） |
 | 500 | 內部伺服器錯誤 |

@@ -22,6 +22,7 @@ import {
   type ToolJobData,
 } from "../../jobs/types.js";
 import { autoOrient } from "../../lib/auto-orient.js";
+import { clientDisconnectSignal, dropIfClientGone } from "../../lib/client-disconnect-signal.js";
 import { formatZodErrors, stripInternalPaths } from "../../lib/errors.js";
 import { isToolInstalled } from "../../lib/feature-status.js";
 import { validateImageBuffer } from "../../lib/file-validation.js";
@@ -255,17 +256,6 @@ export function registerTransparencyFixer(app: FastifyInstance) {
   app.post(
     "/api/v1/tools/image/transparency-fixer",
     async (request: FastifyRequest, reply: FastifyReply) => {
-      if (!isToolInstalled(TOOL_ID)) {
-        const bundle = getBundleForTool(TOOL_ID);
-        return reply.status(501).send({
-          error: "Feature not installed",
-          code: "FEATURE_NOT_INSTALLED",
-          feature: TOOL_BUNDLE_MAP[TOOL_ID],
-          featureName: bundle?.name ?? TOOL_ID,
-          estimatedSize: bundle?.estimatedSize ?? "unknown",
-        });
-      }
-
       const userId = getAuthUser(request)?.id ?? null;
       const jobId = randomUUID();
       let fileBuffer: Buffer | null = null;
@@ -352,6 +342,17 @@ export function registerTransparencyFixer(app: FastifyInstance) {
           return reply.status(400).send({ error: "Settings must be valid JSON" });
         }
 
+        if (!isToolInstalled(TOOL_ID)) {
+          const bundle = getBundleForTool(TOOL_ID);
+          return reply.status(409).send({
+            error: "Feature not installed",
+            code: "FEATURE_NOT_INSTALLED",
+            feature: TOOL_BUNDLE_MAP[TOOL_ID],
+            featureName: bundle?.name ?? TOOL_ID,
+            estimatedSize: bundle?.estimatedSize ?? "unknown",
+          });
+        }
+
         // The HR matting model always takes a 2048x2048 input, so a CPU host short
         // on memory is SIGKILLed partway through. Refuse before any decode (#4510).
         const memoryRefusal = hrMattingMemoryRefusal(
@@ -367,12 +368,13 @@ export function registerTransparencyFixer(app: FastifyInstance) {
         try {
           const prepared = await prepareRouteImage(fileBuffer, filename, validation.format, {
             log: request.log,
+            signal: clientDisconnectSignal(reply),
             rewriteFilenameToPng: true,
-            rasterizeSvg: true,
           });
           fileBuffer = prepared.buffer;
           filename = prepared.filename;
         } catch (rawErr) {
+          if (dropIfClientGone(request, reply, rawErr, TOOL_ID)) return reply;
           const err = normalizeOperationalWriteError(rawErr);
           if (err instanceof InputValidationError) {
             return reply.status(400).send({ error: err.message });

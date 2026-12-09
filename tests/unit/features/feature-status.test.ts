@@ -30,8 +30,11 @@ const ocrRuntime = vi.hoisted(() => ({
 const fsFaults = vi.hoisted(() => ({
   denyOwnerOnlyMutationPath: null as string | null,
   denyRecursiveRemovePath: null as string | null,
+  denyRecursiveRemoveCode: "EPERM",
   denyReaddirPath: null as string | null,
+  denyReaddirCode: "EPERM",
   denyUnlinkPath: null as string | null,
+  denyUnlinkCode: "EPERM",
   onRenameDestMatch: null as {
     match: string;
     callback: (src: string, dest: string) => void;
@@ -123,8 +126,8 @@ vi.mock("node:child_process", async (importOriginal) => {
 
 vi.mock("node:fs", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs")>();
-  const permissionError = () =>
-    Object.assign(new Error("operation not permitted for non-owner"), { code: "EPERM" });
+  const permissionError = (code = "EPERM") =>
+    Object.assign(new Error(`operation not permitted for non-owner (${code})`), { code });
   return {
     ...actual,
     existsSync: (...args: Parameters<typeof actual.existsSync>) => {
@@ -156,7 +159,9 @@ vi.mock("node:fs", async (importOriginal) => {
       return actual.futimesSync(...args);
     },
     rmSync: (...args: Parameters<typeof actual.rmSync>) => {
-      if (args[0] === fsFaults.denyRecursiveRemovePath) throw permissionError();
+      if (args[0] === fsFaults.denyRecursiveRemovePath) {
+        throw permissionError(fsFaults.denyRecursiveRemoveCode);
+      }
       return actual.rmSync(...args);
     },
     renameSync: (...args: Parameters<typeof actual.renameSync>) => {
@@ -169,11 +174,11 @@ vi.mock("node:fs", async (importOriginal) => {
       return actual.renameSync(...args);
     },
     unlinkSync: (...args: Parameters<typeof actual.unlinkSync>) => {
-      if (args[0] === fsFaults.denyUnlinkPath) throw permissionError();
+      if (args[0] === fsFaults.denyUnlinkPath) throw permissionError(fsFaults.denyUnlinkCode);
       return actual.unlinkSync(...args);
     },
     readdirSync: ((...args: Parameters<typeof actual.readdirSync>) => {
-      if (args[0] === fsFaults.denyReaddirPath) throw permissionError();
+      if (args[0] === fsFaults.denyReaddirPath) throw permissionError(fsFaults.denyReaddirCode);
       return actual.readdirSync(...args);
     }) as typeof actual.readdirSync,
     openSync: (...args: Parameters<typeof actual.openSync>) => {
@@ -264,8 +269,11 @@ beforeEach(async () => {
   vi.resetModules();
   fsFaults.denyOwnerOnlyMutationPath = null;
   fsFaults.denyRecursiveRemovePath = null;
+  fsFaults.denyRecursiveRemoveCode = "EPERM";
   fsFaults.denyReaddirPath = null;
+  fsFaults.denyReaddirCode = "EPERM";
   fsFaults.denyUnlinkPath = null;
+  fsFaults.denyUnlinkCode = "EPERM";
   fsFaults.onRenameDestMatch = null;
   fsFaults.existsSequencePath = null;
   fsFaults.existsSequence.length = 0;
@@ -290,7 +298,7 @@ beforeEach(async () => {
     providers: [],
   });
   ocrRuntime.selectTarget.mockReturnValue(
-    process.arch === "arm64" ? "linux-arm64-cpu-py311" : "linux-amd64-cpu-py312",
+    process.arch === "arm64" ? "linux-arm64-cpu-py312" : "linux-amd64-cpu-py312",
   );
   ocrRuntime.getEffectiveMemory.mockReturnValue(8 * 1024 ** 3);
   tempDir = mkdtempSync(join(tmpdir(), "snapotter-test-"));
@@ -1883,6 +1891,74 @@ describe("Crash recovery - recoverInterruptedInstalls", () => {
     expect(existsSync(join(aiDir, "staging-upscale-enhance"))).toBe(false);
   });
 
+  it.each(["EPERM", "EACCES"])(
+    "keeps recovery pending and logs when a staging-* directory cannot be removed (%s) (#1594)",
+    (code) => {
+      const staging = join(aiDir, "staging-ocr");
+      mkdirSync(staging, { recursive: true });
+      fsFaults.denyRecursiveRemovePath = staging;
+      fsFaults.denyRecursiveRemoveCode = code;
+      const warn = vi.spyOn(logger, "warn").mockImplementation(() => {});
+      try {
+        expect(mod.recoverInterruptedInstalls()).toBe(false);
+        const logged = warn.mock.calls.map((call) => call.map(String).join(" ")).join("\n");
+        expect(logged).toContain("staging-ocr");
+        expect(logged).toContain(code);
+        expect(existsSync(staging)).toBe(true);
+      } finally {
+        warn.mockRestore();
+        fsFaults.denyRecursiveRemovePath = null;
+      }
+    },
+  );
+
+  it("continues past a staging-* directory it cannot remove (#1594)", () => {
+    const stuck = join(aiDir, "staging-ocr");
+    const removable = join(aiDir, "staging-upscale-enhance");
+    mkdirSync(stuck, { recursive: true });
+    mkdirSync(removable, { recursive: true });
+    fsFaults.denyRecursiveRemovePath = stuck;
+    try {
+      expect(mod.recoverInterruptedInstalls()).toBe(false);
+      expect(existsSync(stuck)).toBe(true);
+      expect(existsSync(removable)).toBe(false);
+    } finally {
+      fsFaults.denyRecursiveRemovePath = null;
+    }
+  });
+
+  it("stays quiet when the AI directory disappears before the staging sweep (#1594)", () => {
+    // A rolling upgrade can remove AI_DIR between the existence check and the
+    // two staging sweeps. ENOENT there is expected, not a recovery failure.
+    fsFaults.denyReaddirPath = aiDir;
+    fsFaults.denyReaddirCode = "ENOENT";
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => {});
+    try {
+      expect(mod.recoverInterruptedInstalls()).toBe(true);
+      const logged = warn.mock.calls.map((call) => call.map(String).join(" ")).join("\n");
+      expect(logged).not.toContain("incomplete extractions");
+    } finally {
+      warn.mockRestore();
+      fsFaults.denyReaddirPath = null;
+    }
+  });
+
+  it("does not warn when AI_DIR does not exist at all (#1594)", async () => {
+    vi.resetModules();
+    const emptyTemp = mkdtempSync(join(tmpdir(), "snapotter-empty-"));
+    process.env.DATA_DIR = emptyTemp;
+    try {
+      const freshMod = await import("../../../apps/api/src/lib/feature-status.js");
+      const freshLogger = (await import("../../../apps/api/src/lib/logger.js")).logger;
+      const warn = vi.spyOn(freshLogger, "warn").mockImplementation(() => {});
+      expect(freshMod.recoverInterruptedInstalls()).toBe(true);
+      expect(warn).not.toHaveBeenCalled();
+      warn.mockRestore();
+    } finally {
+      rmSync(emptyTemp, { recursive: true, force: true });
+    }
+  });
+
   it("deletes crash-stranded lock-owned import staging", () => {
     const offlineUpload = join(aiDir, ".offline-import-v2-abandoned");
     const legacyExtraction = join(aiDir, "import-abandoned");
@@ -1990,6 +2066,62 @@ describe("Crash recovery - recoverInterruptedInstalls", () => {
     mod.recoverInterruptedInstalls();
     expect(existsSync(join(staging, "background-removal-amd64-gpu.tar.gz"))).toBe(false);
   });
+
+  it.each(["EPERM", "EACCES"])(
+    "keeps recovery pending and logs when a staging/ download file cannot be removed (%s) (#1594)",
+    (code) => {
+      const staging = join(aiDir, "staging");
+      mkdirSync(staging, { recursive: true });
+      const partial = join(staging, "bundle.tar.gz.partial");
+      writeFileSync(partial, "partial");
+      fsFaults.denyUnlinkPath = partial;
+      fsFaults.denyUnlinkCode = code;
+      const warn = vi.spyOn(logger, "warn").mockImplementation(() => {});
+      try {
+        expect(mod.recoverInterruptedInstalls()).toBe(false);
+        const logged = warn.mock.calls.map((call) => call.map(String).join(" ")).join("\n");
+        expect(logged).toContain("bundle.tar.gz.partial");
+        expect(logged).toContain(code);
+        expect(existsSync(partial)).toBe(true);
+      } finally {
+        warn.mockRestore();
+        fsFaults.denyUnlinkPath = null;
+      }
+    },
+  );
+
+  it("continues past a staging/ download file it cannot remove (#1594)", () => {
+    const staging = join(aiDir, "staging");
+    mkdirSync(staging, { recursive: true });
+    const stuck = join(staging, "first.tar.gz.partial");
+    const removable = join(staging, "second.tar.gz.partial");
+    writeFileSync(stuck, "partial");
+    writeFileSync(removable, "partial");
+    fsFaults.denyUnlinkPath = stuck;
+    try {
+      expect(mod.recoverInterruptedInstalls()).toBe(false);
+      expect(existsSync(stuck)).toBe(true);
+      expect(existsSync(removable)).toBe(false);
+    } finally {
+      fsFaults.denyUnlinkPath = null;
+    }
+  });
+
+  it("keeps recovery pending and logs when staging/ cannot be listed (#1594)", () => {
+    const staging = join(aiDir, "staging");
+    mkdirSync(staging, { recursive: true });
+    fsFaults.denyReaddirPath = staging;
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => {});
+    try {
+      expect(mod.recoverInterruptedInstalls()).toBe(false);
+      const logged = warn.mock.calls.map((call) => call.map(String).join(" ")).join("\n");
+      expect(logged).toContain(staging);
+      expect(logged).toContain("EPERM");
+    } finally {
+      warn.mockRestore();
+      fsFaults.denyReaddirPath = null;
+    }
+  });
 });
 
 describe("Composite state - getFeatureStates", () => {
@@ -2052,7 +2184,7 @@ describe("Composite state - getFeatureStates", () => {
         generation: "ocr-3.0.0-cpu",
         artifact: {
           version: "3.0.0",
-          target: process.arch === "arm64" ? "linux-arm64-cpu-py311" : "linux-amd64-cpu-py312",
+          target: process.arch === "arm64" ? "linux-arm64-cpu-py312" : "linux-amd64-cpu-py312",
         },
       },
     });
@@ -2081,7 +2213,7 @@ describe("Composite state - getFeatureStates", () => {
       installedVersion: "3.0.0",
       compatibility: "compatible",
       compatibilityReason: null,
-      selectedTarget: process.arch === "arm64" ? "linux-arm64-cpu-py311" : "linux-amd64-cpu-py312",
+      selectedTarget: process.arch === "arm64" ? "linux-arm64-cpu-py312" : "linux-amd64-cpu-py312",
       missingDownloadBytes: 0,
       installedBytes: 626_000_000,
       healthyGeneration: "ocr-3.0.0-cpu",
@@ -2111,7 +2243,7 @@ describe("Composite state - getFeatureStates", () => {
   });
 
   it("keeps a stale incompatible artifact repairable on a supported host", () => {
-    const target = process.arch === "arm64" ? "linux-arm64-cpu-py311" : "linux-amd64-cpu-py312";
+    const target = process.arch === "arm64" ? "linux-arm64-cpu-py312" : "linux-amd64-cpu-py312";
     ocrRuntime.getCapability.mockReturnValue({
       available: false,
       status: "incompatible",
@@ -2171,7 +2303,7 @@ describe("Composite state - getFeatureStates", () => {
   });
 
   it("reports signed-manifest memory incompatibility before an accurate runtime download", () => {
-    const target = process.arch === "arm64" ? "linux-arm64-cpu-py311" : "linux-amd64-cpu-py312";
+    const target = process.arch === "arm64" ? "linux-arm64-cpu-py312" : "linux-amd64-cpu-py312";
     ocrRuntime.getEffectiveMemory.mockReturnValue(3 * 1024 ** 3);
     writeFileSync(
       process.env.FEATURE_MANIFEST_PATH ?? "",
@@ -2207,7 +2339,7 @@ describe("Composite state - getFeatureStates", () => {
   });
 
   it("reports configured memory when an installed OCR runtime becomes incompatible", () => {
-    const target = process.arch === "arm64" ? "linux-arm64-cpu-py311" : "linux-amd64-cpu-py312";
+    const target = process.arch === "arm64" ? "linux-arm64-cpu-py312" : "linux-amd64-cpu-py312";
     ocrRuntime.getCapability.mockReturnValue({
       available: false,
       status: "incompatible",
@@ -2320,7 +2452,7 @@ describe("Composite state - getFeatureStates", () => {
           artifact: {
             version: "3.0.0",
             // A target, so feature status does run its own memory read here.
-            target: process.arch === "arm64" ? "linux-arm64-cpu-py311" : "linux-amd64-cpu-py312",
+            target: process.arch === "arm64" ? "linux-arm64-cpu-py312" : "linux-amd64-cpu-py312",
           },
         },
       },
@@ -2358,6 +2490,24 @@ describe("Composite state - getFeatureStates", () => {
     const ocr = states.find((s) => s.id === "ocr");
     expect(ocr?.status).toBe("installing");
     expect(ocr?.progress).toEqual({ percent: 42, stage: "downloading" });
+  });
+
+  it("carries a download frame's byte counts through to the feature state", () => {
+    // #1050: a reload recovers the install from this state, and the ETA needs
+    // the byte counts that came with the frame.
+    mod.acquireInstallLock("ocr");
+    mod.setInstallProgress(
+      "ocr",
+      { percent: 42, stage: "Downloading... 1.2 GB", bytes: 1_200, total: 4_000 },
+      null,
+    );
+    const ocr = mod.getFeatureStates().find((s) => s.id === "ocr");
+    expect(ocr?.progress).toEqual({
+      percent: 42,
+      stage: "Downloading... 1.2 GB",
+      bytes: 1_200,
+      total: 4_000,
+    });
   });
 
   it("lock held + progress with error returns error with message", () => {
@@ -2488,7 +2638,7 @@ describe("Composite state - getFeatureStates", () => {
   });
 
   it("surfaces v3 OCR target estimates before release archive metadata exists", () => {
-    const target = process.arch === "arm64" ? "linux-arm64-cpu-py311" : "linux-amd64-cpu-py312";
+    const target = process.arch === "arm64" ? "linux-arm64-cpu-py312" : "linux-amd64-cpu-py312";
     writeFileSync(
       process.env.FEATURE_MANIFEST_PATH ?? "",
       JSON.stringify({
@@ -2641,6 +2791,11 @@ describe("importBundleArchive fixups and smoke verification (#1237)", () => {
     options: {
       pipBehavior?: "ok" | "fail-stderr" | "fail-stdout" | "fail-empty";
       failImport?: string;
+      // The fake interpreter kills itself with this signal, silently, at this step.
+      killAt?: {
+        step: "sysconfig" | "pip-install" | "pip-uninstall" | "import";
+        signal: "KILL" | "TERM";
+      };
     } = {},
   ): { venvPath: string; sitePackagesDir: string } {
     const venvPath = join(aiDir, "venv");
@@ -2651,14 +2806,18 @@ describe("importBundleArchive fixups and smoke verification (#1237)", () => {
 
     const pipMode = options.pipBehavior ?? "ok";
     const failMod = options.failImport ?? "";
+    const killLine = (step: NonNullable<typeof options.killAt>["step"]) =>
+      options.killAt?.step === step ? [`    kill -${options.killAt.signal} $$`] : [];
     const script = [
       "#!/bin/sh",
       'case "$*" in',
       "  *sysconfig*)",
+      ...killLine("sysconfig"),
       `    echo ${JSON.stringify(sitePackagesDir)}`,
       "    exit 0",
       "    ;;",
       "  *-m\\ pip\\ install*)",
+      ...killLine("pip-install"),
       pipMode === "ok"
         ? `    mkdir -p ${JSON.stringify(join(sitePackagesDir, "nccl_fixup"))}; printf '# installed by pip\\n' > ${JSON.stringify(join(sitePackagesDir, "nccl_fixup", "__init__.py"))}; exit 0`
         : pipMode === "fail-stderr"
@@ -2668,10 +2827,12 @@ describe("importBundleArchive fixups and smoke verification (#1237)", () => {
             : "    exit 2",
       "    ;;",
       "  *-m\\ pip\\ uninstall*)",
+      ...killLine("pip-uninstall"),
       `    rm -rf ${JSON.stringify(join(sitePackagesDir, "nccl_fixup"))}`,
       "    exit 0",
       "    ;;",
       "  *import*)",
+      ...killLine("import"),
       failMod
         ? `    case "$*" in *"import ${failMod}"*) echo "ImportError: libnccl.so.2: cannot open shared object file for ${failMod}" >&2; exit 1 ;; esac`
         : "    :",
@@ -3008,6 +3169,74 @@ describe("importBundleArchive fixups and smoke verification (#1237)", () => {
     await expect(mod.importBundleArchive(createReadStream(tarEmpty))).rejects.toThrow(
       /pip exited with status 2/,
     );
+  });
+
+  describe("a silently signal-killed child (#4975)", () => {
+    const fixupArchive = () =>
+      createTestArchive({
+        fixups: { "fake_nccl-1.0.0-cp312-linux_x86_64.whl": "wheel-bytes" },
+      });
+
+    function writeSmokeManifest(): void {
+      writeFileSync(
+        process.env.FEATURE_MANIFEST_PATH ?? "",
+        JSON.stringify({
+          bundles: {
+            "face-detection": {
+              models: [{ id: "face", path: "mediapipe/face.tflite" }],
+              smokeImports: ["mediapipe"],
+            },
+          },
+        }),
+      );
+    }
+
+    async function importError(tarPath: string): Promise<Error> {
+      const { createReadStream } = await import("node:fs");
+      const err = await mod.importBundleArchive(createReadStream(tarPath)).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(Error);
+      return err as Error;
+    }
+
+    it("gives the memory hint when a fixup wheel pip install is SIGKILLed", async () => {
+      setupFakeVenv({ killAt: { step: "pip-install", signal: "KILL" } });
+      writeSmokeManifest();
+      const err = await importError(await fixupArchive());
+      expect(err.message).toMatch(/pip was killed by SIGKILL/);
+      expect(err.message).toMatch(/memory limit/);
+      expect(err.message).not.toMatch(/status null/);
+    });
+
+    it("names the signal when a smoke import is stopped by a non-KILL signal", async () => {
+      setupFakeVenv({ killAt: { step: "import", signal: "TERM" } });
+      writeSmokeManifest();
+      const err = await importError(await fixupArchive());
+      expect(err.message).toMatch(/python3 was stopped by signal SIGTERM/);
+      expect(err.message).not.toMatch(/memory limit/);
+      expect(err.message).not.toMatch(/status null/);
+    });
+
+    it("names the signal when the site-packages query is killed", async () => {
+      setupFakeVenv({ killAt: { step: "sysconfig", signal: "KILL" } });
+      writeSmokeManifest();
+      const err = await importError(await fixupArchive());
+      expect(err).toBeInstanceOf(mod.ImportValidationError);
+      expect(err.message).toMatch(/python3 was killed by SIGKILL/);
+      expect(err.message).not.toMatch(/status null/);
+    });
+
+    it("names the signal when the fixup wheel rollback uninstall is killed", async () => {
+      setupFakeVenv({
+        failImport: "mediapipe",
+        killAt: { step: "pip-uninstall", signal: "KILL" },
+      });
+      writeSmokeManifest();
+      const err = await importError(await fixupArchive());
+      expect(err.message).toMatch(
+        /fixup wheel rollback failed \(pip uninstall was killed by SIGKILL/,
+      );
+      expect(err.message).not.toMatch(/status null/);
+    });
   });
 
   it("rejects malformed fixup wheel filenames and invalid smokeImport module names", async () => {

@@ -1,9 +1,9 @@
 ---
 description: "Повний довідник REST API. Кінцеві точки інструментів, пакетна обробка, конвеєри, бібліотека файлів, автентифікація, команди й адміністративні операції."
-i18n_output_hash: 67126f5f3d61
-i18n_hash_version: 2
-i18n_source_hash: 73d17e904bb2
+i18n_source_hash: aaf2dd713e34
 i18n_provenance: human
+i18n_output_hash: 424a326f9db4
+i18n_hash_version: 2
 ---
 
 # Довідник REST API {#rest-api-reference}
@@ -14,6 +14,10 @@ i18n_provenance: human
 - `/api/v1/openapi.yaml` - специфікація OpenAPI 3.1
 - `/llms.txt` - зручне для LLM резюме
 - `/llms-full.txt` - повна зручна для LLM документація
+
+## Обмеження частоти {#rate-limits}
+
+Кожна операція проходить через глобальний обмежувач частоти, тому будь-яка кінцева точка може повернути `429`, коли клієнт перевищує своє вікно, навіть якщо операція не задає власного ліміту. Операції з власним лімітом також зазначають `429` у своїх відповідях. Заголовок `Retry-After` повідомляє, коли повторити запит.
 
 ## Автентифікація {#authentication}
 
@@ -84,7 +88,7 @@ curl -X POST http://localhost:1349/api/v1/tools/image/resize \
 | `PUT` | `/api/auth/users/:id` | Адмін (`users:manage`; повноваження щодо цілі) | Оновлення ролі або команди користувача |
 | `POST` | `/api/auth/users/:id/reset-password` | Адмін (`users:manage`; повноваження щодо цілі) | Скидання пароля користувача |
 | `DELETE` | `/api/auth/users/:id` | Адмін (`users:manage`; повноваження щодо цілі) | Видалення користувача |
-| `GET` | `/api/v1/config/auth` | Публічний | Перевірка, чи ввімкнено автентифікацію (`{ authEnabled: bool }`) |
+| `GET` | `/api/v1/config/auth` | Публічний | Перевірка, чи ввімкнено автентифікацію та які методи SSO доступні |
 | `POST` | `/api/auth/mfa/enroll` | Автентиф. | Початок реєстрації TOTP MFA. Потребує корпоративної можливості `mfa` |
 | `POST` | `/api/auth/mfa/verify` | Автентиф. | Підтвердження реєстрації MFA кодом TOTP |
 | `POST` | `/api/auth/mfa/complete` | Публічний | Завершення очікуваного виклику входу MFA |
@@ -97,6 +101,8 @@ curl -X POST http://localhost:1349/api/v1/tools/image/resize \
 | `POST` | `/api/auth/saml/callback` | Публічний | Служба споживача твердження SAML |
 
 Коли для користувача ввімкнено MFA, `POST /api/auth/login` повертає `{"requiresMfa":true,"mfaToken":"..."}` замість токена сесії. Надішліть цей `mfaToken` разом із кодом TOTP або кодом відновлення на `/api/auth/mfa/complete`.
+
+`GET /api/v1/config/auth` повертає `authEnabled` і `ssoEnforced` на кожному екземплярі. OIDC додає `oidcEnabled`, `oidcProviderName` (null, якщо не задано) і `oidcLoginUrl` лише коли OIDC увімкнено. SAML додає `samlEnabled`, `samlProviderName` і `samlLoginUrl` лише коли SAML увімкнено й ліцензовано. `defaultCredentialsActive` присутній лише коли автентифікацію ввімкнено. `ssoEnforced` залишається false, якщо екземпляр не ліцензовано для примусового SSO.
 
 ### Дозволи {#permissions}
 
@@ -121,19 +127,19 @@ curl -X POST http://localhost:1349/api/v1/tools/image/resize \
 
 Кожен інструмент дотримується однакового шаблону:
 
-```bash
+```bash example
 # Single file
-curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId> \
+curl -X POST http://localhost:1349/api/v1/tools/image/resize \
   -H "Authorization: Bearer <token>" \
   -F "file=@input.jpg" \
   -F 'settings={"width":800,"height":600}'
 
 # Batch (returns ZIP)
-curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
+curl -X POST http://localhost:1349/api/v1/tools/image/resize/batch \
   -H "Authorization: Bearer <token>" \
   -F "files=@a.jpg" \
   -F "files=@b.jpg" \
-  -F 'settings={...}'
+  -F 'settings={"width":800}'
 ```
 
 `<section>` є одним з `image`, `video`, `audio`, `pdf` або `files`.
@@ -143,7 +149,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 - `clientJobId` є необов'язковим полем форми для наданого викликачем співвіднесення прогресу.
 - `fileId` є необов'язковим полем форми, що посилається на наявний елемент бібліотеки файлів. Коли воно присутнє, оброблений результат зберігається як нова версія, а відповідь містить `savedFileId`.
 - **Швидкі інструменти** зазвичай повертають JSON зі статусом 200: `{"jobId":"...","downloadUrl":"/api/v1/download/<jobId>/<filename>","originalSize":1234,"processedSize":567}`. Отримайте оброблений файл з `downloadUrl`.
-- **Будь-який поставлений у чергу інструмент** може повернути JSON зі статусом 202, якщо він тривалий або перевищує вікно синхронного очікування: `{"jobId":"...","async":true}`. Підключіться до SSE для відстеження прогресу, а потім завантажте результат після завершення (див. [Відстеження прогресу](#progress-tracking)).
+- **Будь-який поставлений у чергу інструмент** може повернути JSON зі статусом 202, якщо він тривалий або перевищує вікно синхронного очікування: `{"jobId":"...","async":true,"statusUrl":"/api/v1/jobs/<jobId>","progressUrl":"/api/v1/jobs/<jobId>/progress"}`. Заголовок `Location` містить той самий `statusUrl`. Підключіться до SSE для відстеження прогресу або опитуйте [Статус завдання](#job-status), а потім завантажте результат після завершення (див. [Відстеження прогресу](#progress-tracking)).
 - **Пакетні** маршрути повертають ZIP-архів, що передається напряму (із заголовком `X-Job-Id`), для інструментів, зареєстрованих у загальному пакетному реєстрі.
 
 ## Довідник інструментів {#tools-reference}
@@ -156,7 +162,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 
 Кожен пресет фіксує вихідний формат і делегує базовому інструменту, як-от `convert`, `convert-video`, `extract-audio`, `convert-audio`, `image-to-pdf`, `pdf-to-image`, `svg-to-raster` або `convert-spreadsheet`. Повну таблицю маршрутів і необов'язкові налаштування див. у [Пресети конвертації](/uk/tools/conversion-presets).
 
-Пресети стиснення працюють так само. `compress-image-to-20kb`, `compress-image-to-50kb`, `compress-image-to-100kb`, `compress-image-to-200kb` і `compress-image-to-500kb` запускають `compress`; `compress-pdf-to-100kb`, `compress-pdf-to-200kb`, `compress-pdf-to-500kb`, `compress-pdf-to-1mb` і `compress-pdf-to-2mb` запускають `compress-pdf`. Кожен із них фіксує `mode` на значенні `targetSize`, а `targetSizeKb` на розмірі, указаному в його назві.
+Пресети стиснення працюють так само. `compress-image-to-20kb`, `compress-image-to-50kb`, `compress-image-to-100kb`, `compress-image-to-200kb` і `compress-image-to-500kb` запускають `compress`; `compress-pdf-to-100kb`, `compress-pdf-to-200kb`, `compress-pdf-to-500kb`, `compress-pdf-to-1mb` і `compress-pdf-to-2mb` запускають `compress-pdf`. Кожен із них фіксує `mode` на значенні `targetSize`, а `targetSizeKb` на розмірі, указаному в його назві. П'ять шляхів `compress-image-to-*kb` застаріли, але все ще працюють. Натомість викликайте `compress` із `{"mode":"targetSize","targetSizeKb":N}`.
 
 ### Основне {#essentials}
 
@@ -164,7 +170,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 |---------|------|-------------|
 | `resize` | Зміна розміру | `width`, `height`, `fit` (cover/contain/fill/inside/outside), `percentage`, `withoutEnlargement`, плюс 23 пресети для соцмереж |
 | `crop` | Обрізання | `left`, `top`, `width`, `height`, `unit` (px/percent) |
-| `rotate` | Обертання і віддзеркалення | `angle`, `horizontal` (bool), `vertical` (bool) |
+| `rotate` | Обертання і віддзеркалення | `angle`, `horizontal` (bool), `vertical` (bool), `transparent` (bool; лише PNG/WebP/AVIF/TIFF/JXL, JPEG/GIF залишаються чорними) |
 | `convert` | Конвертація | `format` (jpg/png/webp/avif/tiff/gif/heic/heif), `quality` |
 | `compress` | Стиснення | `mode` (quality/targetSize), `quality` (1–100), `targetSizeKb` |
 
@@ -173,6 +179,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 | ID інструмента | Назва | Ключові налаштування |
 |---------|------|-------------|
 | `optimize-for-web` | Оптимізація для вебу | `format` (webp/jpeg/avif/png), `quality`, `maxWidth`, `maxHeight`, `progressive`, `stripMetadata` |
+| `optimize-svg` | Оптимізація SVG | `precision` (0-8), `multipass` (bool), `removeMetadata` (bool), `pretty` (bool) |
 | `strip-metadata` | Видалення метаданих | - |
 | `edit-metadata` | Редагування метаданих | `title`, `description`, `author`, `copyright`, `keywords`, `gps` (lat/lon), `dateTime` |
 | `bulk-rename` | Масове перейменування | `pattern` (підтримує `{n}`, `{date}`, `{original}`), `startIndex`, `padding` |
@@ -248,7 +255,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 
 | ID інструмента | Назва | Ключові налаштування |
 |---------|------|-------------|
-| `collage` | Колаж / Сітка | `template` (25+ макетів), `gap`, `backgroundColor`, `borderRadius` - багатофайловий |
+| `collage` | Колаж / Сітка | `template`, `gap`, `backgroundColor`, `borderRadius` - багатофайловий |
 | `stitch` | Зшивання / Об'єднання | `direction` (horizontal/vertical/grid), `gap`, `backgroundColor`, `alignment` - багатофайловий |
 | `split` | Розділення зображення | `mode` (grid/rows/cols), `rows`, `cols`, `tileWidth`, `tileHeight` |
 | `border` | Рамка й обрамлення | `width`, `color`, `style` (solid/gradient/pattern), `borderRadius`, `padding`, `shadow` |
@@ -282,7 +289,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 | `change-fps` | Зміна FPS | `fps` (1-120) |
 | `video-color` | Колір відео | `brightness`, `contrast`, `saturation`, `gamma` |
 | `video-speed` | Швидкість відео | `factor` (0.25-4), `keepPitch` (bool) |
-| `reverse-video` | Реверс відео | - (макс. 5 хвилин) |
+| `reverse-video` | Реверс відео | - (типово макс. 5 хвилин; `REVERSE_VIDEO_MAX_DURATION_S`) |
 | `video-loudnorm` | Нормалізація звуку | - (EBU R128) |
 | `aspect-pad` | Заповнення за співвідношенням | `target` (16:9/9:16/1:1/4:3/3:4), `color` (hex) |
 | `blur-pad` | Заповнення розмиттям | `target` (16:9/9:16/1:1/4:3/3:4), `blur` (2-50) |
@@ -311,7 +318,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 | `trim-audio` | Обрізання аудіо | `mode` (range/ends), `startS`, `endS`, `cutStartS`, `cutEndS` |
 | `volume-adjust` | Регулювання гучності | `gainDb` (-30 до 30) |
 | `normalize-audio` | Нормалізація звуку | - (EBU R128, -16 LUFS) |
-| `fade-audio` | Затухання аудіо | `fadeInS` (0-30), `fadeOutS` (0-30) |
+| `fade-audio` | Затухання аудіо | `fadeInS` (0-30), `fadeOutS` (0-30); принаймні одне зі значень має бути більше 0 |
 | `reverse-audio` | Реверс аудіо | - |
 | `audio-speed` | Швидкість аудіо | `factor` (0.25-4) |
 | `pitch-shift` | Зсув висоти тону | `semitones` (-12 до 12) |
@@ -343,7 +350,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 | `linearize-pdf` | Веб-оптимізація PDF | - (лінеаризація для швидкого перегляду у вебі) |
 | `grayscale-pdf` | PDF у відтінках сірого | - |
 | `pdfa-convert` | Конвертація в PDF/A | - (архівний PDF/A-2) |
-| `crop-pdf` | Обрізання PDF | `margin` (0-2000 пунктів) |
+| `crop-pdf` | Обрізання PDF | `mode` (uniform/sides/region), `margin` (0-2000 пунктів), `top`/`right`/`bottom`/`left`, `x`/`y`/`width`/`height` |
 | `resize-pdf-pages` | Змінити розмір сторінок PDF | `pageSize` (`4x6in`, `100x150mm`, `a4`, `a5`, `a6`, `letter`, `legal`, `custom`), `width`, `height`, `unit` (`in`, `mm`), `keepOrientation` |
 | `nup-pdf` | N-up PDF | `perSheet` (2/3/4/8/9/12/16) |
 | `booklet-pdf` | Буклет PDF | `perSheet` (2/4/6/8) |
@@ -471,7 +478,7 @@ curl -X POST http://localhost:1349/api/v1/tools/image/html-to-image \
 
 Інструмент `ocr-pdf` підтримує цей загальний маршрут `/batch`.
 
-```bash
+```bash example
 curl -X POST http://localhost:1349/api/v1/tools/image/compress/batch \
   -H "Authorization: Bearer <token>" \
   -F "files=@a.jpg" \
@@ -486,7 +493,7 @@ curl -X POST http://localhost:1349/api/v1/tools/image/compress/batch \
 
 ### Виконання конвеєра {#execute-a-pipeline}
 
-```bash
+```bash example
 # Single file
 curl -X POST http://localhost:1349/api/v1/pipeline/execute \
   -H "Authorization: Bearer <token>" \
@@ -513,8 +520,10 @@ curl -X POST http://localhost:1349/api/v1/pipeline/batch \
 |--------|------|-------------|
 | `POST` | `/api/v1/pipeline/save` | Зберегти іменований конвеєр (`name`, `description`, `steps[]`) |
 | `GET` | `/api/v1/pipeline/list` | Список збережених конвеєрів (адміни бачать усі; користувачі бачать власні) |
+| `GET` | `/api/v1/pipeline/:id` | Прочитати збережений конвеєр (власник, адміністратор або застарілий конвеєр без власника) |
+| `PUT` | `/api/v1/pipeline/:id` | Оновити назву, опис і кроки конвеєра (власник або адміністратор) |
 | `DELETE` | `/api/v1/pipeline/:id` | Видалити (власник або адмін) |
-| `GET` | `/api/v1/pipeline/tools` | Список ID інструментів, дійсних для кроків конвеєра |
+| `GET` | `/api/v1/pipeline/tools` | Список ID інструментів, дійсних для кроків конвеєра, з назвою, модальністю та прийнятними вхідними даними, якщо інструмент має метадані каталогу |
 
 ## Відстеження прогресу {#progress-tracking}
 
@@ -531,6 +540,8 @@ curl -N http://localhost:1349/api/v1/jobs/<jobId>/progress \
 data: {"jobId":"...","type":"single","phase":"processing","stage":"Upscaling","percent":42}
 data: {"jobId":"...","type":"single","phase":"complete","percent":100,"result":{"downloadUrl":"/api/v1/download/..."}}
 data: {"jobId":"...","type":"batch","status":"processing","completedFiles":2,"totalFiles":5,"failedFiles":0,"errors":[]}
+data: {"jobId":"...","type":"batch","status":"failed","completedFiles":0,"totalFiles":5,"failedFiles":5,"errors":[{"filename":"","error":"FFmpeg is not available: Check FFMPEG_PATH"}],"code":"ENGINE_UNAVAILABLE","details":"Check FFMPEG_PATH"}
+data: {"jobId":"...","type":"batch","status":"completed","completedFiles":5,"totalFiles":5,"failedFiles":0,"errors":[],"result":{"downloadUrl":"/api/v1/download/...","fileResults":{}}}
 ```
 
 Ви можете запросити скасування поставленого в чергу або запущеного завдання за допомогою `POST /api/v1/jobs/:jobId/cancel`. Відповідь: `{"canceled":true|false}`.
@@ -674,7 +685,7 @@ curl -X POST http://localhost:1349/api/v1/admin/features/import \
   -F "archive=@ocr-linux-amd64-cpu-py312.tar.gz"
 ```
 
-Використовуйте архів `linux-arm64-cpu-py311` на arm64. Підписаний артефакт для іншої цілі відхиляється, а не встановлюється.
+Використовуйте архів `linux-arm64-cpu-py312` на arm64. Підписаний артефакт для іншої цілі відхиляється, а не встановлюється.
 
 ## Адміністративні операції {#admin-operations}
 
@@ -773,5 +784,5 @@ curl -X POST http://localhost:1349/api/v1/admin/features/import \
 | 413 | Файл завеликий (див. `MAX_UPLOAD_SIZE_MB`) |
 | 422 | Обробка не вдалася після валідації |
 | 429 | Обмежено за швидкістю (див. `RATE_LIMIT_PER_MIN`) |
-| 501 | Потрібний AI-набір можливостей не встановлено (`FEATURE_NOT_INSTALLED`) |
+| 409 | Потрібний AI-набір можливостей не встановлено (`FEATURE_NOT_INSTALLED`) |
 | 500 | Внутрішня помилка сервера |

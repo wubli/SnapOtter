@@ -314,13 +314,105 @@ export_embedded_db_env() {
   unset _eede_pg_port _eede_redis_port _eede_owner _eede_app _eede_redis
 }
 
-# exec_without_db_urls <command> [args...]
-# Runs <command> in place of the shell without the variables
-# export_embedded_db_env sets that carry the passwords. The database servers
-# need none of them, and /proc/<pid>/environ is readable by any account with the
-# server's UID, on the host as well as in the container.
-exec_without_db_urls() {
-  exec env -u DATABASE_URL -u DATABASE_MIGRATION_URL -u REDIS_URL -u REDISCLI_AUTH "$@"
+# exec_with_server_env <command> [args...]
+# Runs <command> in place of the shell with an explicit allowlist of the
+# environment a database server needs: PATH, and LANG and TZ when the container
+# sets them. Everything else is dropped. That keeps app secrets (including the
+# ones resolved from a *_FILE mount), cookies and connection URLs out of the
+# server's inherited environment, which any account with the server's UID can
+# read in /proc/<pid>/environ, on the host as well as in the container. An
+# allowlist, not a denylist, so adding an app variable never needs a change here.
+#
+# A caller that has to keep running (the first-boot bootstrap) puts the call in
+# a subshell or a pipeline stage, so this exec replaces only that child.
+exec_with_server_env() {
+  _ewse_path="${PATH:-/command:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin}"
+  exec env -i PATH="$_ewse_path" ${LANG:+LANG="$LANG"} ${TZ:+TZ="$TZ"} "$@"
+}
+
+# embedded_setup_db_env
+# Everything embedded mode exports before the services start: EMBEDDED_MODE,
+# the per-install secrets when they are asked for or already in use, the
+# database URLs (export_embedded_db_env) and the 1.x SQLite import path. The
+# entrypoint calls it after its root check; another init that runs the same
+# service graph can call it too. Returns 1 on a refusal, after printing why.
+# Its caller's `|| exit 1` turns off set -e in here, so every step that can
+# fail returns explicitly.
+#
+# Per-install passwords are generated when asked for, then used on every boot
+# while the secrets directory exists. A secret missing from it is generated
+# again, so Redis can't come up open while Postgres still demands the old
+# passwords.
+embedded_setup_db_env() {
+  EMBEDDED_MODE=1
+  export EMBEDDED_MODE
+  _esde_on="$(embedded_db_passwords_requested)" || return 1
+  if [ "$_esde_on" = 1 ] || embedded_db_secured "$EMBEDDED_DB_SECRETS_DIR"; then
+    ensure_embedded_db_secrets "$EMBEDDED_DB_SECRETS_DIR" || return 1
+  fi
+  export_embedded_db_env "$EMBEDDED_DB_SECRETS_DIR" || return 1
+  # 1.x single-container upgrade: auto-import /data/snapotter.db on first boot
+  # unless the operator set an explicit path. Importer no-ops on a non-empty DB.
+  SQLITE_MIGRATE_PATH="$(sqlite_autodetect_path "${DATA_DIR:-/data}")" || return 1
+  export SQLITE_MIGRATE_PATH
+  unset _esde_on
+}
+
+# bootstrap_ai_venv <base_venv> <ai_dir> <reseed_command>
+# Seeds <ai_dir>/venv from the image's <base_venv> on first run, and again when
+# the image's stamp (<base_venv>/.venv-version, a hash of `pip freeze`) differs
+# from the copy's, so upgraded base packages take effect. Otherwise it repairs
+# the copied venv's paths. <reseed_command> does the copy (reseed-ai-venv.sh
+# in the image). Installed bundles lived in the old venv, so a reseed resets
+# installed.json; models in <ai_dir>/models survive. Needs entrypoint-lib.sh
+# sourced first (rewrite_venv_paths). Returns 1 when any step fails. A caller's
+# `|| exit 1` turns off set -e inside this function, so each step that used to
+# abort the boot inline carries its own `|| return 1`.
+bootstrap_ai_venv() {
+  _bav_base="$1"
+  _bav_venv="$2/venv"
+  _bav_tmp="$2/venv.bootstrapping"
+  if [ -d "$_bav_tmp" ]; then
+    echo "Cleaning up interrupted venv bootstrap..."
+    rm -rf "$_bav_tmp" || return 1
+  fi
+  if [ ! -d "$_bav_base" ]; then
+    return 0
+  fi
+  _bav_need=false
+  # The non-root preflight in entrypoint.sh runs `mkdir -p` with
+  # "$DD/ai/venv" before this function, so a first start on an empty volume
+  # arrives with the directory present and empty. Treat that as a first run:
+  # comparing stamps against an empty directory would report an upgrade.
+  _bav_venv_empty=false
+  if [ -d "$_bav_venv" ] && [ -z "$(ls -A "$_bav_venv" 2>/dev/null)" ]; then
+    _bav_venv_empty=true
+  fi
+  if [ ! -d "$_bav_venv" ] || [ "$_bav_venv_empty" = true ]; then
+    _bav_need=true
+    echo "First run: bootstrapping AI venv from base image..."
+  elif [ -f "$_bav_base/.venv-version" ]; then
+    _bav_image="$(cat "$_bav_base/.venv-version")" || return 1
+    _bav_current=""
+    if [ -f "$_bav_venv/.venv-version" ]; then
+      _bav_current="$(cat "$_bav_venv/.venv-version")" || return 1
+    fi
+    if [ "$_bav_current" != "$_bav_image" ]; then
+      _bav_need=true
+      echo "Base venv updated (stamp mismatch): refreshing AI venv..."
+    fi
+  fi
+  if [ "$_bav_need" = true ]; then
+    "$3" || return 1
+    if [ -f "$2/installed.json" ]; then
+      echo '{"bundles":{}}' > "$2/installed.json" || return 1
+      echo "WARNING: Installed AI feature bundles were reset after base venv upgrade. Reinstall them from the Settings page."
+    fi
+    echo "AI venv ready at $_bav_venv"
+  elif [ -d "$_bav_venv" ]; then
+    rewrite_venv_paths "$_bav_venv" "$_bav_base" "$_bav_venv" || return 1
+  fi
+  unset _bav_base _bav_venv _bav_tmp _bav_need _bav_image _bav_current _bav_venv_empty
 }
 
 # wait_for_service <label> <timeout_seconds> <expect> <probe> [args...]

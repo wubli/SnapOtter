@@ -1,6 +1,7 @@
 import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { MAX_PAGE_SPEC_LENGTH } from "@snapotter/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../../apps/api/src/db/index.js", () => ({
@@ -26,6 +27,8 @@ vi.mock("../../../apps/api/src/config.js", () => ({
     MAX_SVG_SIZE_MB: 10,
     MAX_UPLOAD_SIZE_MB: 50,
     RATE_LIMIT_PER_MIN: 0,
+    LIBREOFFICE_TIMEOUT_S: 120,
+    GS_TIMEOUT_S: 120,
   },
 }));
 
@@ -38,21 +41,28 @@ vi.mock("../../../apps/api/src/lib/object-storage.js", async (importOriginal) =>
 }));
 
 vi.mock("@snapotter/doc-engine", () => ({
-  assertCropMarginFits: vi.fn(),
+  assertCropFits: vi.fn(),
   convertDocument: vi.fn(),
   gsCompressPdfTuned: vi.fn(),
   gsGrayscalePdf: vi.fn(),
   gsPdfaConvert: vi.fn(),
-  htmlToPdfPy: vi.fn(),
+  htmlToPdfPy: vi.fn(async () => ({ warnings: [] as string[] })),
   pdfcpuBooklet: vi.fn(),
-  pdfcpuCropMargin: vi.fn(),
+  pdfcpuCrop: vi.fn(),
   pdfcpuNup: vi.fn(),
   pdfcpuPageSizes: vi.fn(async () => [{ width: 612, height: 792 }]),
   pdfcpuTextStamp: vi.fn(),
   pdfFlattenPy: vi.fn(),
   pdfMetadataGetPy: vi.fn(async () => ({ Title: "Updated" })),
   pdfMetadataSetPy: vi.fn(),
-  pdfMetadataStripPy: vi.fn(async () => ({ removed: ["Author"], xmpRemoved: true, pdfa: null })),
+  pdfMetadataStripPy: vi.fn(async () => ({
+    removed: ["Author"],
+    xmpRemoved: true,
+    pdfa: null,
+    objectXmpRemoved: 2,
+    pieceInfoRemoved: 1,
+    attachmentsRemoved: 0,
+  })),
   pdfRedactPy: vi.fn(async () => ({ found: 3 })),
   pdfScrubProducerPy: vi.fn(),
   pdfSignPy: vi.fn(async () => ({ placed: 1 })),
@@ -89,14 +99,14 @@ vi.mock("@snapotter/doc-engine", () => ({
 
 import { writeFile } from "node:fs/promises";
 import {
-  assertCropMarginFits,
+  assertCropFits,
   convertDocument,
   gsCompressPdfTuned,
   gsGrayscalePdf,
   gsPdfaConvert,
   htmlToPdfPy,
   pdfcpuBooklet,
-  pdfcpuCropMargin,
+  pdfcpuCrop,
   pdfcpuNup,
   pdfcpuPageSizes,
   pdfcpuTextStamp,
@@ -125,6 +135,7 @@ import {
   runPandoc,
 } from "@snapotter/doc-engine";
 import type { FastifyInstance } from "fastify";
+import { env } from "../../../apps/api/src/config.js";
 import { runAiToolJob } from "../../../apps/api/src/jobs/ai-handlers.js";
 import type { ToolJobData } from "../../../apps/api/src/jobs/types.js";
 import { logger } from "../../../apps/api/src/lib/logger.js";
@@ -445,7 +456,66 @@ describe("document route processors", () => {
     });
   });
 
-  it("epub-convert passes selfContained only for html and forwards ctx.signal for html, docx, and md", async () => {
+  it("passes refused-resource warnings from htmlToPdfPy onto the HTML-to-PDF result (#5699)", async () => {
+    registerHtmlToPdf(createMockApp());
+    const config = getToolConfig("html-to-pdf");
+    const warnings = [
+      "2 resources not fetched (remote access is disabled): https://cdn/a.png, https://cdn/b.css",
+    ];
+    vi.mocked(htmlToPdfPy).mockResolvedValueOnce({ warnings });
+
+    await withScratch(async (scratchDir) => {
+      const ctx = createCtx(scratchDir, "page.html");
+      const result = await config?.processV2?.(ctx);
+
+      expect(result).toEqual({
+        scratchPath: join(scratchDir, "page.pdf"),
+        filename: "page.pdf",
+        contentType: "application/pdf",
+        warnings,
+      });
+    });
+  });
+
+  it("passes refused-resource warnings through the Markdown-to-PDF result (#5699)", async () => {
+    registerMarkdownToPdf(createMockApp());
+    const config = getToolConfig("markdown-to-pdf");
+    const warnings = ["1 resource not fetched (remote access is disabled): https://cdn/cover.png"];
+    vi.mocked(htmlToPdfPy).mockResolvedValueOnce({ warnings });
+
+    await withScratch(async (scratchDir) => {
+      const ctx = createCtx(scratchDir, "notes.md");
+      const result = await config?.processV2?.(ctx);
+
+      expect(result).toEqual({
+        scratchPath: join(scratchDir, "notes.pdf"),
+        filename: "notes.pdf",
+        contentType: "application/pdf",
+        warnings,
+      });
+    });
+  });
+
+  it("passes refused-resource warnings through the EPUB-to-PDF result (#5699)", async () => {
+    registerEpubConvert(createMockApp());
+    const config = getToolConfig("epub-convert");
+    const warnings = ["1 resource not fetched (remote access is disabled): https://cdn/cover.png"];
+    vi.mocked(htmlToPdfPy).mockResolvedValueOnce({ warnings });
+
+    await withScratch(async (scratchDir) => {
+      const ctx = { ...createCtx(scratchDir, "book.epub"), settings: { format: "pdf" } };
+      const result = await config?.processV2?.(ctx);
+
+      expect(result).toEqual({
+        scratchPath: join(scratchDir, "book.pdf"),
+        filename: "book.pdf",
+        contentType: "application/pdf",
+        warnings,
+      });
+    });
+  });
+
+  it("epub-convert passes selfContained only for html, uses the anchor-free gfm writer for md, and forwards ctx.signal", async () => {
     registerEpubConvert(createMockApp());
     const config = getToolConfig("epub-convert");
 
@@ -471,7 +541,7 @@ describe("document route processors", () => {
       expect(runPandoc).toHaveBeenLastCalledWith(
         join(scratchDir, "in-novel.epub"),
         join(scratchDir, "novel.md"),
-        { signal: mdCtx.signal },
+        { extraArgs: ["-t", "gfm-raw_html"], signal: mdCtx.signal },
       );
     });
   });
@@ -808,8 +878,50 @@ describe("document route processors", () => {
       expect(ctx.report).toHaveBeenNthCalledWith(1, 10, "Removing metadata");
       expect(result?.resultPayload).toEqual({
         metadata: { Title: "Updated" },
-        stripped: { removed: ["Author"], xmpRemoved: true, pdfa: null },
+        stripped: {
+          removed: ["Author"],
+          xmpRemoved: true,
+          pdfa: null,
+          objectXmpRemoved: 2,
+          pieceInfoRemoved: 1,
+          attachmentsRemoved: 0,
+        },
       });
+    });
+  });
+
+  it("asks pdfMetadataStripPy to remove attachments when removeAttachments is set", async () => {
+    registerPdfMetadata(createMockApp());
+    const config = getToolConfig("pdf-metadata");
+
+    await withScratch(async (scratchDir) => {
+      const ctx = {
+        ...createCtx(scratchDir, "whitepaper.pdf"),
+        settings: { stripAll: true, removeAttachments: true },
+      };
+      await config?.processV2?.(ctx);
+
+      expect(pdfMetadataStripPy).toHaveBeenCalledWith(
+        join(scratchDir, "in-whitepaper.pdf"),
+        join(scratchDir, "whitepaper_metadata.pdf"),
+        {},
+        { signal: ctx.signal, removeAttachments: true },
+      );
+    });
+  });
+
+  it("rejects removeAttachments without stripAll", async () => {
+    registerPdfMetadata(createMockApp());
+    const config = getToolConfig("pdf-metadata");
+
+    await withScratch(async (scratchDir) => {
+      const ctx = {
+        ...createCtx(scratchDir, "whitepaper.pdf"),
+        settings: { removeAttachments: true, title: "Updated" },
+      };
+      await expect(config?.processV2?.(ctx)).rejects.toThrow("removeAttachments requires stripAll");
+      expect(pdfMetadataStripPy).not.toHaveBeenCalled();
+      expect(pdfMetadataSetPy).not.toHaveBeenCalled();
     });
   });
 
@@ -1385,7 +1497,7 @@ describe("compress-pdf route processor (#1373)", () => {
         expectedOut,
         expect.any(Number),
         expect.any(Number),
-        { signal: qualityCtx.signal },
+        { timeoutMs: 120_000, signal: qualityCtx.signal },
       );
       expect(pdfScrubProducerPy).toHaveBeenCalledWith(expectedOut, `${expectedOut}.scrub.pdf`, {
         signal: qualityCtx.signal,
@@ -1408,7 +1520,7 @@ describe("compress-pdf route processor (#1373)", () => {
         expectedCand,
         expect.any(Number),
         expect.any(Number),
-        { signal: targetCtx.signal },
+        { timeoutMs: 120_000, signal: targetCtx.signal },
       );
       expect(pdfScrubProducerPy).toHaveBeenCalledWith(expectedCand, `${expectedCand}.scrub.pdf`, {
         signal: targetCtx.signal,
@@ -1520,7 +1632,7 @@ describe("compress-pdf route processor (#1373)", () => {
 });
 
 describe("ghostscript, libreoffice, pdfcpu, and qpdf route signal forwarding (#3305)", () => {
-  it("forwards ctx.signal in grayscale-pdf and pdfa-convert", async () => {
+  it("forwards ctx.signal and GS_TIMEOUT_S in grayscale-pdf and pdfa-convert", async () => {
     registerGrayscalePdf(createMockApp());
     registerPdfaConvert(createMockApp());
 
@@ -1530,7 +1642,7 @@ describe("ghostscript, libreoffice, pdfcpu, and qpdf route signal forwarding (#3
       expect(gsGrayscalePdf).toHaveBeenCalledWith(
         join(scratchDir, "in-scan.pdf"),
         join(scratchDir, "scan_grayscale.pdf"),
-        { signal: grayCtx.signal },
+        { timeoutMs: 120_000, signal: grayCtx.signal },
       );
 
       const pdfaCtx = createCtx(scratchDir, "archive.pdf");
@@ -1538,8 +1650,63 @@ describe("ghostscript, libreoffice, pdfcpu, and qpdf route signal forwarding (#3
       expect(gsPdfaConvert).toHaveBeenCalledWith(
         join(scratchDir, "in-archive.pdf"),
         join(scratchDir, "archive_pdfa.pdf"),
-        { signal: pdfaCtx.signal },
+        { timeoutMs: 120_000, signal: pdfaCtx.signal },
       );
+    });
+  });
+
+  it("passes GS_TIMEOUT_S to every Ghostscript call site, and 0 as no deadline (#5409)", async () => {
+    registerGrayscalePdf(createMockApp());
+    registerPdfaConvert(createMockApp());
+    registerCompressPdf(createMockApp());
+    vi.mocked(gsCompressPdfTuned).mockImplementation(async (_inPath, outPath) => {
+      // Keep the output under the input so compress-pdf does not fall back.
+      await writeFile(outPath, Buffer.alloc(10, 0x41));
+    });
+
+    await withScratch(async (scratchDir) => {
+      env.GS_TIMEOUT_S = 45;
+      try {
+        const grayCtx = createCtx(scratchDir, "scan.pdf");
+        await getToolConfig("grayscale-pdf")?.processV2?.(grayCtx);
+        expect(gsGrayscalePdf).toHaveBeenLastCalledWith(
+          join(scratchDir, "in-scan.pdf"),
+          join(scratchDir, "scan_grayscale.pdf"),
+          { timeoutMs: 45_000, signal: grayCtx.signal },
+        );
+
+        const pdfaCtx = createCtx(scratchDir, "archive.pdf");
+        await getToolConfig("pdfa-convert")?.processV2?.(pdfaCtx);
+        expect(gsPdfaConvert).toHaveBeenLastCalledWith(
+          join(scratchDir, "in-archive.pdf"),
+          join(scratchDir, "archive_pdfa.pdf"),
+          { timeoutMs: 45_000, signal: pdfaCtx.signal },
+        );
+
+        const compressCtx = {
+          ...createCtx(scratchDir, "book.pdf"),
+          settings: { mode: "quality", quality: 75 },
+        };
+        await getToolConfig("compress-pdf")?.processV2?.(compressCtx);
+        expect(gsCompressPdfTuned).toHaveBeenLastCalledWith(
+          join(scratchDir, "in-book.pdf"),
+          join(scratchDir, "book_compressed.pdf"),
+          expect.any(Number),
+          expect.any(Number),
+          { timeoutMs: 45_000, signal: compressCtx.signal },
+        );
+
+        env.GS_TIMEOUT_S = 0;
+        const unlimitedCtx = createCtx(scratchDir, "huge.pdf");
+        await getToolConfig("grayscale-pdf")?.processV2?.(unlimitedCtx);
+        expect(gsGrayscalePdf).toHaveBeenLastCalledWith(
+          join(scratchDir, "in-huge.pdf"),
+          join(scratchDir, "huge_grayscale.pdf"),
+          { timeoutMs: 0, signal: unlimitedCtx.signal },
+        );
+      } finally {
+        env.GS_TIMEOUT_S = 120;
+      }
     });
   });
 
@@ -1610,20 +1777,100 @@ describe("ghostscript, libreoffice, pdfcpu, and qpdf route signal forwarding (#3
     });
   });
 
+  it("passes timeoutMs 0 (no deadline) when LIBREOFFICE_TIMEOUT_S=0 (#5201)", async () => {
+    registerWordToPdf(createMockApp());
+
+    await withScratch(async (scratchDir) => {
+      vi.mocked(convertDocument).mockResolvedValue(join(scratchDir, "out.pdf"));
+      env.LIBREOFFICE_TIMEOUT_S = 0;
+      try {
+        const wordCtx = createCtx(scratchDir, "letter.docx");
+        await getToolConfig("word-to-pdf")?.processV2?.(wordCtx);
+        expect(convertDocument).toHaveBeenLastCalledWith(
+          join(scratchDir, "in-letter.docx"),
+          scratchDir,
+          "pdf",
+          { timeoutMs: 0, signal: wordCtx.signal },
+        );
+      } finally {
+        env.LIBREOFFICE_TIMEOUT_S = 120;
+      }
+    });
+  });
+
   it("crop-pdf checks the margin against the page sizes before cropping (#4421)", async () => {
     registerCropPdf(createMockApp());
 
     await withScratch(async (scratchDir) => {
       const ctx = { ...createCtx(scratchDir, "doc.pdf"), settings: { margin: 250 } };
-      vi.mocked(assertCropMarginFits).mockImplementationOnce(() => {
+      vi.mocked(assertCropFits).mockImplementationOnce(() => {
         throw new Error("margin too large");
       });
       await expect(getToolConfig("crop-pdf")?.processV2?.(ctx)).rejects.toThrow("margin too large");
       expect(pdfcpuPageSizes).toHaveBeenCalledWith(join(scratchDir, "in-doc.pdf"), {
         signal: ctx.signal,
       });
-      expect(assertCropMarginFits).toHaveBeenCalledWith(250, [{ width: 612, height: 792 }]);
-      expect(pdfcpuCropMargin).not.toHaveBeenCalled();
+      expect(assertCropFits).toHaveBeenCalledWith({ mode: "uniform", margin: 250 }, [
+        { width: 612, height: 792 },
+      ]);
+      expect(pdfcpuCrop).not.toHaveBeenCalled();
+    });
+  });
+
+  it("crop-pdf crops each page to a region measured from its top-left corner (#4988)", async () => {
+    registerCropPdf(createMockApp());
+
+    await withScratch(async (scratchDir) => {
+      const settings = { mode: "region", x: 0, y: 0, width: 288, height: 432 };
+      const ctx = { ...createCtx(scratchDir, "label.pdf"), settings };
+      await getToolConfig("crop-pdf")?.processV2?.(ctx);
+      const box = { mode: "region", x: 0, y: 0, width: 288, height: 432 };
+      expect(assertCropFits).toHaveBeenCalledWith(box, [{ width: 612, height: 792 }]);
+      expect(pdfcpuCrop).toHaveBeenCalledWith(
+        join(scratchDir, "in-label.pdf"),
+        box,
+        join(scratchDir, "label_cropped.pdf"),
+        { signal: ctx.signal },
+      );
+    });
+  });
+
+  it("crop-pdf passes per-side margins and ignores the other modes' fields (#4988)", async () => {
+    registerCropPdf(createMockApp());
+
+    await withScratch(async (scratchDir) => {
+      const settings = {
+        mode: "sides",
+        top: 5,
+        right: 306,
+        bottom: 396,
+        left: 0,
+        margin: 99,
+        x: 7,
+      };
+      const ctx = { ...createCtx(scratchDir, "doc.pdf"), settings };
+      await getToolConfig("crop-pdf")?.processV2?.(ctx);
+      expect(pdfcpuCrop).toHaveBeenCalledWith(
+        join(scratchDir, "in-doc.pdf"),
+        { mode: "sides", top: 5, right: 306, bottom: 396, left: 0 },
+        join(scratchDir, "doc_cropped.pdf"),
+        { signal: ctx.signal },
+      );
+    });
+  });
+
+  it("crop-pdf keeps the uniform 20 pt margin when no settings are sent", async () => {
+    registerCropPdf(createMockApp());
+
+    await withScratch(async (scratchDir) => {
+      const ctx = { ...createCtx(scratchDir, "doc.pdf"), settings: {} };
+      await getToolConfig("crop-pdf")?.processV2?.(ctx);
+      expect(pdfcpuCrop).toHaveBeenCalledWith(
+        join(scratchDir, "in-doc.pdf"),
+        { mode: "uniform", margin: 20 },
+        join(scratchDir, "doc_cropped.pdf"),
+        { signal: ctx.signal },
+      );
     });
   });
 
@@ -1637,9 +1884,9 @@ describe("ghostscript, libreoffice, pdfcpu, and qpdf route signal forwarding (#3
     await withScratch(async (scratchDir) => {
       const cropCtx = { ...createCtx(scratchDir, "doc.pdf"), settings: { margin: 18 } };
       await getToolConfig("crop-pdf")?.processV2?.(cropCtx);
-      expect(pdfcpuCropMargin).toHaveBeenCalledWith(
+      expect(pdfcpuCrop).toHaveBeenCalledWith(
         join(scratchDir, "in-doc.pdf"),
-        18,
+        { mode: "uniform", margin: 18 },
         join(scratchDir, "doc_cropped.pdf"),
         { signal: cropCtx.signal },
       );
@@ -1921,6 +2168,35 @@ describe("qpdf routes reject the user's own input as coded 400s", () => {
       expect(qpdfPagesSpecUnchecked).not.toHaveBeenCalled();
     });
   });
+
+  it.each([
+    ["extract-pages", "range"],
+    ["organize-pdf", "order"],
+    ["rotate-pdf", "range"],
+    ["split-pdf", "range"],
+    ["remove-pages", "pages"],
+  ])(
+    "%s accepts 70 single pages and rejects a spec over MAX_PAGE_SPEC_LENGTH (#4440)",
+    (toolId, field) => {
+      registerExtractPages(createMockApp());
+      registerOrganizePdf(createMockApp());
+      registerRotatePdf(createMockApp());
+      registerSplitPdf(createMockApp());
+      registerRemovePages(createMockApp());
+
+      const schema = getToolConfig(toolId)?.settingsSchema;
+      expect(schema).toBeDefined();
+      if (!schema) return;
+
+      const seventy = Array.from({ length: 70 }, (_, i) => i * 2 + 1).join(",");
+      expect(seventy.length).toBe(224);
+      const base = toolId === "split-pdf" ? { mode: "range" } : {};
+      expect(schema.safeParse({ ...base, [field]: seventy }).success).toBe(true);
+
+      const overCap = `1${",1".repeat(MAX_PAGE_SPEC_LENGTH / 2)}`;
+      expect(schema.safeParse({ ...base, [field]: overCap }).success).toBe(false);
+    },
+  );
 
   it("remove-pages refuses to remove every page with its own code", async () => {
     registerRemovePages(createMockApp());

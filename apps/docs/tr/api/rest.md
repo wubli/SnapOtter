@@ -1,8 +1,9 @@
 ---
 description: "Eksiksiz REST API başvurusu. Araç uç noktaları, toplu işleme, işlem hatları, dosya kitaplığı, kimlik doğrulama, ekipler ve yönetici işlemleri."
-i18n_output_hash: 5d99906a61e8
-i18n_source_hash: 73d17e904bb2
+i18n_source_hash: aaf2dd713e34
 i18n_provenance: human
+i18n_output_hash: a384f5b95a1d
+i18n_hash_version: 2
 ---
 
 # REST API Başvurusu {#rest-api-reference}
@@ -13,6 +14,10 @@ Makine tarafından okunabilir belirtimler:
 - `/api/v1/openapi.yaml` - OpenAPI 3.1 belirtimi
 - `/llms.txt` - LLM dostu özet
 - `/llms-full.txt` - Eksiksiz LLM dostu belgeler
+
+## Hız sınırları {#rate-limits}
+
+Her işlem genel hız sınırlayıcısının arkasındadır, bu yüzden bir istemci penceresini aştığında işlem kendi sınırını belirlemese bile herhangi bir uç nokta `429` döndürebilir. Kendi sınırı olan işlemler yanıtlarında `429`u da listeler. `Retry-After` başlığı ne zaman yeniden deneneceğini söyler.
 
 ## Kimlik Doğrulama {#authentication}
 
@@ -83,7 +88,7 @@ Anahtarlar `si_` ön ekiyle işaretlenir ve scrypt karma değerleri olarak sakla
 | `PUT` | `/api/auth/users/:id` | Yönetici (`users:manage`; hedef yetkisi) | Kullanıcı rolünü veya ekibini güncelle |
 | `POST` | `/api/auth/users/:id/reset-password` | Yönetici (`users:manage`; hedef yetkisi) | Kullanıcının parolasını sıfırla |
 | `DELETE` | `/api/auth/users/:id` | Yönetici (`users:manage`; hedef yetkisi) | Bir kullanıcıyı sil |
-| `GET` | `/api/v1/config/auth` | Herkese açık | Kimlik doğrulamanın etkin olup olmadığını kontrol et (`{ authEnabled: bool }`) |
+| `GET` | `/api/v1/config/auth` | Herkese açık | Kimlik doğrulamanın etkin olup olmadığını ve hangi SSO yöntemlerinin sunulduğunu kontrol et |
 | `POST` | `/api/auth/mfa/enroll` | Kimlik doğrulamalı | TOTP MFA kaydını başlat. Kurumsal `mfa` özelliğini gerektirir |
 | `POST` | `/api/auth/mfa/verify` | Kimlik doğrulamalı | MFA kaydını bir TOTP koduyla onayla |
 | `POST` | `/api/auth/mfa/complete` | Herkese açık | Bekleyen bir MFA oturum açma doğrulamasını tamamla |
@@ -96,6 +101,8 @@ Anahtarlar `si_` ön ekiyle işaretlenir ve scrypt karma değerleri olarak sakla
 | `POST` | `/api/auth/saml/callback` | Herkese açık | SAML doğrulama tüketici hizmeti |
 
 Bir kullanıcı için MFA etkinleştirildiğinde, `POST /api/auth/login` bir oturum belirteci yerine `{"requiresMfa":true,"mfaToken":"..."}` döndürür. Bu `mfaToken` değerini bir TOTP veya kurtarma kodu ile birlikte `/api/auth/mfa/complete` adresine gönderin.
+
+`GET /api/v1/config/auth`, her örnekte `authEnabled` ve `ssoEnforced` döndürür. OIDC, yalnızca OIDC etkinleştirildiğinde `oidcEnabled`, `oidcProviderName` (ayarlanmadığında null) ve `oidcLoginUrl` ekler. SAML, yalnızca SAML etkinleştirildiğinde ve lisanslandığında `samlEnabled`, `samlProviderName` ve `samlLoginUrl` ekler. `defaultCredentialsActive` yalnızca kimlik doğrulama etkinleştirildiğinde bulunur. Örnek SSO zorlaması için lisanslı değilse `ssoEnforced` false kalır.
 
 ### İzinler {#permissions}
 
@@ -120,19 +127,19 @@ Bir kullanıcı için MFA etkinleştirildiğinde, `POST /api/auth/login` bir otu
 
 Her araç aynı deseni izler:
 
-```bash
+```bash example
 # Single file
-curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId> \
+curl -X POST http://localhost:1349/api/v1/tools/image/resize \
   -H "Authorization: Bearer <token>" \
   -F "file=@input.jpg" \
   -F 'settings={"width":800,"height":600}'
 
 # Batch (returns ZIP)
-curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
+curl -X POST http://localhost:1349/api/v1/tools/image/resize/batch \
   -H "Authorization: Bearer <token>" \
   -F "files=@a.jpg" \
   -F "files=@b.jpg" \
-  -F 'settings={...}'
+  -F 'settings={"width":800}'
 ```
 
 `<section>` şunlardan biridir: `image`, `video`, `audio`, `pdf` veya `files`.
@@ -142,7 +149,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 - `clientJobId`, çağırana özgü ilerleme ilişkilendirmesi için isteğe bağlı bir form alanıdır.
 - `fileId`, mevcut bir dosya kitaplığı öğesine başvuran isteğe bağlı bir form alanıdır. Bulunduğunda, işlenen çıktı yeni bir sürüm olarak kaydedilir ve yanıt `savedFileId` içerir.
 - **Hızlı araçlar** genellikle 200 JSON döndürür: `{"jobId":"...","downloadUrl":"/api/v1/download/<jobId>/<filename>","originalSize":1234,"processedSize":567}`. İşlenen dosyayı `downloadUrl` adresinden alın.
-- **Kuyruğa alınan herhangi bir araç**, uzun süre çalışıyorsa veya eşzamanlı bekleme penceresini aşarsa 202 JSON döndürebilir: `{"jobId":"...","async":true}`. İlerleme için SSE'ye bağlanın, ardından tamamlandığında indirin ([İlerleme İzleme](#progress-tracking) bölümüne bakın).
+- **Kuyruğa alınan herhangi bir araç**, uzun süre çalışıyorsa veya eşzamanlı bekleme penceresini aşarsa 202 JSON döndürebilir: `{"jobId":"...","async":true,"statusUrl":"/api/v1/jobs/<jobId>","progressUrl":"/api/v1/jobs/<jobId>/progress"}`. `Location` başlığı aynı `statusUrl` değerini taşır. İlerleme için SSE'ye bağlanın veya [İş Durumu](#job-status) uç noktasını yoklayın, ardından tamamlandığında indirin ([İlerleme İzleme](#progress-tracking) bölümüne bakın).
 - **Toplu** yollar, genel toplu kayıt defterinde kayıtlı araçlar için doğrudan akışa alınan (`X-Job-Id` başlığıyla) bir ZIP arşivi döndürür.
 
 ## Araçlar Başvurusu {#tools-reference}
@@ -155,7 +162,7 @@ Paylaşılan katalog, `jpg-to-png`, `mov-to-mp4`, `m4a-to-mp3`, `pdf-to-jpg` ve 
 
 Her ön ayar çıktı biçimini kilitler ve `convert`, `convert-video`, `extract-audio`, `convert-audio`, `image-to-pdf`, `pdf-to-image`, `svg-to-raster` veya `convert-spreadsheet` gibi bir temel araca yetki devreder. Eksiksiz yol tablosu ve isteğe bağlı ayarlar için [Dönüştürme Ön Ayarları](/tr/tools/conversion-presets) bölümüne bakın.
 
-Sıkıştırma ön ayarları da aynı şekilde çalışır. `compress-image-to-20kb`, `compress-image-to-50kb`, `compress-image-to-100kb`, `compress-image-to-200kb` ve `compress-image-to-500kb` `compress` çalıştırır; `compress-pdf-to-100kb`, `compress-pdf-to-200kb`, `compress-pdf-to-500kb`, `compress-pdf-to-1mb` ve `compress-pdf-to-2mb` ise `compress-pdf` çalıştırır. Her biri `mode` değerini `targetSize` olarak, `targetSizeKb` değerini de adındaki boyut olarak sabitler.
+Sıkıştırma ön ayarları da aynı şekilde çalışır. `compress-image-to-20kb`, `compress-image-to-50kb`, `compress-image-to-100kb`, `compress-image-to-200kb` ve `compress-image-to-500kb` `compress` çalıştırır; `compress-pdf-to-100kb`, `compress-pdf-to-200kb`, `compress-pdf-to-500kb`, `compress-pdf-to-1mb` ve `compress-pdf-to-2mb` ise `compress-pdf` çalıştırır. Her biri `mode` değerini `targetSize` olarak, `targetSizeKb` değerini de adındaki boyut olarak sabitler. Beş `compress-image-to-*kb` yolu kullanımdan kaldırılmıştır ancak çalışmaya devam eder. Bunun yerine `compress` uç noktasını `{"mode":"targetSize","targetSizeKb":N}` ile çağırın.
 
 ### Temel Öğeler {#essentials}
 
@@ -163,7 +170,7 @@ Sıkıştırma ön ayarları da aynı şekilde çalışır. `compress-image-to-2
 |---------|------|-------------|
 | `resize` | Yeniden Boyutlandır | `width`, `height`, `fit` (cover/contain/fill/inside/outside), `percentage`, `withoutEnlargement` ve 23 sosyal medya ön ayarı |
 | `crop` | Kırp | `left`, `top`, `width`, `height`, `unit` (px/yüzde) |
-| `rotate` | Döndür ve Çevir | `angle`, `horizontal` (bool), `vertical` (bool) |
+| `rotate` | Döndür ve Çevir | `angle`, `horizontal` (bool), `vertical` (bool), `transparent` (bool; yalnızca PNG/WebP/AVIF/TIFF/JXL, JPEG/GIF siyah kalır) |
 | `convert` | Dönüştür | `format` (jpg/png/webp/avif/tiff/gif/heic/heif), `quality` |
 | `compress` | Sıkıştır | `mode` (quality/targetSize), `quality` (1–100), `targetSizeKb` |
 
@@ -172,6 +179,7 @@ Sıkıştırma ön ayarları da aynı şekilde çalışır. `compress-image-to-2
 | Araç Kimliği | Ad | Anahtar ayarlar |
 |---------|------|-------------|
 | `optimize-for-web` | Web İçin İyileştir | `format` (webp/jpeg/avif/png), `quality`, `maxWidth`, `maxHeight`, `progressive`, `stripMetadata` |
+| `optimize-svg` | SVG Optimize Et | `precision` (0-8), `multipass` (bool), `removeMetadata` (bool), `pretty` (bool) |
 | `strip-metadata` | Meta Verileri Kaldır | - |
 | `edit-metadata` | Meta Verileri Düzenle | `title`, `description`, `author`, `copyright`, `keywords`, `gps` (enlem/boylam), `dateTime` |
 | `bulk-rename` | Toplu Yeniden Adlandır | `pattern` (`{n}`, `{date}`, `{original}` destekler), `startIndex`, `padding` |
@@ -247,7 +255,7 @@ Tüm yapay zeka araçları kendi donanımınızda çalışır: varsayılan olara
 
 | Araç Kimliği | Ad | Anahtar ayarlar |
 |---------|------|-------------|
-| `collage` | Kolaj / Izgara | `template` (25+ düzen), `gap`, `backgroundColor`, `borderRadius` - çok dosyalı |
+| `collage` | Kolaj / Izgara | `template`, `gap`, `backgroundColor`, `borderRadius` - çok dosyalı |
 | `stitch` | Birleştir / Bir Araya Getir | `direction` (horizontal/vertical/grid), `gap`, `backgroundColor`, `alignment` - çok dosyalı |
 | `split` | Görüntü Bölme | `mode` (grid/rows/cols), `rows`, `cols`, `tileWidth`, `tileHeight` |
 | `border` | Kenarlık ve Çerçeve | `width`, `color`, `style` (solid/gradient/pattern), `borderRadius`, `padding`, `shadow` |
@@ -281,7 +289,7 @@ Tüm yapay zeka araçları kendi donanımınızda çalışır: varsayılan olara
 | `change-fps` | FPS'yi Değiştir | `fps` (1-120) |
 | `video-color` | Video Rengi | `brightness`, `contrast`, `saturation`, `gamma` |
 | `video-speed` | Video Hızı | `factor` (0.25-4), `keepPitch` (bool) |
-| `reverse-video` | Videoyu Ters Çevir | - (maks. 5 dakika) |
+| `reverse-video` | Videoyu Ters Çevir | - (varsayılan olarak maks 5 dakika; `REVERSE_VIDEO_MAX_DURATION_S`) |
 | `video-loudnorm` | Sesi Normalleştir | - (EBU R128) |
 | `aspect-pad` | En Boy Dolgusu | `target` (16:9/9:16/1:1/4:3/3:4), `color` (hex) |
 | `blur-pad` | Bulanık Dolgu | `target` (16:9/9:16/1:1/4:3/3:4), `blur` (2-50) |
@@ -310,7 +318,7 @@ Tüm yapay zeka araçları kendi donanımınızda çalışır: varsayılan olara
 | `trim-audio` | Sesi Kırp | `mode` (range/ends), `startS`, `endS`, `cutStartS`, `cutEndS` |
 | `volume-adjust` | Ses Düzeyini Ayarla | `gainDb` (-30 ile 30 arası) |
 | `normalize-audio` | Sesi Normalleştir | - (EBU R128, -16 LUFS) |
-| `fade-audio` | Sesi Soldur | `fadeInS` (0-30), `fadeOutS` (0-30) |
+| `fade-audio` | Sesi Soldur | `fadeInS` (0-30), `fadeOutS` (0-30); en az biri 0'dan büyük olmalı |
 | `reverse-audio` | Sesi Ters Çevir | - |
 | `audio-speed` | Ses Hızı | `factor` (0.25-4) |
 | `pitch-shift` | Perde Kaydırma | `semitones` (-12 ile 12 arası) |
@@ -342,7 +350,7 @@ Tüm yapay zeka araçları kendi donanımınızda çalışır: varsayılan olara
 | `linearize-pdf` | PDF'yi Web İçin İyileştir | - (hızlı web görüntüleme için doğrusallaştırır) |
 | `grayscale-pdf` | PDF'yi Gri Tonlamaya Çevir | - |
 | `pdfa-convert` | PDF/A Dönüştür | - (arşiv PDF/A-2) |
-| `crop-pdf` | PDF'yi Kırp | `margin` (0-2000 punto) |
+| `crop-pdf` | PDF'yi Kırp | `mode` (uniform/sides/region), `margin` (0-2000 punto), `top`/`right`/`bottom`/`left`, `x`/`y`/`width`/`height` |
 | `resize-pdf-pages` | PDF Sayfalarını Yeniden Boyutlandır | `pageSize` (`4x6in`, `100x150mm`, `a4`, `a5`, `a6`, `letter`, `legal`, `custom`), `width`, `height`, `unit` (`in`, `mm`), `keepOrientation` |
 | `nup-pdf` | N-up PDF | `perSheet` (2/3/4/8/9/12/16) |
 | `booklet-pdf` | Kitapçık PDF | `perSheet` (2/4/6/8) |
@@ -470,7 +478,7 @@ Toplu işlem etkin genel bir aracı bir kerede birden çok dosyaya uygulayın. B
 
 `ocr-pdf` aracı bu genel `/batch` yolunu destekler.
 
-```bash
+```bash example
 curl -X POST http://localhost:1349/api/v1/tools/image/compress/batch \
   -H "Authorization: Bearer <token>" \
   -F "files=@a.jpg" \
@@ -485,7 +493,7 @@ Eşzamanlılık `CONCURRENT_JOBS` tarafından kontrol edilir (varsayılan: CPU �
 
 ### Bir işlem hattı çalıştır {#execute-a-pipeline}
 
-```bash
+```bash example
 # Single file
 curl -X POST http://localhost:1349/api/v1/pipeline/execute \
   -H "Authorization: Bearer <token>" \
@@ -512,8 +520,10 @@ Her adımın çıktısı bir sonraki adımın girdisidir. İşlem hatları varsa
 |--------|------|-------------|
 | `POST` | `/api/v1/pipeline/save` | Adlandırılmış bir işlem hattı kaydet (`name`, `description`, `steps[]`) |
 | `GET` | `/api/v1/pipeline/list` | Kayıtlı işlem hatlarını listele (yöneticiler tümünü görür; kullanıcılar kendilerininkini görür) |
+| `GET` | `/api/v1/pipeline/:id` | Kaydedilmiş bir işlem hattını oku (sahibi, yönetici veya sahibi olmayan eski bir işlem hattı) |
+| `PUT` | `/api/v1/pipeline/:id` | Bir işlem hattının adını, açıklamasını ve adımlarını güncelle (sahibi veya yöneticisi) |
 | `DELETE` | `/api/v1/pipeline/:id` | Sil (sahibi veya yöneticisi) |
-| `GET` | `/api/v1/pipeline/tools` | İşlem hattı adımları için geçerli araç kimliklerini listele |
+| `GET` | `/api/v1/pipeline/tools` | İşlem hattı adımları için geçerli araç kimliklerini; araçta katalog meta verisi varsa adı, modalitesi ve kabul edilen girişleriyle listele |
 
 ## İlerleme İzleme {#progress-tracking}
 
@@ -530,6 +540,8 @@ Olay biçimi:
 data: {"jobId":"...","type":"single","phase":"processing","stage":"Upscaling","percent":42}
 data: {"jobId":"...","type":"single","phase":"complete","percent":100,"result":{"downloadUrl":"/api/v1/download/..."}}
 data: {"jobId":"...","type":"batch","status":"processing","completedFiles":2,"totalFiles":5,"failedFiles":0,"errors":[]}
+data: {"jobId":"...","type":"batch","status":"failed","completedFiles":0,"totalFiles":5,"failedFiles":5,"errors":[{"filename":"","error":"FFmpeg is not available: Check FFMPEG_PATH"}],"code":"ENGINE_UNAVAILABLE","details":"Check FFMPEG_PATH"}
+data: {"jobId":"...","type":"batch","status":"completed","completedFiles":5,"totalFiles":5,"failedFiles":0,"errors":[],"result":{"downloadUrl":"/api/v1/download/...","fileResults":{}}}
 ```
 
 Kuyruğa alınan veya çalışan bir iş için `POST /api/v1/jobs/:jobId/cancel` ile iptal talep edebilirsiniz. Yanıt `{"canceled":true|false}` şeklindedir.
@@ -673,7 +685,7 @@ curl -X POST http://localhost:1349/api/v1/admin/features/import \
   -F "archive=@ocr-linux-amd64-cpu-py312.tar.gz"
 ```
 
-arm64'de `linux-arm64-cpu-py311` arşivini kullanın. Başka bir hedef için imzalanmış bir yapıt yüklenmek yerine reddedilir.
+arm64'de `linux-arm64-cpu-py312` arşivini kullanın. Başka bir hedef için imzalanmış bir yapıt yüklenmek yerine reddedilir.
 
 ## Yönetici İşlemleri {#admin-operations}
 
@@ -772,5 +784,5 @@ Tüm hatalar JSON döndürür:
 | 413 | Dosya çok büyük (`MAX_UPLOAD_SIZE_MB` bölümüne bakın) |
 | 422 | Doğrulamadan sonra işleme başarısız oldu |
 | 429 | Hız sınırlaması (`RATE_LIMIT_PER_MIN` bölümüne bakın) |
-| 501 | Gerekli yapay zeka özellik paketi kurulu değil (`FEATURE_NOT_INSTALLED`) |
+| 409 | Gerekli yapay zeka özellik paketi kurulu değil (`FEATURE_NOT_INSTALLED`) |
 | 500 | Dahili sunucu hatası |

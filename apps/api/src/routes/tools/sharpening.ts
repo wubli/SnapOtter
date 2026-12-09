@@ -1,10 +1,11 @@
 import { sharpenAdvanced } from "@snapotter/image-engine";
+import { TOOL_SETTING_LIMITS } from "@snapotter/shared";
 import type { FastifyInstance } from "fastify";
 import sharp from "sharp";
 import { z } from "zod";
 import { runPerFrame } from "../../lib/animated-image.js";
 import { asInputErrorIfUndecodable, withImageEncodeContext } from "../../lib/image-error.js";
-import { resolveOutputFormat } from "../../lib/output-format.js";
+import { inputOutputFormat, resolveOutputFormat } from "../../lib/output-format.js";
 import { createToolRoute } from "../tool-factory.js";
 
 const settingsSchema = z.object({
@@ -16,8 +17,8 @@ const settingsSchema = z.object({
   x1: z.number().min(0).max(10).default(2.0),
   y2: z.number().min(0).max(50).default(12),
   y3: z.number().min(0).max(50).default(20),
-  // Unsharp Mask
-  amount: z.number().min(0).max(1000).default(100),
+  // Unsharp Mask. amount / 100 is Sharp's m1/m2, documented up to 1,000,000.
+  amount: z.number().min(0).max(TOOL_SETTING_LIMITS.sharpening.amount).default(100),
   radius: z.number().min(0.1).max(5).default(1.0),
   threshold: z.number().min(0).max(255).default(0),
   // High-Pass
@@ -31,6 +32,7 @@ export function registerSharpening(app: FastifyInstance) {
   createToolRoute(app, {
     toolId: "sharpening",
     settingsSchema,
+    outputFormat: inputOutputFormat,
     process: withImageEncodeContext<z.infer<typeof settingsSchema>>(
       "Image sharpening failed",
       (s) => s?.method ?? "adaptive",

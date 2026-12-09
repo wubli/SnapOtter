@@ -36,6 +36,8 @@ const EXTENSIONS_BY_KIND: Record<InputKind, ReadonlySet<string>> = {
 interface GeneratedInputConfig {
   minInputs?: number;
   inputKinds?: readonly InputKind[];
+  /** A route that edits the SVG source opts out of the PNG rasterization. */
+  keepSvgVector?: boolean;
 }
 
 interface GeneratedPrerequisiteEnvironment {
@@ -77,6 +79,28 @@ export async function findMissingGeneratedPrerequisite(
 }
 
 /**
+ * The route answers a case whose settings need an uninstalled optional bundle
+ * (smart-crop's face mode) with a 409 before any job runs. runGeneratedTool
+ * calls processV2 directly and never meets that check, so generated lanes ask
+ * missingBundle themselves: a skip reason in ordinary runs, a failure when the
+ * campaign declares its AI features installed.
+ */
+export function findMissingSettingsBundle(
+  config: Pick<AnyToolRouteConfig, "toolId" | "missingBundle">,
+  settings: unknown,
+  requireAiFeatures: boolean,
+): string | undefined {
+  const bundleId = config.missingBundle?.(settings);
+  if (!bundleId) return undefined;
+  if (requireAiFeatures) {
+    throw new Error(
+      `${config.toolId}: REQUIRE_AI_FEATURES=1 but bundle "${bundleId}" is not installed`,
+    );
+  }
+  return `${config.toolId}: optional bundle "${bundleId}" is not installed for these settings`;
+}
+
+/**
  * Build deterministic processV2 inputs from compatible fixture candidates.
  * Mixed-input routes select by position; same-kind multi-input routes use a
  * second distinct fixture when available and otherwise reuse the first.
@@ -113,7 +137,13 @@ export async function buildGeneratedProcessInputs(
       let filename = fixture.filename;
       if (modality && preparationDir) {
         const handler = inputHandlerForInput(modality, config.inputKinds, index);
-        const prepared = await handler.prepare(buffer, filename, { scratchDir: preparationDir });
+        const prepared = await handler.prepare(buffer, filename, {
+          scratchDir: preparationDir,
+          // The API route hands optimize-svg the sanitized vector; the
+          // generated harness must do the same or the tool gets a PNG and
+          // rejects it as IMAGE_UNDECODABLE (#5483).
+          keepSvgVector: config.keepSvgVector,
+        });
         buffer = prepared.buffer;
         filename = prepared.filename;
       }

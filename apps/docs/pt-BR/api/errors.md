@@ -1,9 +1,9 @@
 ---
 title: "Códigos de erro"
 description: "O formato do corpo de erro, os códigos estáveis e o que fazer em cada caso."
-i18n_source_hash: dd2420de1d32
+i18n_source_hash: fc63c2358d4c
 i18n_provenance: machine
-i18n_output_hash: 58739b17df78
+i18n_output_hash: b80dd0bb8c16
 i18n_hash_version: 2
 ---
 
@@ -69,7 +69,11 @@ A conta de administrador do primeiro uso é `admin` com a senha `admin`, a menos
 
 Um job que falha informa o motivo no próprio job, não no erro HTTP. Leia `error.code` e `error.message` em `GET /api/v1/jobs/{jobId}`. Veja [Acompanhamento de progresso](/pt-BR/api/rest#progress-tracking).
 
-Um job com falha mantém `error.code` apenas quando a falha é um erro de entrada ou uma falha do servidor. As demais falhas trazem somente a mensagem.
+Um job com falha mantém `error.code` e `error.httpStatus` quando o worker gerou a falha: um erro de entrada da ferramenta (400), uma entrada que sumiu (`INPUT_MISSING`, 410), um tempo limite de processamento (`PROCESSING_TIMEOUT`, 422), um nome de arquivo armazenado recusado (`INVALID_STORED_NAME`, 400) ou uma falha do servidor (5xx). A rota que aguarda o job também responde com esse status e código. As demais falhas trazem somente a mensagem, e a rota responde `422 Processing failed`.
+
+::: info Nota de atualização
+Antes desta mudança, um worker que falhava com um erro 4xx mantinha apenas a mensagem, então `INPUT_MISSING`, `PROCESSING_TIMEOUT` e `INVALID_STORED_NAME` voltavam todos como `422 Processing failed` sem `code`. Ramifique por `code`, não pelo status: agora o status definido é repassado, junto com o código.
+:::
 
 | `code` | Significado | O que fazer |
 |--------|---------|------------|
@@ -116,7 +120,7 @@ Falhas de SAML não definem um `code`. Uma asserção com falha redireciona para
 
 ## SCIM {#scim-codes}
 
-As rotas SCIM respondem com o envelope de erro da RFC 7644 (`schemas`, `detail`, `status` e, às vezes, `scimType`). Elas não definem `code`. Use o status HTTP para ramificar a lógica.
+As rotas SCIM respondem com o envelope de erro RFC 7644 (`schemas`, `detail`, `status` e às vezes `scimType`). A maioria das falhas não define `code`; uma recusa de licença adiciona `ENTERPRISE_REQUIRED`. Ramifique pelo status HTTP e, quando houver, por `code`.
 
 ## Equipes, funções e usuários {#team-role-codes}
 
@@ -138,8 +142,9 @@ Ferramentas, execuções em lote e pipelines que precisam de um pacote de IA opc
 
 | `code` | Status | Significado | O que fazer |
 |--------|--------|---------|------------|
-| `FEATURE_NOT_INSTALLED` | 501, ou 400 no modo de rosto do Smart Crop | A ferramenta, ou uma etapa de um pipeline ou lote, precisa de um pacote que não está instalado. O corpo inclui `feature` (o ID do pacote) e `featureName`. | Instale o pacote em Configurações e tente novamente. |
+| `FEATURE_NOT_INSTALLED` | 409, ou 400 no modo de rosto do Smart Crop | A ferramenta, ou uma etapa de um pipeline ou lote, precisa de um pacote que não está instalado. O corpo inclui `feature` (o ID do pacote) e `featureName`. | Instale o pacote em Configurações e tente novamente. |
 | `FEATURE_CPU_UNSUPPORTED` | 409 | Uma instalação ou importação offline foi recusada porque as bibliotecas x86-64 do pacote precisam de AVX e a CPU deste servidor não tem. Nada foi baixado nem instalado. O corpo inclui `feature` (o ID do pacote) e `reason` (`cpu-no-avx`). `GET /api/v1/features` informa o mesmo pacote com `compatibility: "incompatible"` e `compatibilityReason: "cpu-no-avx"`. | Execute o SnapOtter em uma CPU com AVX ou em arm64. Os outros pacotes continuam sendo instalados. |
+| `FEATURE_INSTALL_BUSY` | 409 | Um cancelamento foi recusado porque o instalador está gravando no ambiente de IA compartilhado, e interrompê-lo ali quebraria todas as ferramentas de IA instaladas. | Espere a instalação terminar e, se não quiser o pacote, desinstale-o depois. |
 | `FEATURE_INCOMPATIBLE` | 501, ou 400 quando o Fast OCR recebe um idioma que não consegue ler | O recurso instalado não consegue atender à qualidade ou ao idioma solicitado. | Altere a configuração ou instale um pacote que ofereça suporte. |
 | `ENGINE_UNAVAILABLE` | 503 | Um mecanismo necessário não pôde ser iniciado, ou um runtime de OCR foi removido depois que a requisição foi validada. | Tente novamente depois que um administrador reparar ou reinstalar o recurso. |
 | `BROWSER_NOT_AVAILABLE` | 503 | O Chromium não está instalado, então HTML para imagem não pode ser executado. | Peça a um administrador que instale o navegador. |
@@ -155,23 +160,29 @@ Ferramentas, execuções em lote e pipelines que precisam de um pacote de IA opc
 | `NOT_ANIMATED` | 400 | O Remove GIF Background recebeu uma imagem estática. | Use Remove Background para imagens estáticas. |
 | `TOO_MANY_FRAMES` | 400 | A animação tem mais quadros do que o servidor permite (`GIF_BG_MAX_FRAMES`). | Envie uma animação mais curta ou peça a um administrador que aumente o limite. |
 | `TOO_MANY_PIXELS` | 400 | O canvas da animação multiplicado pelo número de quadros ultrapassa o limite do servidor: 268.402.689 pixels (16383 x 16383) para o Remove GIF Background, ou o limite de carga de GIF para as outras ferramentas de animação. | Envie menos quadros ou uma animação menor. |
+| `MULTI_FRAME_UNSUPPORTED` | 400 | Uma ferramenta de imagem com IA recebeu um TIFF de várias páginas ou um GIF ou WebP animado, e o formato de saída manteria todos os quadros. Essas ferramentas executam o modelo em uma imagem por vez. | Divida o arquivo em imagens separadas. Quando a ferramenta tem uma configuração de formato de saída, um formato estático como PNG processa apenas o primeiro quadro. |
 | `IMAGE_TOO_LARGE` | 400 | A imagem tem mais pixels do que o decodificador aceita. | Envie uma imagem menor. |
+| `SVG_TOO_COMPLEX` | 400 | O SVG não terminou de ser rasterizado dentro de `JOB_TIMEOUT_FAST_S`. Filtros em formas que `<use>` repete são a causa mais comum, já que cada cópia repinta o filtro. | Simplifique os filtros ou as formas repetidas, ou peça a um administrador que aumente o limite. |
 | `RESULT_TOO_LARGE` | 400 | As configurações produziriam uma imagem maior do que o codificador ou o limite de pixels permite. | Use uma imagem menor ou configurações que gerem um resultado menor. |
+| `PROCESSING_TIMEOUT` | 422 | O Content-aware resize ultrapassou o limite de tempo do motor para esta imagem. | Tente uma imagem menor ou um tamanho de destino maior. |
 | `DOCUMENT_UNREADABLE` | 400 | O LibreOffice ou o pandoc não conseguiu abrir o documento. Ele pode estar danificado, protegido por senha ou não estar no formato indicado pela extensão. | Verifique se o arquivo abre em um aplicativo de escritório e envie novamente. |
 | `PDF_DAMAGED` | 400 | O mecanismo de PDF encontrou uma estrutura de documento corrompida. | Passe o arquivo pelo Repair PDF e tente novamente. |
 | `PDF_PASSWORD_PROTECTED` | 400 | O PDF está criptografado e esta ferramenta não consegue abri-lo. | Desbloqueie-o primeiro com o Unlock PDF. |
 | `NO_AUDIO_TRACK` | 400 | O arquivo não tem fluxo de áudio para uma ferramenta de áudio usar. | Envie um arquivo que tenha áudio. |
 | `MEDIA_UNDECODABLE` | 400 | O ffmpeg não conseguiu ler o áudio ou o vídeo: não encontrou pacotes, nem parâmetros de codec, nem o átomo `moov`, ou encontrou dados que não consegue interpretar. | Verifique se o arquivo toca em um reprodutor de mídia ou exporte-o novamente, e tente de novo. |
+| `ENCODED_TEXT_INVALID` | 400 | O Base64 Encode / Decode recebeu uma entrada que não é Base64. Espaços em branco são ignorados e são aceitos tanto o alfabeto padrão quanto o seguro para URL. | Verifique se o texto tem caracteres soltos ou o final cortado. |
+| `DECODED_DATA_NOT_TEXT` | 400 | O Base64 é válido, mas é decodificado para dados binários, não para texto UTF-8. | Decodifique-o com uma ferramenta que salve um arquivo em vez de mostrar texto. |
 | `PAGE_OUT_OF_RANGE` | 400 | O intervalo de páginas cita uma página que o PDF não tem. | Verifique o número de páginas e envie um intervalo dentro dele. |
 | `INVALID_PAGE_RANGE` | 400 | O intervalo de páginas não tem sintaxe válida. | Use números de página como `1-3,5`. |
 | `CANNOT_REMOVE_ALL_PAGES` | 400 | O Remove Pages foi solicitado a remover todas as páginas. | Mantenha pelo menos uma página. |
 | `NESTING_TOO_DEEP` | 400 | O JSON ou XML está aninhado em mais de 100 níveis. | Simplifique a estrutura do documento e depois converta. |
 | `IMAGE_UNDECODABLE` | 400 | A imagem não pode ser decodificada ou suas dimensões não podem ser lidas. O arquivo pode estar danificado ou usar uma codificação que o decodificador não suporta. | Exporte a imagem novamente a partir de outro aplicativo ou converta-a primeiro para PNG ou JPEG. |
 | `INVALID_SETTINGS` | 400 | Uma configuração está fora do intervalo ou não se adapta a este arquivo: um corte fora da imagem, um redimensionamento para zero, um quadro de GIF que a animação não tem, uma especificação de passaporte que não existe. O texto de `error` indica a configuração. | Corrija a configuração indicada em `error` e tente novamente. |
-| `CHART_DATA_INVALID` | 400 | O Chart Maker não conseguiu ler dados de gráfico do arquivo: o CSV ou JSON não é interpretado, não tem coluna numérica, tem mais de 100 linhas ou tem um valor negativo. O texto de `error` informa qual. | Envie CSV ou JSON com até 100 linhas, cada uma com um rótulo e um número maior ou igual a zero. |
+| `CHART_DATA_INVALID` | 400 | O Chart Maker não conseguiu ler dados de gráfico do arquivo: o CSV ou JSON não é interpretado, não tem coluna numérica, tem mais linhas que o limite de pontos de dados do servidor ou tem um valor negativo. O texto de `error` informa qual. | Envie CSV ou JSON com linhas dentro do limite, cada uma com um rótulo e um número maior ou igual a zero. |
 | `NO_FACE_DETECTED` | 400 | O Passport Photo não encontrou nenhum rosto na imagem. | Envie uma foto nítida, de frente, com boa iluminação. |
 | `TARGET_SIZE_UNREACHABLE` | 400 | A compressão, ou o limite de tamanho de uma foto de passaporte, não consegue deixar o arquivo abaixo do tamanho solicitado, mesmo depois de reduzi-lo. | Peça um tamanho-alvo maior ou corte a imagem primeiro. |
 | `TOO_MANY_PAGES` | 400 | O OCR foi solicitado para mais páginas do que processa em um único job. | Selecione menos páginas com o intervalo de páginas. |
+| `OCR_OUTPUT_TOO_LARGE` | 500 | O OCR de um TIFF de várias páginas leu mais de 1.000.000 de bytes de texto nas páginas, mais do que um resultado consegue armazenar. | Divida o TIFF em arquivos menores e execute o OCR em cada um. |
 | `METADATA_DAMAGED` | 400 | O Edit Metadata encontrou os dados EXIF existentes da imagem danificados, então não consegue reescrevê-los com segurança. | Remova os metadados primeiro com o Remove Image Metadata e depois edite. |
 | `REMOTE_RESOURCES_DISABLED` | 400 | O HTML ou Markdown para PDF encontrou uma referência a uma imagem, folha de estilo ou fonte na rede, que o servidor não busca. | Incorpore o recurso ao arquivo (por exemplo, como uma URI `data:`) e tente novamente. |
 
@@ -202,6 +213,7 @@ Para `VALIDATION_ERROR` em uma configuração, `details` contém os problemas do
 | `code` | Status | Significado | O que fazer |
 |--------|--------|---------|------------|
 | `FEATURE_NOT_LICENSED` | 403 | A configuração ou política exige uma licença enterprise, como a imposição de SSO ou a política de MFA. | Use uma instância licenciada ou deixe a configuração desativada. |
+| `ENTERPRISE_REQUIRED` | 403 | O endpoint exige um recurso de licença enterprise para o qual esta instância não tem licença. A mensagem em `error` informa qual. | Ative o recurso em uma instância licenciada ou use um endpoint coberto pela sua licença. |
 | `IP_NOT_ALLOWED` | 403 | O endereço IP da requisição não está na lista de permissões. | Conecte-se a partir de uma rede permitida. |
 | `INVALID_CIDR` | 400 | Uma entrada da lista de permissões não é um CIDR válido. A mensagem lista as entradas inválidas. | Corrija as entradas e salve novamente. |
 | `SELF_LOCKOUT` | 400 | Salvar a lista de permissões bloquearia o IP atual de quem chama. | Adicione primeiro o seu IP atual à lista. |
@@ -218,10 +230,11 @@ Estes códigos existem no código-fonte do servidor para logs, telemetria ou err
 | `SIEM_DECRYPTION_FAILED` | Reportado ao rastreamento de erros pelo encaminhamento para SIEM. O cabeçalho de autenticação do SIEM não pode ser descriptografado. |
 | `WEBHOOK_DECRYPTION_FAILED` | Reportado ao rastreamento de erros. A requisição que teve a mesma falha responde com `DECRYPTION_FAILED`. |
 | `STAGED_DISCARD_FAILED` | Reportado ao rastreamento de erros quando um upload em preparação não pode ser removido. |
+| `RETENTION_DEADLINE_BACKFILLED` | Reportado ao rastreamento de erros pela varredura de TTL do armazenamento quando ela preenche o prazo de retenção de equipe ausente de um job concluído. Os arquivos do job passam então a seguir a retenção da equipe. |
 | `USERNAME_RACE_EXHAUSTED` | Gerado quando a criação automática por SSO perde a disputa pelo nome de usuário em todas as novas tentativas. A página de login mostra um erro no lugar. |
 | `ERR_OUT_OF_RANGE` | Lançado pelo leitor de armazenamento de objetos para um intervalo de bytes inválido. |
 | `ETIMEDOUT` | Definido no erro de timeout de uma exportação GDPR. A exportação falha e pode ser solicitada novamente. |
 | `FST_REQ_FILE_TOO_LARGE` | Código do Fastify para um upload acima do limite. Os clientes recebem um 413 com `PAYLOAD_TOO_LARGE`, ou a própria mensagem 413 da rota. |
 | `TARGET_SIZE_EXCEEDED` | Lançado quando uma compressão com tamanho-alvo não atinge o alvo. O erro não tem status nem código, então os clientes recebem uma falha genérica. |
 | `OCR_CACHE_PERMISSIONS` | Reportado ao rastreamento de erros como falha operacional quando o volume de dados de IA deixa o cache do runtime de OCR gravável por todos. O job de instalação falha com uma mensagem que cita o problema de armazenamento. |
-| `OCR_RUNTIME_UNREACHABLE` | Reportado ao rastreamento de erros como falha operacional quando o servidor nunca alcançou huggingface.co para baixar o runtime de OCR. O job de instalação falha com uma mensagem sobre acesso à rede, `HTTPS_PROXY` e importação offline. |
+| `OCR_RUNTIME_UNREACHABLE` | Reportado ao rastreamento de erros como falha operacional quando o servidor nunca alcançou huggingface.co para baixar o runtime de OCR. O job de instalação falha com uma mensagem sobre acesso à rede, `HTTPS_PROXY`, `HF_ENDPOINT` e importação offline. |

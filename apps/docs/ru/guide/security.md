@@ -1,8 +1,8 @@
 ---
 description: "Руководство по усилению безопасности SnapOtter. Безопасность контейнеров, сетевая изоляция, секреты Docker, развёртывание в Kubernetes и артефакты соответствия требованиям."
-i18n_source_hash: 630381c08cde
+i18n_source_hash: 713345eed317
 i18n_provenance: machine
-i18n_output_hash: 1c397068ca81
+i18n_output_hash: 71cf78009f3b
 i18n_hash_version: 2
 ---
 
@@ -14,7 +14,7 @@ SnapOtter обрабатывает файлы полностью в вашей �
 
 ## Усиление защиты контейнеров {#container-hardening}
 
-Источником истины служат стандартные файлы Compose для [CPU](https://github.com/snapotter-hq/SnapOtter/blob/v2.3.0/docker/docker-compose.yml) и [GPU](https://github.com/snapotter-hq/SnapOtter/blob/v2.3.0/docker/docker-compose-gpu.yml). Не копируйте сокращённый пример в продакшен; развёртывайте файл из проверенного вами тега выпуска.
+Источником истины служат стандартные файлы Compose для [CPU](https://github.com/snapotter-hq/SnapOtter/blob/v2.4.0/docker/docker-compose.yml) и [GPU](https://github.com/snapotter-hq/SnapOtter/blob/v2.4.0/docker/docker-compose-gpu.yml). Не копируйте сокращённый пример в продакшен; развёртывайте файл из проверенного вами тега выпуска.
 
 Оба стека применяют следующие меры:
 
@@ -28,7 +28,7 @@ SnapOtter обрабатывает файлы полностью в вашей �
 
 ### Почему `read_only` не задан {#why-read-only-is-not-set}
 
-`read_only: true` не задан, потому что переназначение PUID/PGID при запуске записывает в `/etc/passwd` и `/etc/group`. Если вместо PUID/PGID вы используете флаг Docker `--user` или Kubernetes `runAsUser`, можно безопасно включить корневую файловую систему только для чтения.
+`read_only: true` не задан, потому что переназначение [PUID](/ru/guide/configuration#env-puid)/[PGID](/ru/guide/configuration#env-pgid) при запуске записывает в `/etc/passwd` и `/etc/group`. Если вместо PUID/PGID вы используете флаг Docker `--user` или Kubernetes `runAsUser`, можно безопасно включить корневую файловую систему только для чтения. Если задать PUID или PGID со значением, отличным от 999, при корневой файловой системе только для чтения, контейнер остановится при запуске с сообщением об этом, прежде чем сменит владельца чего-либо в /data. Образ «всё в одном» тоже работает с корневой файловой системой только для чтения, когда PUID и PGID не заданы, при условии что /run и /tmp смонтированы как tmpfs, а /run допускает exec, потому что s6-overlay запускает оттуда свой супервизор.
 
 ## Сетевая изоляция {#network-isolation}
 
@@ -62,7 +62,7 @@ SnapOtter обрабатывает файлы полностью в вашей �
 | `OIDC_CLIENT_SECRET` | `OIDC_CLIENT_SECRET_FILE` |
 | `S3_ACCESS_KEY_ID` | `S3_ACCESS_KEY_ID_FILE` |
 | `S3_SECRET_ACCESS_KEY` | `S3_SECRET_ACCESS_KEY_FILE` |
-| `SNAPOTTER_LICENSE_KEY` | `SNAPOTTER_LICENSE_KEY_FILE` |
+| [`SNAPOTTER_LICENSE_KEY`](/ru/guide/configuration#env-snapotter-license-key) | `SNAPOTTER_LICENSE_KEY_FILE` |
 
 **Пример с секретами Docker Compose:**
 
@@ -242,7 +242,7 @@ sha256sum backup/snapotter-*.tar.gz > backup/SHA256SUMS
 Загрузите манифест субъекта выпуска и убедитесь, что он аттестован рабочим процессом выпуска:
 
 ```bash
-gh attestation verify snapotter-v2.3.0-release-subjects.json \
+gh attestation verify snapotter-v2.4.0-release-subjects.json \
   --repo snapotter-hq/SnapOtter \
   --signer-workflow snapotter-hq/SnapOtter/.github/workflows/release.yml
 ```
@@ -253,13 +253,13 @@ gh attestation verify snapotter-v2.3.0-release-subjects.json \
 
 ```bash
 # Scan with Grype using the CycloneDX SBOM
-grype sbom:snapotter-v2.3.0-image-linux-amd64-sbom.cdx.json
+grype sbom:snapotter-v2.4.0-image-linux-amd64-sbom.cdx.json
 
 # Scan with Trivy using the SPDX SBOM
-trivy sbom snapotter-v2.3.0-image-linux-amd64-sbom.spdx.json
+trivy sbom snapotter-v2.4.0-image-linux-amd64-sbom.spdx.json
 
 # Scan the Docker image directly
-trivy image snapotter/snapotter:2.3.0
+trivy image snapotter/snapotter:2.4.0
 ```
 
 ::: info 

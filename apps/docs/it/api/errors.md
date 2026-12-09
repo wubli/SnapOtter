@@ -1,9 +1,9 @@
 ---
 title: "Codici di errore"
 description: "La struttura del corpo dell'errore, i codici stabili e cosa fare per ciascuno."
-i18n_source_hash: dd2420de1d32
+i18n_source_hash: fc63c2358d4c
 i18n_provenance: machine
-i18n_output_hash: 16db947b21c9
+i18n_output_hash: 53431e8439b9
 i18n_hash_version: 2
 ---
 
@@ -69,7 +69,11 @@ L'account amministratore del primo avvio è `admin` con la password `admin`, a m
 
 Un job che fallisce riporta il motivo nel job stesso, non nell'errore HTTP. Legga `error.code` e `error.message` da `GET /api/v1/jobs/{jobId}`. Vedere [Monitoraggio dell'avanzamento](/it/api/rest#progress-tracking).
 
-Un job fallito conserva `error.code` solo quando il fallimento è un errore di input o un guasto del server. Gli altri fallimenti riportano soltanto il messaggio.
+Un job fallito conserva `error.code` e `error.httpStatus` quando il worker ha prodotto il guasto: un errore di input dello strumento (400), un input scomparso (`INPUT_MISSING`, 410), un timeout di elaborazione (`PROCESSING_TIMEOUT`, 422), un nome di file salvato rifiutato (`INVALID_STORED_NAME`, 400) o un guasto del server (5xx). Anche la rotta che attende il job risponde con quello stato e quel codice. Gli altri fallimenti riportano solo il messaggio, e la rotta risponde `422 Processing failed`.
+
+::: info Nota di aggiornamento
+Prima di questa modifica, un worker che falliva con un errore 4xx conservava solo il messaggio, quindi `INPUT_MISSING`, `PROCESSING_TIMEOUT` e `INVALID_STORED_NAME` tornavano tutti come `422 Processing failed` senza `code`. Diramate su `code`, non sullo stato: ora lo stato definito viene trasmesso, insieme al codice.
+:::
 
 | `code` | Significato | Cosa fare |
 |--------|---------|------------|
@@ -116,7 +120,7 @@ Gli errori SAML non impostano un `code`. Un'asserzione fallita reindirizza alla 
 
 ## SCIM {#scim-codes}
 
-Le route SCIM rispondono con l'envelope di errore RFC 7644 (`schemas`, `detail`, `status` e a volte `scimType`). Non impostano `code`. Basi la logica sullo stato HTTP.
+Le route SCIM rispondono con l'involucro di errore RFC 7644 (`schemas`, `detail`, `status` e talvolta `scimType`). La maggior parte degli errori non imposta `code`; un rifiuto di licenza aggiunge `ENTERPRISE_REQUIRED`. Dirama sullo stato HTTP e, quando presente, su `code`.
 
 ## Team, ruoli e utenti {#team-role-codes}
 
@@ -138,8 +142,9 @@ Gli strumenti, le esecuzioni batch e le pipeline che richiedono un bundle AI opz
 
 | `code` | Stato | Significato | Cosa fare |
 |--------|--------|---------|------------|
-| `FEATURE_NOT_INSTALLED` | 501, oppure 400 dalla modalità volto di Smart Crop | Lo strumento, o un passaggio di una pipeline o di un batch, richiede un bundle che non è installato. Il corpo include `feature` (l'ID del bundle) e `featureName`. | Installi il bundle in Impostazioni, quindi riprovi. |
+| `FEATURE_NOT_INSTALLED` | 409, oppure 400 dalla modalità volto di Smart Crop | Lo strumento, o un passaggio di una pipeline o di un batch, richiede un bundle che non è installato. Il corpo include `feature` (l'ID del bundle) e `featureName`. | Installi il bundle in Impostazioni, quindi riprovi. |
 | `FEATURE_CPU_UNSUPPORTED` | 409 | Un'installazione o un'importazione offline è stata rifiutata perché le librerie x86-64 del bundle richiedono AVX e la CPU di questo server non le supporta. Non è stato scaricato né installato nulla. Il corpo include `feature` (l'ID del bundle) e `reason` (`cpu-no-avx`). `GET /api/v1/features` riporta lo stesso bundle con `compatibility: "incompatible"` e `compatibilityReason: "cpu-no-avx"`. | Esegua SnapOtter su una CPU con AVX, oppure su arm64. Gli altri bundle si installano comunque. |
+| `FEATURE_INSTALL_BUSY` | 409 | Un annullamento è stato rifiutato perché il programma di installazione sta scrivendo nell'ambiente AI condiviso, e interromperlo in quel punto comprometterebbe ogni strumento AI installato. | Attenda il termine dell'installazione, quindi disinstalli il bundle se non lo desidera. |
 | `FEATURE_INCOMPATIBLE` | 501, oppure 400 quando Fast OCR riceve una lingua che non può leggere | La funzionalità installata non supporta la qualità o la lingua richiesta. | Modifichi l'impostazione, oppure installi un bundle che la supporti. |
 | `ENGINE_UNAVAILABLE` | 503 | Un motore necessario non è riuscito ad avviarsi, oppure un runtime OCR è stato rimosso dopo la validazione della richiesta. | Riprovi dopo che un amministratore ha riparato o reinstallato la funzionalità. |
 | `BROWSER_NOT_AVAILABLE` | 503 | Chromium non è installato, quindi HTML to image non può essere eseguito. | Chieda a un amministratore di installare il browser. |
@@ -155,23 +160,29 @@ Gli strumenti, le esecuzioni batch e le pipeline che richiedono un bundle AI opz
 | `NOT_ANIMATED` | 400 | Remove GIF Background ha ricevuto un'immagine statica. | Usi Remove Background per le immagini statiche. |
 | `TOO_MANY_FRAMES` | 400 | L'animazione ha più fotogrammi di quanti il server ne consenta (`GIF_BG_MAX_FRAMES`). | Invii un'animazione più breve, oppure chieda a un amministratore di aumentare il limite. |
 | `TOO_MANY_PIXELS` | 400 | Il canvas dell'animazione moltiplicato per il numero di fotogrammi supera il limite del server: 268,402,689 pixel (16383 x 16383) per Remove GIF Background, oppure il limite del carico di lavoro GIF per gli altri strumenti animati. | Invii meno fotogrammi o un'animazione più piccola. |
+| `MULTI_FRAME_UNSUPPORTED` | 400 | Uno strumento di immagini AI ha ricevuto un TIFF multipagina o una GIF o WebP animata, e il formato di output manterrebbe ogni fotogramma. Questi strumenti eseguono il loro modello su una sola immagine alla volta. | Divida il file in immagini separate. Dove lo strumento ha un'impostazione del formato di output, un formato statico come PNG elabora solo il primo fotogramma. |
 | `IMAGE_TOO_LARGE` | 400 | L'immagine ha più pixel di quanti il decoder ne accetti. | Invii un'immagine più piccola. |
+| `SVG_TOO_COMPLEX` | 400 | La rasterizzazione dell'SVG non è terminata entro `JOB_TIMEOUT_FAST_S`. La causa più comune sono i filtri sulle forme che `<use>` ripete, perché ogni copia ridisegna il filtro. | Semplifichi i filtri o le forme ripetute, oppure chieda a un amministratore di aumentare il limite. |
 | `RESULT_TOO_LARGE` | 400 | Le impostazioni produrrebbero un'immagine più grande di quanto consentano l'encoder o il limite di pixel. | Usi un'immagine più piccola o impostazioni che producano un risultato più piccolo. |
+| `PROCESSING_TIMEOUT` | 422 | Content-aware resize ha superato il limite di tempo del motore per questa immagine. | Provate con un'immagine più piccola o una dimensione di destinazione maggiore. |
 | `DOCUMENT_UNREADABLE` | 400 | LibreOffice o pandoc non è riuscito ad aprire il documento. Potrebbe essere danneggiato, protetto da password o non essere nel formato indicato dalla sua estensione. | Verifichi che il file si apra in un'applicazione office, quindi lo invii di nuovo. |
 | `PDF_DAMAGED` | 400 | Il motore PDF ha trovato una struttura del documento danneggiata. | Passi il file in Repair PDF, quindi riprovi. |
 | `PDF_PASSWORD_PROTECTED` | 400 | Il PDF è cifrato e questo strumento non può aprirlo. | Lo sblocchi prima con Unlock PDF. |
 | `NO_AUDIO_TRACK` | 400 | Il file non ha un flusso audio che uno strumento audio possa usare. | Invii un file che contenga audio. |
 | `MEDIA_UNDECODABLE` | 400 | ffmpeg non è riuscito a leggere l'audio o il video: non ha trovato pacchetti, parametri del codec, l'atom `moov`, oppure ha trovato dati che non riesce ad analizzare. | Verifichi che il file venga riprodotto in un lettore multimediale, oppure lo riesporti, quindi riprovi. |
+| `ENCODED_TEXT_INVALID` | 400 | Base64 Encode / Decode ha ricevuto un input che non è Base64. Gli spazi vengono ignorati e sono accettati sia l'alfabeto standard sia quello URL-safe. | Controlli che nel testo non ci siano caratteri estranei o una fine troncata. |
+| `DECODED_DATA_NOT_TEXT` | 400 | Il Base64 è valido ma si decodifica in dati binari, non in testo UTF-8. | Lo decodifichi con uno strumento che salva un file invece di mostrare il testo. |
 | `PAGE_OUT_OF_RANGE` | 400 | L'intervallo di pagine indica una pagina che il PDF non ha. | Controlli il numero di pagine e invii un intervallo al suo interno. |
 | `INVALID_PAGE_RANGE` | 400 | L'intervallo di pagine non ha una sintassi valida. | Usi numeri di pagina come `1-3,5`. |
 | `CANNOT_REMOVE_ALL_PAGES` | 400 | A Remove Pages è stato chiesto di rimuovere tutte le pagine. | Mantenga almeno una pagina. |
 | `NESTING_TOO_DEEP` | 400 | Il JSON o l'XML è annidato per più di 100 livelli. | Appiattisca il documento, quindi lo converta. |
 | `IMAGE_UNDECODABLE` | 400 | L'immagine non può essere decodificata, oppure non è possibile leggerne le dimensioni. Il file potrebbe essere danneggiato o usare una codifica che il decoder non supporta. | Riesporti l'immagine da un'altra applicazione, oppure la converta prima in PNG o JPEG. |
 | `INVALID_SETTINGS` | 400 | Un'impostazione è fuori intervallo o non è adatta a questo file: un ritaglio fuori dall'immagine, un ridimensionamento a zero, un fotogramma GIF che l'animazione non ha, una specifica di foto tessera che non esiste. Il testo di `error` indica l'impostazione. | Corregga l'impostazione indicata in `error`, quindi riprovi. |
-| `CHART_DATA_INVALID` | 400 | Chart Maker non è riuscito a leggere i dati del grafico dal file: il CSV o il JSON non viene analizzato, non ha colonne numeriche, ha più di 100 righe oppure contiene un valore negativo. Il testo di `error` indica quale. | Invii un CSV o un JSON con al massimo 100 righe, ciascuna con un'etichetta e un numero maggiore o uguale a zero. |
+| `CHART_DATA_INVALID` | 400 | Chart Maker non è riuscito a leggere i dati del grafico dal file: il CSV o il JSON non viene analizzato, non ha colonne numeriche, ha più righe del limite di punti dati del server oppure contiene un valore negativo. Il testo di `error` indica quale. | Invii un CSV o un JSON con un numero di righe entro il limite, ciascuna con un'etichetta e un numero maggiore o uguale a zero. |
 | `NO_FACE_DETECTED` | 400 | Passport Photo non ha trovato alcun volto nell'immagine. | Invii una foto nitida, frontale e ben illuminata. |
 | `TARGET_SIZE_UNREACHABLE` | 400 | La compressione, o il limite di dimensione di una foto tessera, non riesce a portare il file sotto la dimensione richiesta, nemmeno riducendone la scala. | Richieda una dimensione di destinazione maggiore, oppure ritagli prima l'immagine. |
 | `TOO_MANY_PAGES` | 400 | All'OCR sono state richieste più pagine di quante ne elabori in un solo job. | Selezioni meno pagine con l'intervallo di pagine. |
+| `OCR_OUTPUT_TOO_LARGE` | 500 | L'OCR su un TIFF multipagina ha letto più di 1.000.000 di byte di testo tra le sue pagine, più di quanto un singolo risultato possa memorizzare. | Divida il TIFF in file più piccoli ed esegua l'OCR su ciascuno. |
 | `METADATA_DAMAGED` | 400 | Edit Metadata ha trovato danneggiati i dati EXIF esistenti dell'immagine, quindi non può riscriverli in sicurezza. | Rimuova prima i metadati con Remove Image Metadata, quindi li modifichi. |
 | `REMOTE_RESOURCES_DISABLED` | 400 | La conversione da HTML o Markdown a PDF ha trovato un riferimento a un'immagine, un foglio di stile o un font in rete, che il server non recupera. | Incorpori la risorsa nel file (ad esempio come URI `data:`), quindi riprovi. |
 
@@ -202,6 +213,7 @@ Per `VALIDATION_ERROR` su un'impostazione, `details` contiene i problemi dello s
 | `code` | Stato | Significato | Cosa fare |
 |--------|--------|---------|------------|
 | `FEATURE_NOT_LICENSED` | 403 | L'impostazione o il criterio richiede una licenza enterprise, ad esempio l'applicazione obbligatoria di SSO o il criterio MFA. | Usi un'istanza con licenza, oppure lasci l'impostazione disattivata. |
+| `ENTERPRISE_REQUIRED` | 403 | L'endpoint richiede una funzione di licenza enterprise per cui questa istanza non è licenziata. Il messaggio in `error` indica quale. | Attiva la funzione su un'istanza con licenza oppure usa un endpoint coperto dalla tua licenza. |
 | `IP_NOT_ALLOWED` | 403 | L'indirizzo IP della richiesta non è nella allowlist. | Si connetta da una rete consentita. |
 | `INVALID_CIDR` | 400 | Una voce della allowlist non è un CIDR valido. Il messaggio elenca le voci errate. | Corregga le voci e salvi di nuovo. |
 | `SELF_LOCKOUT` | 400 | Il salvataggio della allowlist bloccherebbe l'IP attuale del chiamante. | Aggiunga prima il suo IP attuale all'elenco. |
@@ -218,10 +230,11 @@ Questi codici esistono nel sorgente del server per log, telemetria o per gli err
 | `SIEM_DECRYPTION_FAILED` | Segnalato al tracciamento degli errori dall'inoltro SIEM. L'header di autenticazione del SIEM non può essere decifrato. |
 | `WEBHOOK_DECRYPTION_FAILED` | Segnalato al tracciamento degli errori. La richiesta che ha incontrato lo stesso errore risponde con `DECRYPTION_FAILED`. |
 | `STAGED_DISCARD_FAILED` | Segnalato al tracciamento degli errori quando un upload in staging non può essere rimosso. |
+| `RETENTION_DEADLINE_BACKFILLED` | Segnalato al tracciamento degli errori dalla pulizia TTL dell'archiviazione quando compila la scadenza di conservazione del team mancante per un job concluso. I file del job seguono poi la conservazione del team. |
 | `USERNAME_RACE_EXHAUSTED` | Generato quando la creazione automatica SSO perde la competizione sul nome utente a ogni tentativo. La pagina di accesso mostra invece un errore. |
 | `ERR_OUT_OF_RANGE` | Generato dal lettore dell'object storage per un intervallo di byte non valido. |
 | `ETIMEDOUT` | Impostato sull'errore di timeout di un'esportazione GDPR. L'esportazione fallisce e può essere richiesta di nuovo. |
 | `FST_REQ_FILE_TOO_LARGE` | Il codice di Fastify per un upload oltre il limite. I client ricevono un 413 con `PAYLOAD_TOO_LARGE`, oppure il messaggio 413 proprio della route. |
 | `TARGET_SIZE_EXCEEDED` | Generato quando una compressione con dimensione di destinazione non raggiunge l'obiettivo. L'errore non ha stato né codice, quindi i client ricevono un errore generico. |
 | `OCR_CACHE_PERMISSIONS` | Segnalato al tracciamento degli errori come guasto operativo quando il volume dati AI lascia la cache del runtime OCR scrivibile da tutti. Il job di installazione fallisce con un messaggio che indica il problema di archiviazione. |
-| `OCR_RUNTIME_UNREACHABLE` | Segnalato al tracciamento degli errori come guasto operativo quando il server non ha mai raggiunto huggingface.co per scaricare il runtime OCR. Il job di installazione fallisce con un messaggio sull'accesso alla rete, `HTTPS_PROXY` e l'importazione offline. |
+| `OCR_RUNTIME_UNREACHABLE` | Segnalato al tracciamento degli errori come guasto operativo quando il server non ha mai raggiunto huggingface.co per scaricare il runtime OCR. Il job di installazione fallisce con un messaggio sull'accesso alla rete, `HTTPS_PROXY`, `HF_ENDPOINT` e l'importazione offline. |

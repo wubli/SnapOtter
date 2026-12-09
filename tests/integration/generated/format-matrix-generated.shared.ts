@@ -6,10 +6,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getFirstMissingBundleForTool } from "../../../apps/api/src/lib/feature-status.js";
 import { getRegisteredToolIds, getToolConfig } from "../../../apps/api/src/routes/tool-factory.js";
 import { fixtureDir } from "../../fixtures/index.js";
+import { CUSTOM_ROUTE_TOOLS } from "../../helpers/custom-route-tools.js";
 import {
   featureUnavailableDisposition,
   GeneratedCaseAccounting,
   isRecordedRejection,
+  PER_REQUEST_AI_GATED_TOOLS,
   requiredAiGate,
 } from "../../helpers/generated-case-accounting.js";
 import { formatMatrixPositiveControl } from "../../helpers/generated-fixtures.js";
@@ -21,7 +23,11 @@ import {
   pairwiseSettingsFor,
   TOOL_SETTINGS_OVERRIDES,
 } from "../../helpers/tool-default-settings.js";
-import { settledJobRow, waitForGeneratedJobArtifact } from "../settle-job.js";
+import {
+  AcceptedJobTimeoutError,
+  settledJobRow,
+  waitForGeneratedJobArtifact,
+} from "../settle-job.js";
 import {
   buildTestApp,
   createMultipartPayload,
@@ -35,7 +41,7 @@ import {
  * Every registered tool is exercised against every input format fixture with
  * its minimal valid settings. The invariant is the factory's error contract:
  * success (200/202), clean rejection (400/413/415/422), or AI-not-installed
- * (501). A 500 or an undecodable "successful" output is a bug.
+ * (409). A 500 or an undecodable "successful" output is a bug.
  *
  * PR runs use the core web formats; FULL_MATRIX=1 (nightly) unlocks all
  * fixtures in tests/fixtures/image/formats/.
@@ -57,14 +63,6 @@ const fixtureFiles = process.env.FULL_MATRIX ? ALL_FIXTURE_FILES : CORE_FORMATS;
 
 const ALLOWED_STATUSES = new Set([200, 202, 400, 413, 415, 422]);
 const REQUIRE_AI_FEATURES = process.env.REQUIRE_AI_FEATURES === "1";
-const CUSTOM_ROUTE_TOOLS = new Set([
-  "aspect-ratio-calculator",
-  "barcode-generate",
-  "chart-maker",
-  "html-to-image",
-  "passport-photo",
-  "qr-generate",
-]);
 
 /**
  * Raster content types this libvips/Sharp build is guaranteed to decode. Used
@@ -162,7 +160,10 @@ export function registerToolFormatMatrix(part: number): void {
         continue;
       }
       it(`${toolId} handles every input format cleanly`, async (context) => {
-        if ((PYTHON_SIDECAR_TOOLS as readonly string[]).includes(toolId)) {
+        if (
+          (PYTHON_SIDECAR_TOOLS as readonly string[]).includes(toolId) &&
+          !PER_REQUEST_AI_GATED_TOOLS.has(toolId)
+        ) {
           const aiGate = requiredAiGate(toolId, {
             requireAiFeatures: REQUIRE_AI_FEATURES,
             firstMissingBundle: getFirstMissingBundleForTool,
@@ -218,7 +219,7 @@ export function registerToolFormatMatrix(part: number): void {
           accounting.attempt();
 
           if (
-            res.statusCode === 501 &&
+            (res.statusCode === 409 || res.statusCode === 501) &&
             (PYTHON_SIDECAR_TOOLS as readonly string[]).includes(toolId)
           ) {
             const payload = JSON.parse(res.body) as { code?: unknown };
@@ -305,7 +306,10 @@ export function registerToolFormatMatrix(part: number): void {
               if (
                 !isRecordedRejection(await settledJobRow(payload.jobId as string), ALLOWED_STATUSES)
               ) {
-                throw error;
+                // One test loops over every fixture, so name the one that stalled.
+                throw error instanceof AcceptedJobTimeoutError
+                  ? new Error(`${toolId} x ${fixture}: ${error.message}`, { cause: error })
+                  : error;
               }
               accounting.reject();
               continue;

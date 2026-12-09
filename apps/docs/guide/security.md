@@ -4,13 +4,13 @@ description: Security hardening guide for SnapOtter. Container security, network
 
 # Security & Hardening {#security-hardening}
 
-SnapOtter processes files entirely on your infrastructure. It can send anonymous, content-free product analytics and crash reports to help improve the project, but a new instance asks its administrator first and sends nothing until answered. It never sends your files, file names, file contents, OCR output, image metadata, or document text. Optional feedback is sent only after a user submits it, only when analytics is enabled, and contact fields are included only with explicit contact consent. An administrator can turn analytics and feedback capture off in one click under Settings > System > Privacy, no rebuild required. File processing always stays inside your container.
+SnapOtter processes files entirely on your infrastructure. It sends anonymous, content-free product analytics and crash reports by default to help improve the project. It never sends your files, file names, file contents, OCR output, image metadata, or document text. Optional feedback is sent only after a user submits it, only when analytics is enabled, and contact fields are included only with explicit contact consent. An administrator can turn analytics and feedback capture off in one click under Settings > System > Privacy, no rebuild required. File processing always stays inside your container.
 
 The container runs as a dedicated non-root user (`snapotter`) with all Linux capabilities dropped except the minimum required set. For the full vulnerability disclosure policy and security architecture, see [SECURITY.md](https://github.com/snapotter-hq/SnapOtter/blob/main/SECURITY.md) on GitHub.
 
 ## Container Hardening {#container-hardening}
 
-The canonical [CPU](https://github.com/snapotter-hq/SnapOtter/blob/v2.3.0/docker/docker-compose.yml) and [GPU](https://github.com/snapotter-hq/SnapOtter/blob/v2.3.0/docker/docker-compose-gpu.yml) Compose files are the source of truth. Do not copy an abbreviated example into production; deploy the file from the release tag you verified.
+The canonical [CPU](https://github.com/snapotter-hq/SnapOtter/blob/v2.4.0/docker/docker-compose.yml) and [GPU](https://github.com/snapotter-hq/SnapOtter/blob/v2.4.0/docker/docker-compose-gpu.yml) Compose files are the source of truth. Do not copy an abbreviated example into production; deploy the file from the release tag you verified.
 
 Both stacks apply the following controls:
 
@@ -24,7 +24,7 @@ For an internet-facing deployment, bind port 1349 to loopback and terminate TLS 
 
 ### Why `read_only` Is Not Set {#why-read-only-is-not-set}
 
-`read_only: true` is not set because PUID/PGID remapping writes to `/etc/passwd` and `/etc/group` at startup. If you use Docker's `--user` flag or Kubernetes `runAsUser` instead of PUID/PGID, you can safely enable a read-only root filesystem. If you set PUID or PGID to anything other than 999 on a read-only root, the container stops at startup with a message saying so, before it changes the owner of anything already in /data. The all-in-one image also runs with a read-only root when PUID and PGID are unset, as long as /run and /tmp are tmpfs mounts and /run allows exec, because s6-overlay starts its supervisor from there.
+`read_only: true` is not set because [PUID](/guide/configuration#env-puid)/[PGID](/guide/configuration#env-pgid) remapping writes to `/etc/passwd` and `/etc/group` at startup. If you use Docker's `--user` flag or Kubernetes `runAsUser` instead of PUID/PGID, you can safely enable a read-only root filesystem. If you set PUID or PGID to anything other than 999 on a read-only root, the container stops at startup with a message saying so, before it changes the owner of anything already in /data. The all-in-one image also runs with a read-only root when PUID and PGID are unset, as long as /run and /tmp are tmpfs mounts and /run allows exec, because s6-overlay starts its supervisor from there.
 
 ## Network Isolation {#network-isolation}
 
@@ -58,7 +58,7 @@ For production deployments, avoid passing secrets as plain-text environment vari
 | `OIDC_CLIENT_SECRET` | `OIDC_CLIENT_SECRET_FILE` |
 | `S3_ACCESS_KEY_ID` | `S3_ACCESS_KEY_ID_FILE` |
 | `S3_SECRET_ACCESS_KEY` | `S3_SECRET_ACCESS_KEY_FILE` |
-| `SNAPOTTER_LICENSE_KEY` | `SNAPOTTER_LICENSE_KEY_FILE` |
+| [`SNAPOTTER_LICENSE_KEY`](/guide/configuration#env-snapotter-license-key) | `SNAPOTTER_LICENSE_KEY_FILE` |
 
 **Example with Docker Compose secrets:**
 
@@ -238,7 +238,7 @@ Each SnapOtter release includes the following security artifacts:
 Download the release-subject manifest and verify that it was attested by the release workflow:
 
 ```bash
-gh attestation verify snapotter-v2.3.0-release-subjects.json \
+gh attestation verify snapotter-v2.4.0-release-subjects.json \
   --repo snapotter-hq/SnapOtter \
   --signer-workflow snapotter-hq/SnapOtter/.github/workflows/release.yml
 ```
@@ -249,13 +249,13 @@ You can also scan a downloaded SBOM or the image directly:
 
 ```bash
 # Scan with Grype using the CycloneDX SBOM
-grype sbom:snapotter-v2.3.0-image-linux-amd64-sbom.cdx.json
+grype sbom:snapotter-v2.4.0-image-linux-amd64-sbom.cdx.json
 
 # Scan with Trivy using the SPDX SBOM
-trivy sbom snapotter-v2.3.0-image-linux-amd64-sbom.spdx.json
+trivy sbom snapotter-v2.4.0-image-linux-amd64-sbom.spdx.json
 
 # Scan the Docker image directly
-trivy image snapotter/snapotter:2.3.0
+trivy image snapotter/snapotter:2.4.0
 ```
 
 ::: info

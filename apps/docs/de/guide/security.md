@@ -1,20 +1,20 @@
 ---
 description: "Sicherheitshärtungsleitfaden für SnapOtter. Container-Sicherheit, Netzwerkisolierung, Docker Secrets, Kubernetes-Bereitstellung und Compliance-Artefakte."
-i18n_source_hash: 630381c08cde
+i18n_source_hash: 713345eed317
 i18n_provenance: machine
-i18n_output_hash: 754972374965
+i18n_output_hash: b4748e2a4cf3
 i18n_hash_version: 2
 ---
 
 # Sicherheit und Härtung {#security-hardening}
 
-SnapOtter verarbeitet Dateien vollständig auf Ihrer Infrastruktur. Standardmäßig sendet es anonyme, inhaltsfreie Produktanalysen und Absturzberichte, um das Projekt zu verbessern. Es sendet niemals Ihre Dateien, Dateinamen, Dateiinhalte, OCR-Ausgaben, Bildmetadaten oder Dokumenttexte. Optionales Feedback wird nur gesendet, nachdem ein Benutzer es abgeschickt hat, nur bei aktivierten Analysen, und Kontaktfelder sind nur mit ausdrücklicher Kontakteinwilligung enthalten. Ein Administrator kann Analysen und die Feedbackerfassung mit einem Klick unter Einstellungen > System > Datenschutz ausschalten, ohne Neubau. Die Dateiverarbeitung bleibt immer innerhalb Ihres Containers.
+SnapOtter verarbeitet Dateien vollständig auf Ihrer Infrastruktur. Es sendet standardmäßig anonyme, inhaltsfreie Produktanalysen und Absturzberichte, um das Projekt zu verbessern. Es sendet niemals Ihre Dateien, Dateinamen, Dateiinhalte, OCR-Ausgaben, Bildmetadaten oder Dokumenttexte. Optionales Feedback wird nur gesendet, nachdem ein Benutzer es abgeschickt hat, nur bei aktivierten Analysen, und Kontaktfelder sind nur mit ausdrücklicher Kontakteinwilligung enthalten. Ein Administrator kann Analysen und die Feedbackerfassung mit einem Klick unter Einstellungen > System > Datenschutz ausschalten, ohne Neubau. Die Dateiverarbeitung bleibt immer innerhalb Ihres Containers.
 
 Der Container läuft als dedizierter Nicht-root-Benutzer (`snapotter`), bei dem alle Linux-Capabilities bis auf die minimal erforderliche Menge entfernt sind. Die vollständige Richtlinie zur Offenlegung von Schwachstellen und die Sicherheitsarchitektur finden Sie in [SECURITY.md](https://github.com/snapotter-hq/SnapOtter/blob/main/SECURITY.md) auf GitHub.
 
 ## Container-Härtung {#container-hardening}
 
-Die kanonischen Compose-Dateien für [CPU](https://github.com/snapotter-hq/SnapOtter/blob/v2.3.0/docker/docker-compose.yml) und [GPU](https://github.com/snapotter-hq/SnapOtter/blob/v2.3.0/docker/docker-compose-gpu.yml) sind die maßgebliche Quelle. Kopieren Sie kein verkürztes Beispiel in die Produktion; stellen Sie die Datei aus dem von Ihnen geprüften Release-Tag bereit.
+Die kanonischen Compose-Dateien für [CPU](https://github.com/snapotter-hq/SnapOtter/blob/v2.4.0/docker/docker-compose.yml) und [GPU](https://github.com/snapotter-hq/SnapOtter/blob/v2.4.0/docker/docker-compose-gpu.yml) sind die maßgebliche Quelle. Kopieren Sie kein verkürztes Beispiel in die Produktion; stellen Sie die Datei aus dem von Ihnen geprüften Release-Tag bereit.
 
 Beide Stacks wenden folgende Kontrollen an:
 
@@ -28,7 +28,7 @@ Binden Sie bei einer aus dem Internet erreichbaren Bereitstellung Port 1349 an L
 
 ### Warum `read_only` nicht gesetzt ist {#why-read-only-is-not-set}
 
-`read_only: true` ist nicht gesetzt, weil die PUID/PGID-Umsetzung beim Start nach `/etc/passwd` und `/etc/group` schreibt. Wenn Sie anstelle von PUID/PGID das Docker-Flag `--user` oder Kubernetes `runAsUser` verwenden, können Sie bedenkenlos ein schreibgeschütztes Root-Dateisystem aktivieren.
+`read_only: true` ist nicht gesetzt, weil die [PUID](/de/guide/configuration#env-puid)/[PGID](/de/guide/configuration#env-pgid)-Umsetzung beim Start nach `/etc/passwd` und `/etc/group` schreibt. Wenn Sie anstelle von PUID/PGID das Docker-Flag `--user` oder Kubernetes `runAsUser` verwenden, können Sie bedenkenlos ein schreibgeschütztes Root-Dateisystem aktivieren. Wenn Sie PUID oder PGID bei schreibgeschütztem Root auf einen anderen Wert als 999 setzen, bricht der Container beim Start mit einer entsprechenden Meldung ab, bevor er den Eigentümer von irgendetwas in /data ändert. Das All-in-One-Image läuft ebenfalls mit schreibgeschütztem Root, wenn PUID und PGID nicht gesetzt sind, solange /run und /tmp als tmpfs eingebunden sind und /run die Ausführung erlaubt, weil s6-overlay seinen Supervisor von dort startet.
 
 ## Netzwerkisolierung {#network-isolation}
 
@@ -62,7 +62,7 @@ Vermeiden Sie bei Produktivbereitstellungen, Secrets als Klartext-Umgebungsvaria
 | `OIDC_CLIENT_SECRET` | `OIDC_CLIENT_SECRET_FILE` |
 | `S3_ACCESS_KEY_ID` | `S3_ACCESS_KEY_ID_FILE` |
 | `S3_SECRET_ACCESS_KEY` | `S3_SECRET_ACCESS_KEY_FILE` |
-| `SNAPOTTER_LICENSE_KEY` | `SNAPOTTER_LICENSE_KEY_FILE` |
+| [`SNAPOTTER_LICENSE_KEY`](/de/guide/configuration#env-snapotter-license-key) | `SNAPOTTER_LICENSE_KEY_FILE` |
 
 **Beispiel mit Docker-Compose-Secrets:**
 
@@ -242,7 +242,7 @@ Jedes SnapOtter-Release enthält die folgenden Sicherheitsartefakte:
 Laden Sie das Release-Subjekt-Manifest herunter und überprüfen Sie, dass es vom Release-Workflow attestiert wurde:
 
 ```bash
-gh attestation verify snapotter-v2.3.0-release-subjects.json \
+gh attestation verify snapotter-v2.4.0-release-subjects.json \
   --repo snapotter-hq/SnapOtter \
   --signer-workflow snapotter-hq/SnapOtter/.github/workflows/release.yml
 ```
@@ -253,13 +253,13 @@ Sie können auch eine heruntergeladene SBOM oder das Image direkt scannen:
 
 ```bash
 # Scan with Grype using the CycloneDX SBOM
-grype sbom:snapotter-v2.3.0-image-linux-amd64-sbom.cdx.json
+grype sbom:snapotter-v2.4.0-image-linux-amd64-sbom.cdx.json
 
 # Scan with Trivy using the SPDX SBOM
-trivy sbom snapotter-v2.3.0-image-linux-amd64-sbom.spdx.json
+trivy sbom snapotter-v2.4.0-image-linux-amd64-sbom.spdx.json
 
 # Scan the Docker image directly
-trivy image snapotter/snapotter:2.3.0
+trivy image snapotter/snapotter:2.4.0
 ```
 
 ::: info 

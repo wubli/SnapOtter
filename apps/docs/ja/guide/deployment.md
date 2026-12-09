@@ -1,8 +1,8 @@
 ---
 description: "Docker を使って SnapOtter を本番環境にデプロイします。ハードウェア要件、GPU のセットアップ、Nginx、Traefik、Cloudflare のリバースプロキシ設定を扱います。"
-i18n_source_hash: 524ec02adde3
+i18n_source_hash: 6e6ff036c633
 i18n_provenance: machine
-i18n_output_hash: d7039e8cda27
+i18n_output_hash: 05a93f998929
 i18n_hash_version: 2
 ---
 
@@ -251,6 +251,16 @@ docker logs SnapOtter 2>&1 | head -20
 
 `--gpus all` と NVIDIA Container Toolkit が正しくセットアップされているのに AI ツールが CPU で動く場合は、該当するバンドル (たとえば背景除去) を **Settings → AI Features** から再インストールしてください。インストーラーが ONNX Runtime の GPU ビルドを復元します。共有 AI 環境では、別のバンドル (文字起こしなど) が取り込んだ CPU 専用ビルドに、GPU ビルドが隠されてしまうことがあります。古いイメージで UI からの再インストールでは GPU が復元されない場合は、[issue #490](https://github.com/snapotter-hq/SnapOtter/issues/490) にある手動の修復手順を参照してください。
 
+## Proxmox LXC {#proxmox-lxc}
+
+Proxmox LXC インストーラーは、このリポジトリではなく [community-scripts](https://community-scripts.org) プロジェクトで管理されています。Docker の例にある `admin` / `admin` のデフォルト値は使いません。インストール時に `admin` ユーザー用のランダムな 20 文字のパスワードが生成され、コンテナ内に保存されます。コンテナ内でシェルを開き、次を実行してください。
+
+```bash
+cat ~/snapotter.creds
+```
+
+`DEFAULT_PASSWORD` と同じ値が `/opt/snapotter_data/.env` にもあります。この変数は初回起動時にアカウントを作成するときだけ使われるため、その後アプリ内でパスワードを変更した場合、このファイルの内容はもう一致しません。
+
 ## ハードウェア要件 {#hardware-requirements}
 
 ここに示す数値は、NVIDIA RTX 4070 を搭載した最新の amd64 ワークステーションから Raspberry Pi までさまざまなシステムでベンチマークを取り、それぞれでツールカタログ全体を実行しつつ Docker のリソース制限を変えながら実際の下限を探ったものです。
@@ -266,6 +276,8 @@ docker logs SnapOtter 2>&1 | head -20
 | フル | GPU AI を含むすべてを高速に、大規模なバッチ、多数のユーザー | 6-8 コア | 8 GB | NVIDIA 8 GB 以上の VRAM (12 GB なら余裕あり) | 約 35 GB |
 
 **アーキテクチャ: 64 ビットのみ** (`linux/amd64` または `linux/arm64`)。SnapOtter は、Intel/AMD サーバー、Apple Silicon の Mac、**Raspberry Pi 4 と 5** (4-8 GB) を含む 64 ビット ARM ボードでネイティブに動作します。32 ビット ARM (`armv7`/`armhf`) では動作しません。そのためのイメージはビルドされていません。また、Pi Zero のような 512 MB クラスのボードもメモリの下限を下回るため動作しません (後述)。
+
+2.4.0 以降、`linux/arm64` イメージは `linux/amd64` と同じく Ubuntu 24.04 と Python 3.12 で動作します。arm64 で AI 機能をインストール済みの場合は、アップグレード後に **Settings → AI Features** から再インストールしてください。再インストールが必要な機能があると、アプリが警告します。
 
 ### 最小 (画像、ファイル、軽量な PDF ツール、AI なし) {#minimum-image-files-and-light-pdf-tools-no-ai}
 
@@ -318,10 +330,10 @@ SnapOtter は、これらのモデルのダウンロードを意図的に Docker
 
 オプションの AI パックのストレージ容量と CPU メモリの下限です (SnapOtter は Python サイドカーにディスパッチする前に空きメモリを確認し、バンドルの空きメモリ下限を下回る実行はただちに拒否します)。
 
-| バンドル | ディスクサイズ | CPU メモリの下限 |
+| バンドル | ダウンロードサイズ | CPU メモリの下限 |
 |---|---|---|
-| 顔検出 | 200-300 MB | ホスト RAM 2 GB (空き約 0.5 GB) |
-| 文字起こし | 約 600 MB | ホスト RAM 4 GB (空き約 2 GB) |
+| 顔検出 | 30-60 MB | ホスト RAM 2 GB (空き約 0.5 GB) |
+| 文字起こし | 800-900 MB | ホスト RAM 4 GB (空き約 2 GB) |
 | オブジェクト消去 + カラー化 | 1-2 GB | ホスト RAM 4 GB (空き約 2 GB) |
 | 高精度 OCR (`balanced`/`best`) | ダウンロード約 208-234 MiB / インストール後約 409-488 MiB | 設定された実効メモリ 4 GiB (`fast` は 2 GB で動作) |
 | 背景除去 | 4-5 GB | ホスト RAM 4 GB (空き約 2.5 GB) |
@@ -330,7 +342,7 @@ SnapOtter は、これらのモデルのダウンロードを意図的に Docker
 | 高品質インペインティング (`inpaint-hq`) | 5-7 GB | ホスト RAM 8 GB (空き約 6 GB) |
 | **すべてのバンドル** | **インストール後約 25 GB** | **4 GB (`inpaint-hq` を使う場合は 8 GB)** |
 
-Fast OCR は Tesseract を通じてイメージに組み込まれており、容量は約 25 MiB 増えるだけで、オプションの OCR パックも 4 GiB のメモリ要件も必要ありません。Fast は `auto`、`en`、`de`、`es`、`fr`、`zh`、`ja` に対応していますが、韓国語 (`ko`) とアラビア語 (`ar`) には対応していません。この 2 つは `balanced` または `best` を使うため、高精度パックが必要です。高精度パックは公式の Linux amd64 および arm64 コンテナで利用でき、ONNX Runtime を CPU 上で実行します。NVIDIA ホストでもその同じ CPU OCR ランタイムを使うため、OCR は CUDA のバージョンや GPU アーキテクチャに依存しません。高精度ランタイムには、少なくとも 4 GiB の実効メモリが必要です。これは設定されたコンテナの cgroup 制限で、設定がなければホストのメモリです。SnapOtter は、署名付きの互換性の最小要件を下回るシステムを、パックをダウンロードする前に拒否します。また、libc と Python ABI を保証できないベアメタル / ビルド済みアーカイブでは、高精度パックのインストールも拒否されます。そうしたサポート対象外のホストでは、韓国語とアラビア語の OCR は明示的な非互換エラーを返し、黙って Fast にフォールバックすることはありません。韓国語に対して Fast を明示的に要求した場合は、ジョブがキューに入る前に `fast-korean-unsupported` の理由とともに `FEATURE_INCOMPATIBLE` が返されます。
+Fast OCR は Tesseract を通じてイメージに組み込まれており、容量は約 25 MiB 増えるだけで、オプションの OCR パックも 4 GiB のメモリ要件も必要ありません。Fast は `auto`、`en`、`de`、`es`、`fr`、`zh`、`ja` に対応していますが、韓国語 (`ko`) とアラビア語 (`ar`) には対応していません。この 2 つは `balanced` または `best` を使うため、高精度パックが必要です。高精度パックは公式の Linux amd64 および arm64 コンテナで利用でき、ONNX Runtime を CPU 上で実行します。NVIDIA ホストでもその同じ CPU OCR ランタイムを使うため、OCR は CUDA のバージョンや GPU アーキテクチャに依存しません。高精度ランタイムには、少なくとも 4 GiB の実効メモリが必要です。これは設定されたコンテナの cgroup 制限で、設定がなければホストのメモリです。SnapOtter は、署名付きの互換性の最小要件を下回るシステムを、パックをダウンロードする前に拒否します。また、libc と Python ABI を保証できないベアメタル / ビルド済みアーカイブでは、高精度パックのインストールも拒否されます。そうしたサポート対象外のホストでは、韓国語とアラビア語の OCR は明示的な非互換エラーを返し、黙って Fast にフォールバックすることはありません。韓国語に対して Fast を明示的に要求した場合は、ジョブがキューに入る前に `FEATURE_INCOMPATIBLE` が `fast-korean-unsupported` の理由とともに返されます。
 
 同じ `DATA_DIR` を共有するレプリカは、同じ CPU アーキテクチャでなければなりません。複数レプリカのデプロイでは、ノードアフィニティで固定してください。amd64 と arm64 が混在するレプリカには、別々のデータボリュームと独立した SnapOtter デプロイが必要です。
 
@@ -406,12 +418,16 @@ SnapOtter は **55 以上の入力フォーマット**と **14 の出力フォ�
 
 - **コンテンツに応じたリサイズ**は、caire バイナリの制限により、大きな画像 (5 MP 超) でクラッシュします。小さい画像では問題なく動作します。
 - **HEIF のデコード**には 13-23 秒かかります。HEIC (Apple の派生形式) は 0.3-0.9 秒と、はるかに高速です。
-- **アップスケール**は、小さな画像を超えると CPU ではタイムアウトします。実用には GPU が必要です。
+- **アップスケール**は、GPU がない場合、CPU の上限 (デフォルトでは 4 MP、高い倍率ではそれより低くなります) を超える入力を縮小してからアップスケールするため、GPU よりもはるかに遅くなります。ホストに十分な RAM がある場合は、[`MAX_CPU_UPSCALE_MP`](/ja/guide/configuration#processing-limits) でその上限を引き上げたり解除したりできます。
 - **CodeFormer** による顔補正は GFPGAN よりも大幅に遅くなります (GPU で 53 秒に対して 2 秒)。ほとんどの用途では GFPGAN を推奨します。
 
 ### 複数レプリカでの AI バンドルのインストール {#ai-bundle-installs-with-several-replicas}
 
 AI バンドルを変更するときは、レプリカを 1 つだけ起動した状態にしてください。バンドルのインストール、オフラインでのインポート、AI 環境のリセットはいずれも、`/data/ai/venv` にある共有の Python 環境を書き換えます。インストールは自分のレプリカの AI ジョブの完了を待ち、これらの操作はいずれも終了後にそのレプリカのサイドカーを再起動しますが、他のレプリカの AI ジョブは見えません。他のレプリカのサイドカーは、そのディレクトリが書き換えられている間も torch と ONNX Runtime をそこから読み込んだままなので、ジョブの途中でクラッシュすることがあります。デプロイを 1 レプリカまでスケールダウンするか他のレプリカを停止し、変更を行ってから、元の数にスケールアップしてください。
+
+### イメージ更新後の AI バンドル {#ai-bundles-after-an-image-upgrade}
+
+AI バンドルは `/data/ai/venv` の Python 環境内にあり、コンテナが初回起動時にイメージから展開します。更新でイメージのベース Python パッケージが変わると、`/opt/venv/.venv-version` のスタンプ (インタープリターのバージョンと `pip freeze` のハッシュ) がボリューム上のコピーと一致しなくなります。次回起動時に SnapOtter はイメージから `/data/ai/venv` を再構築し、`/data/ai/installed.json` をリセットするため、インストール済みのバンドルは **Settings → AI Features** から再インストールするまで動作しません。バンドルがインストールされていた場合、コンテナログには `WARNING: Installed AI feature bundles were reset after base venv upgrade. Reinstall them from the Settings page.` と出力されます。これは該当リリースでは想定どおりで、障害ではありません。`/data/ai/models` のモデルは保持され、スタンプが変わる更新でのみ発生するため、ほとんどのアップグレードではバンドルはそのまま残ります。
 
 ## ボリューム {#volumes}
 
@@ -440,7 +456,7 @@ volumes:
   - SnapOtter-data:/data
 ```
 
-**バインドマウント**: 権限は自分で管理します。`PUID`/`PGID` をホストのユーザーに合わせて設定してください。
+**バインドマウント**: 権限は自分で管理します。[`PUID`](/ja/guide/configuration#env-puid)/[`PGID`](/ja/guide/configuration#env-pgid) をホストのユーザーに合わせて設定してください。
 ```yaml
 volumes:
   - ./SnapOtter-data:/data
@@ -455,7 +471,7 @@ SnapOtter は実行時に 2 か所へ書き込みます。`/data` (ユーザー�
 
 権限の扱いは、コンテナの起動方法によって異なります。
 
-**デフォルト (root で起動し、`snapotter` に降格)**: エントリーポイントは root で起動し、マウントされたボリュームの所有権を修正してから、`gosu` を使って特権のない `snapotter` ユーザーに降格します。名前付きボリュームは設定なしで動作します。バインドマウントでは、`PUID`/`PGID` をホストのユーザーに設定して (上記)、書き込まれるファイルが自分の所有になるようにしてください。
+**デフォルト (root で起動し、`snapotter` に降格)**: エントリーポイントは root で起動し、マウントされたボリュームの所有権を修正してから、特権のない `snapotter` ユーザーに `gosu` を使って降格します。名前付きボリュームは設定なしで動作します。バインドマウントでは、`PUID`/`PGID` をホストのユーザーに設定して (上記)、書き込まれるファイルが自分の所有になるようにしてください。
 
 **Kubernetes / OpenShift (`runAsUser` による非 root)**: root 以外のユーザーとして直接起動された場合、コンテナ自体はボリュームを chown できないため、オーケストレーター側でボリュームを書き込み可能にする必要があります。`fsGroup` を設定してください。
 
@@ -475,30 +491,75 @@ securityContext:
 - **ホストのデータセットを `chown` する**: TrueNAS のシェルから、コンテナが実行される UID に変更します。
 
   ```bash
-  # Use the UID from the startup error (or run `id` inside the container)
+  # 起動時のエラーに出た UID を使います (またはコンテナ内で `id` を実行します)
   chown -R 568:568 /mnt/<pool>/<dataset>
   ```
 
 起動時のエラーには使うべき UID が正確に示されるため、最も手早い方法は、一度アプリを起動してメッセージを読み、それに従って `chown` する (またはユーザーを調整する) ことです。
 
+### Podman と SELinux {#podman-selinux}
+
+この手順は、SELinux を enforcing にした Fedora 45 上で、rootless の Podman 6.1 と podman-compose 1.6 を使って検証しています。
+
+このドキュメントの Compose ファイルは、`podman compose up -d` (または `podman-compose up -d`) でそのまま動作します。Podman が短い名前を解決しなくて済むように、イメージはレジストリ付きの `docker.io/snapotter/snapotter:latest` の形で記述してください。
+
+**名前付きボリューム**は変更不要です。Podman が SELinux 用のラベルを自動で付けます。
+
+**バインドマウント**には、それぞれに `:Z` が必要です。これがないと、SELinux によってコンテナがディレクトリに書き込めなくなり、`mkdir: cannot create directory '/data/ai': Permission denied` をログに出力しながら再起動を繰り返します。`:Z` は、このコンテナ専用にディレクトリのラベルを付け替えます。別のコンテナも同じディレクトリを共有する必要がある場合は、代わりに小文字の `:z` を使ってください。どちらも、SnapOtter 専用に作成したディレクトリにだけ指定し、ホームディレクトリやシステムのパスには決して指定しないでください。Podman がその SELinux ラベルを変更するためです。
+
+```yaml
+services:
+  snapotter:
+    image: docker.io/snapotter/snapotter:latest
+    container_name: SnapOtter
+    ports:
+      - "1349:1349"
+    volumes:
+      - ./data:/data:Z
+      - ./workspace:/tmp/workspace:Z
+    environment:
+      - DEFAULT_USERNAME=admin
+      - DEFAULT_PASSWORD=admin
+    restart: unless-stopped
+```
+
+**ファイルの所有者。** rootless の Podman は、コンテナ内のユーザーを自分のサブ ID 範囲にマッピングするため、SnapOtter がバインドマウントに書き込んだファイルは、ホスト上では自分ではなく `525286` のような大きな番号が所有者として表示されます。`PUID`/`PGID` を設定するだけでは、これは変わりません。同じマッピングを通せば、一覧表示や削除は引き続きできます。
+
+```bash
+podman unshare ls -l data
+podman unshare rm -rf data
+```
+
+自分のユーザーがファイルを所有するようにするには、自分の UID をコンテナにマッピングし、ボリュームを準備できるようにエントリポイントは root で起動したままにして、自分の ID を渡します。
+
+```yaml
+    userns_mode: keep-id
+    user: "0:0"
+    environment:
+      - PUID=1000    # your UID (run: id -u)
+      - PGID=1000    # your GID (run: id -g)
+```
+
+UID が 1000 ではなく、GID が 1000 の場合は、`PGID` はまだ適用されません ([#5392](https://github.com/snapotter-hq/SnapOtter/issues/5392))。
+
 ## 環境変数 {#environment-variables}
 
 | 変数 | デフォルト | 説明 |
 |---|---|---|
-| `AUTH_ENABLED` | `true` | ログイン必須の有効 / 無効 |
-| `DEFAULT_USERNAME` | `admin` | 初期管理者のユーザー名 |
-| `DEFAULT_PASSWORD` | `admin` | 初期管理者のパスワード (初回ログイン時に変更を強制) |
-| `MAX_UPLOAD_SIZE_MB` | `0` (無制限) | ファイルごとのアップロード上限 (MB)。イメージは `0` で出荷され、ソースビルドは 100 から始まります |
-| `MAX_BATCH_SIZE` | `0` (無制限) | バッチリクエストあたりの最大ファイル数。イメージは `0` で出荷され、ソースビルドは 100 から始まります |
-| `RATE_LIMIT_PER_MIN` | `1000` | IP ごとの 1 分あたりの API リクエスト数 (0 にすると無効) |
-| `MAX_USERS` | `0` (無制限) | ユーザーアカウントの最大数 |
-| `TRUST_PROXY` | `loopback,linklocal,uniquelocal` | `X-Forwarded-For` を通じてクライアント IP を設定できるピア。デフォルトではプライベートネットワークのみ |
-| `PUID` | `999` | この UID で実行 (バインドマウントの権限用) |
-| `PGID` | `999` | この GID で実行 (バインドマウントの権限用) |
-| `LOG_LEVEL` | `info` | ログの詳細度: fatal、error、warn、info、debug、trace |
-| `CONCURRENT_JOBS` | `0` (自動) | 並列 AI 処理ジョブの最大数 |
-| `SESSION_DURATION_HOURS` | `168` | ログインセッションの有効期間 (7 日) |
-| `CORS_ORIGIN` | (空) | 許可するオリジンのカンマ区切りリスト。空の場合は同一オリジン |
+| [`AUTH_ENABLED`](/ja/guide/configuration#env-auth-enabled) | `true` | ログイン必須の有効 / 無効 |
+| [`DEFAULT_USERNAME`](/ja/guide/configuration#env-default-username) | `admin` | 初期管理者のユーザー名 |
+| [`DEFAULT_PASSWORD`](/ja/guide/configuration#env-default-password) | `admin` | 初期管理者のパスワード (初回ログイン時に変更を強制) |
+| [`MAX_UPLOAD_SIZE_MB`](/ja/guide/configuration#env-max-upload-size-mb) | `0` (無制限) | ファイルごとのアップロード上限 (MB)。イメージは `0` で出荷され、ソースビルドは 100 から始まります |
+| [`MAX_BATCH_SIZE`](/ja/guide/configuration#env-max-batch-size) | `0` (無制限) | バッチリクエストあたりの最大ファイル数。イメージは `0` で出荷され、ソースビルドは 100 から始まります |
+| [`RATE_LIMIT_PER_MIN`](/ja/guide/configuration#env-rate-limit-per-min) | `1000` | IP ごとの 1 分あたりの API リクエスト数 (0 にすると無効) |
+| [`MAX_USERS`](/ja/guide/configuration#env-max-users) | `0` (無制限) | ユーザーアカウントの最大数 |
+| [`TRUST_PROXY`](/ja/guide/configuration#env-trust-proxy) | `loopback,linklocal,uniquelocal` | `X-Forwarded-For` を通じてクライアント IP を設定できるピア。デフォルトではプライベートネットワークのみ |
+| `PUID` | `999` | この UID で実行 (バインドマウントの権限用)。書き込み可能なルートファイルシステムが必要です。[セキュリティガイド](/ja/guide/security#why-read-only-is-not-set)を参照してください |
+| `PGID` | `999` | この GID で実行 (バインドマウントの権限用)。書き込み可能なルートファイルシステムが必要です。[セキュリティガイド](/ja/guide/security#why-read-only-is-not-set)を参照してください |
+| [`LOG_LEVEL`](/ja/guide/configuration#env-log-level) | `info` | ログの詳細度: fatal、error、warn、info、debug、trace |
+| [`CONCURRENT_JOBS`](/ja/guide/configuration#env-concurrent-jobs) | `0` (自動) | 並列 AI 処理ジョブの最大数 |
+| [`SESSION_DURATION_HOURS`](/ja/guide/configuration#env-session-duration-hours) | `168` | ログインセッションの有効期間 (7 日) |
+| [`CORS_ORIGIN`](/ja/guide/configuration#env-cors-origin) | (空) | 許可するオリジンのカンマ区切りリスト。空の場合は同一オリジン |
 
 ### アウトバウンドプロキシとプライベート CA {#outbound-proxy-and-private-ca}
 
@@ -519,6 +580,8 @@ services:
 ```
 
 プロキシの認証情報は、Compose ファイルの外 (たとえば保護された `.env` ファイルやシークレット) に置いてください。TLS 検証は無効にしないでください。署名付きの OCR インデックスはリリースメタデータを認証しますが、通常の TLS 検証は引き続き通信経路と、その他すべてのアウトバウンドリクエストを保護します。
+
+huggingface.co 自体がブロックまたはスロットリングされていて、プロキシでは解決できない場合は、`HF_ENDPOINT` で AI のダウンロード先を Hugging Face のミラーに向けてください (例: `HF_ENDPOINT: https://hf-mirror.com`)。[ミラー経由でのダウンロード](/ja/api/ai#downloading-through-a-mirror)を参照してください。
 
 ## ヘルスチェック {#health-check}
 
@@ -578,7 +641,7 @@ server {
 
 ### サブパスでのデプロイ {#subpath}
 
-`https://example.com/snapotter` で提供するには、SnapOtter コンテナの環境に `BASE_PATH=/snapotter` を設定して再起動します。公式の CPU 用および GPU 用 Compose ファイルでも、シェルまたは Compose の `.env` ファイルから `BASE_PATH` を指定できます。同じイメージがどのパスでも動作し、フロントエンドの再ビルドは不要です。
+`https://example.com/snapotter` で提供するには、SnapOtter コンテナの環境に [`BASE_PATH=/snapotter`](/ja/guide/configuration#env-base-path) を設定して再起動します。公式の CPU 用および GPU 用 Compose ファイルでも、`BASE_PATH` をシェルまたは Compose の `.env` ファイルから指定できます。同じイメージがどのパスでも動作し、フロントエンドの再ビルドは不要です。
 
 `BASE_PATH` には、英字、数字、`_`、または `-` を含む、スラッシュ区切りのセグメントを指定できます。`/apps/snapotter` のようなネストしたパスも使えます。末尾のスラッシュは省略できます。ルートでのデプロイでは、空のまま (デフォルト) にするか、`/` を設定してください。
 
@@ -601,16 +664,16 @@ location /snapotter/ {
 }
 ```
 
-この例ではプレフィックスを保持します。転送前に `/snapotter` を取り除くプロキシにも対応しています。内部のヘルスチェックは引き続き `/api/v1/health` を使えます。OIDC または SAML を使う場合は、`EXTERNAL_URL=https://example.com/snapotter` も設定し、IdP のコールバック URL を、それぞれ `/snapotter/api/auth/oidc/callback` または `/snapotter/api/auth/saml/callback` を含むように更新してください。
+この例ではプレフィックスを保持します。転送前に `/snapotter` を取り除くプロキシにも対応しています。内部のヘルスチェックは引き続き `/api/v1/health` を使えます。OIDC または SAML を使う場合は、[`EXTERNAL_URL=https://example.com/snapotter`](/ja/guide/oidc#env-external-url) も設定し、IdP のコールバック URL を、それぞれ `/snapotter/api/auth/oidc/callback` または `/snapotter/api/auth/saml/callback` を含むように更新してください。
 
-API スクリプトはそのまま動作し続けます。ツールの `downloadUrl` など、API レスポンス内の URL は、`BASE_PATH` の値に関係なく `/api/` で始まります。これらはドメインのルートに対して解決するのではなく、インスタンスのベース URL (`https://example.com/snapotter` + `/api/v1/download/...`) に付け足してください。
+API スクリプトはそのまま動作し続けます。ツールの `downloadUrl` など、API レスポンス内の URL は `/api/` で始まり、`BASE_PATH` の値には左右されません。これらはドメインのルートに対して解決するのではなく、インスタンスのベース URL (`https://example.com/snapotter` + `/api/v1/download/...`) に付け足してください。
 
 UI はプレフィックス付きの URL (`https://example.com/snapotter`) で開いてください。プレフィックスなしでアクセスしたブラウザは自動的にそちらへ転送されます。プレフィックスなしでアプリに到達することが想定されているのは API リクエストだけです。ログに `Requests arrive under /snapotter/ but BASE_PATH is empty` と出る場合は、プロキシが `BASE_PATH` に宣言されていないプレフィックスを転送しています。`BASE_PATH` にそのプレフィックスを設定するか、プロキシ側でプレフィックスを取り除いてください。
 
-### Nginx Proxy Manager {#nginx-proxy-manager}
+### サブパスでのデプロイ {#nginx-proxy-manager}
 
+既存の Nginx の HTTPS server ブロックで、次のように設定します。
 1. 新しい Proxy Host を追加します
-2. Domain Name にドメインを設定します
 3. Scheme を `http`、Forward Hostname を `SnapOtter` (またはコンテナの IP)、Forward Port を `1349` に設定します
 4. WebSocket サポートを有効にします
 5. Advanced で、`client_max_body_size 500M;` と `proxy_buffering off;` を追加します
@@ -702,11 +765,13 @@ semantic-release は、コミット履歴からバージョンを決定します
 
 ## アナリティクス {#analytics}
 
-SnapOtter には、バグの発見と機能の改善に役立てるための匿名のプロダクトアナリティクス (ツールの利用パターン、エラーレポート) が含まれています。デフォルトで有効です。ファイル、ファイル名、個人データが含まれることはありません。アナリティクスを無効にしても、SnapOtter は通常どおり動作します。
+SnapOtter には、バグの発見と機能の改善に役立てるための匿名のプロダクトアナリティクス (ツールの利用パターン、エラーレポート) が含まれています。デフォルトでオンになっており、管理者は Settings でオフにできます。ファイル、ファイル名、個人データが含まれることはありません。アナリティクスを無効にしても、SnapOtter は通常どおり動作します。
 
 ### アナリティクスの無効化 {#disabling-analytics}
 
 実行時のオプトアウトは、管理者がワンクリックで切り替えられます。Settings > System > Privacy を開き、Anonymous Product Analytics をオフにしてください。インスタンス全体で即座に停止し、再ビルドは不要です。
+
+分析を最初からオフにした状態で新しいインスタンスを起動するには、最初の起動前にアプリサービスに [`SNAPOTTER_ANALYTICS_DEFAULT=off`](/ja/guide/configuration#env-snapotter-analytics-default) を設定します。これは初期値を決めるだけなので、管理者は後から分析をオンに戻せます。
 
 アナリティクスを絶対に送信しないイメージにするには、リポジトリをクローンして再ビルドし、ビルド時のハードオフを設定します。
 

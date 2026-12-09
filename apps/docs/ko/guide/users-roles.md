@@ -1,8 +1,8 @@
 ---
 description: "SnapOtter에서 사용자, 기본 및 커스텀 역할, 권한, API 키, 팀, 세션, 감사 로그를 관리합니다."
-i18n_source_hash: bea8955f3aff
-i18n_provenance: human
-i18n_output_hash: 387e5820c217
+i18n_source_hash: 2fb6adf1146e
+i18n_provenance: machine
+i18n_output_hash: 495b567eb4ff
 i18n_hash_version: 2
 ---
 
@@ -30,6 +30,12 @@ SnapOtter는 기본 역할 3개, 세분화된 권한 17개, 그리고 선택적 
 | `DEFAULT_PASSWORD` | `admin` | 초기 관리자 계정의 비밀번호 |
 
 기본 관리자는 첫 로그인 시 비밀번호를 변경해야 합니다.
+
+### 비밀번호 규칙 {#password-rules}
+
+새로 설치하면 비어 있지 않은 모든 비밀번호를 최대 1024자까지 허용합니다. 관리자는 Settings > Security에서 규칙을 추가할 수 있습니다. 최소 길이와, 비밀번호에 대문자, 소문자, 숫자, 특수 문자가 필요한지 여부입니다. 규칙은 로컬 비밀번호를 설정하거나 변경할 때마다 적용됩니다.
+
+2.4.0 이전에 이미 사용자가 있던 설치는 그동안 적용하던 규칙(8자 이상, 대문자, 소문자, 숫자 포함)을 유지하며, 관리자가 저장한 규칙도 그대로 유지됩니다.
 
 ### 인증 제공자 {#authentication-providers}
 
@@ -88,7 +94,7 @@ SnapOtter에는 기본 역할 3개가 포함됩니다. 이들은 수정하거나
 | `features:manage` | AI 기능 번들 설치 및 관리 |
 | `system:health` | 상태 및 준비 엔드포인트 접근 |
 | `audit:read` | 감사 로그 조회 및 역할 목록 조회 |
-| `compliance:manage` | GDPR 수명주기 및 규정 준수 기능을 관리합니다. 파괴적인 사용자 작업은 여전히 ​​권한 제한을 받습니다. |
+| `compliance:manage` | GDPR 수명주기 및 규정 준수 기능을 관리합니다. 파괴적인 사용자 작업은 여전히 권한 제한을 받습니다. |
 | `webhooks:manage` | 아웃바운드 웹훅 구성 |
 | `security:manage` | 보안 설정 관리(IP 허용 목록, SSO 강제) |
 
@@ -147,7 +153,16 @@ curl -X POST http://localhost:1349/api/v1/roles \
 
 ### 커스텀 역할 삭제 {#deleting-a-custom-role}
 
-커스텀 역할이 삭제되면, 그 역할에 배정된 모든 사용자가 자동으로 `user` 역할로 재배정됩니다.
+커스텀 역할이 삭제되면, 그 역할에 배정된 모든 사용자가 자동으로 기본 제공 `user` 역할로 재배정됩니다. 비활성화된 멤버는 `disabled:user`로 비활성화된 상태로 유지됩니다. 설정 대화상자는 삭제 확인 창에서 이 내용과 함께 이동하게 될 사용자 수를 알려 줍니다.
+
+`DELETE /api/v1/roles/{id}` 응답에는 이동된 사용자 목록이 포함되며, `ROLE_DELETED` 감사 항목은 같은 목록을 `details.reassignedUsers` 아래에 기록합니다:
+
+```json
+{
+  "ok": true,
+  "reassignedUsers": [{ "id": "8b1d4f2a-3c5e-4a7b-9d1f-6e2c8a4b7d3e", "username": "jane" }]
+}
+```
 
 ## 팀 {#teams}
 
@@ -204,7 +219,7 @@ GET /api/v1/audit-log?page=1&limit=50&action=LOGIN_FAILED&from=2026-01-01T00:00:
 ::: warning 
 `TOOL_EXECUTED` 이벤트는 기본적으로 로깅되지 **않습니다**. 두 경로 중 하나를 통해 옵트인됩니다:
 
-1. `auditToolOperations` 관리자 설정을 `true`으로 설정합니다.
+1. `auditToolOperations` 관리자 설정을 `true`로 설정합니다.
 2. `audit_export` 기능(팀 및 엔터프라이즈 플랜 모두에서 사용 가능)이 포함된 활성 라이선스를 보유합니다.
 
 이 중 하나가 없으면 개별 도구 실행은 감사 로그에 기록되지 않습니다.
@@ -228,7 +243,7 @@ GET /api/v1/enterprise/audit/export?format=csv&from=2026-01-01T00:00:00Z
 
 ### 보존 {#retention}
 
-오래된 항목을 자동으로 정리하려면 `AUDIT_RETENTION_DAYS`을 설정하세요. 기본값은 `0`이며, 이는 항목이 무기한 보관됨을 의미합니다.
+오래된 항목을 자동으로 정리하려면 [`AUDIT_RETENTION_DAYS`](/ko/guide/configuration#env-audit-retention-days)을 설정하세요. 기본값은 `0`이며, 이는 항목이 무기한 보관됨을 의미합니다.
 
 ### 이벤트 참조 {#event-reference}
 

@@ -1,22 +1,31 @@
-import { flip, rotate } from "@snapotter/image-engine";
+import { flip, rotate, type SharpFormat } from "@snapotter/image-engine";
 import type { FastifyInstance } from "fastify";
 import sharp from "sharp";
 import { z } from "zod";
 import { openAnimated, readAnimationFor, runPerFrame } from "../../lib/animated-image.js";
 import { asInputErrorIfUndecodable, withImageEncodeContext } from "../../lib/image-error.js";
-import { resolveOutputFormat } from "../../lib/output-format.js";
+import { inputOutputFormat, resolveOutputFormat } from "../../lib/output-format.js";
 import { createToolRoute } from "../tool-factory.js";
 
 const settingsSchema = z.object({
   angle: z.number().finite().default(0),
   horizontal: z.boolean().default(false),
   vertical: z.boolean().default(false),
+  transparent: z.boolean().default(false),
 });
+
+/**
+ * Encoders that keep a full alpha channel. JPEG has none, and GIF only binary
+ * transparency, which would leave the antialiased corners jagged, so both
+ * formats stay on the opaque black default even when transparency is asked for.
+ */
+const ALPHA_OUTPUT_FORMATS = new Set<SharpFormat>(["png", "webp", "avif", "tiff", "jxl"]);
 
 export function registerRotate(app: FastifyInstance) {
   createToolRoute(app, {
     toolId: "rotate",
     settingsSchema,
+    outputFormat: inputOutputFormat,
     process: withImageEncodeContext<z.infer<typeof settingsSchema>>(
       "Image rotation failed",
       (s) => `${s?.angle ?? 0}_${s?.horizontal ? "h" : ""}${s?.vertical ? "v" : ""}`,
@@ -35,7 +44,10 @@ export function registerRotate(app: FastifyInstance) {
           // Apply rotation first
           if (settings.angle !== 0) {
             const angle = ((settings.angle % 360) + 360) % 360;
-            image = await rotate(image, { angle });
+            image = await rotate(image, {
+              angle,
+              transparent: settings.transparent && ALPHA_OUTPUT_FORMATS.has(format.format),
+            });
           }
 
           // Then apply flip/flop

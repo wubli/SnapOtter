@@ -14,6 +14,7 @@ export const ar: TranslationKeys = {
     process: "معالجة",
     download: "تحميل",
     cancel: "إلغاء",
+    typeToConfirm: 'اكتب "{text}" للتأكيد',
     save: "حفظ",
     delete: "حذف",
     settings: "الإعدادات",
@@ -49,6 +50,17 @@ export const ar: TranslationKeys = {
     privacyPolicy: "سياسة الخصوصية",
     pageNotFound: "الصفحة غير موجودة",
     pageNotFoundDescription: "الصفحة التي تبحث عنها غير موجودة أو تم نقلها.",
+  },
+  toolSubmit: {
+    enterWidthOrHeight: "أدخل العرض أو الارتفاع",
+    enterPercentage: "أدخل نسبة التحجيم",
+    percentageTooLarge: "نسبة التحجيم تتجاوز الحد الأقصى",
+    enterTargetSize: "أدخل الحجم المطلوب",
+    enterCropSize: "أدخل عرض وارتفاع الاقتصاص",
+    enterPageRange: "أدخل نطاق الصفحات",
+    invalidDimensions: "أدخل العرض أو الارتفاع ضمن النطاق المسموح",
+    areaTooLarge: "العرض والارتفاع يغطيان عددًا كبيرًا جدًا من البكسلات",
+    enterContentAwareSize: "أدخل العرض أو الارتفاع، أو فعّل تغيير الحجم المربع",
   },
   feedback: {
     navLabel: "مشاركة الملاحظات",
@@ -176,12 +188,6 @@ export const ar: TranslationKeys = {
     discoverySourceLabel: "كيف سمعت عنا؟",
     optionalHint: "(اختياري)",
     continueLabel: "متابعة",
-    analyticsConsentTitle: "هل تريد إرسال إحصاءات استخدام مجهولة وتقارير الأعطال؟",
-    analyticsConsentBody: "لا تتضمن التحليلات ملفاتك. يمكنك تغيير هذا الخيار لاحقًا من الإعدادات.",
-    analyticsConsentLearnMore: "اطّلع على ما يُرسَل",
-    analyticsConsentYes: "إرسال",
-    analyticsConsentNo: "عدم الإرسال",
-    analyticsConsentSaveFailed: "تعذّر حفظ اختيارك. يرجى المحاولة مرة أخرى.",
   },
   categories: {
     essentials: "الأساسيات",
@@ -753,6 +759,10 @@ export const ar: TranslationKeys = {
       name: "تحسين للويب",
       description: "تحسين الصور للويب مع تحويل الصيغة والتحكم بالجودة والمعاينة المباشرة",
     },
+    "optimize-svg": {
+      name: "تحسين SVG",
+      description: "تصغير شيفرة SVG باستخدام svgo مع الإبقاء على النتيجة بصيغة SVG متجهية",
+    },
     "strip-metadata": {
       name: "إزالة البيانات الوصفية للصورة",
       description: "إزالة بيانات EXIF و GPS ومعلومات الكاميرا",
@@ -1014,7 +1024,7 @@ export const ar: TranslationKeys = {
     },
     "chart-maker": {
       name: "صانع المخططات",
-      description: "إنشاء مخططات أعمدة أو خطية أو دائرية من بيانات CSV أو JSON، حتى 100 صف",
+      description: "إنشاء مخططات أعمدة أو خطية أو دائرية من بيانات CSV أو JSON",
     },
     "convert-video": {
       name: "تحويل الفيديو",
@@ -1066,7 +1076,7 @@ export const ar: TranslationKeys = {
     },
     "video-loudnorm": {
       name: "تسوية صوت الفيديو",
-      description: "تسوية مستوى صوت الفيديو وفق معيار البث",
+      description: "تسوية صوت الفيديو إلى -16 LUFS للبث عبر الإنترنت والبودكاست",
     },
     "aspect-pad": {
       name: "حشو النسبة",
@@ -1150,7 +1160,7 @@ export const ar: TranslationKeys = {
     },
     "normalize-audio": {
       name: "تسوية الصوت",
-      description: "تسوية مستوى الصوت وفق معايير البث",
+      description: "تسوية الصوت إلى -16 LUFS للبث عبر الإنترنت والبودكاست",
     },
     "fade-audio": {
       name: "تلاشي الصوت",
@@ -1299,7 +1309,7 @@ export const ar: TranslationKeys = {
     },
     "crop-pdf": {
       name: "اقتصاص PDF",
-      description: "اقتصاص جميع الصفحات بهامش موحد",
+      description: "اقتصاص الصفحات حسب الهوامش أو إلى منطقة",
     },
     "resize-pdf-pages": {
       name: "تغيير حجم صفحات PDF",
@@ -1678,6 +1688,7 @@ export const ar: TranslationKeys = {
       flip: "عكس",
       horizontal: "أفقي",
       vertical: "عمودي",
+      transparentBackground: "خلفية شفافة",
       resetAllChanges: "إعادة تعيين جميع التغييرات",
       submit: "تطبيق",
       submitBatch: "تطبيق ({count} ملف)",
@@ -1710,6 +1721,16 @@ export const ar: TranslationKeys = {
       larger: "أكبر بنسبة {percent}%",
       submit: "معالجة وتحميل",
       submitBatch: "معالجة وتحميل ({count} ملف)",
+      progressLabel: "جاري التحسين",
+    },
+    "optimize-svg": {
+      precision: "الدقة العشرية",
+      precisionHint: "عدد المنازل العشرية المحفوظة في الإحداثيات. كلما قلّت صغر حجم الملف.",
+      removeMetadata: "إزالة التعليقات والبيانات الوصفية",
+      multipass: "تشغيل عدة تمريرات",
+      pretty: "تنسيق المخرجات بشكل مقروء",
+      submit: "تحسين SVG",
+      submitBatch: "تحسين SVG ({count} ملف)",
       progressLabel: "جاري التحسين",
     },
     "strip-metadata": {
@@ -2712,6 +2733,11 @@ export const ar: TranslationKeys = {
       progressLabel: "جاري إضافة النص",
       download: "تنزيل",
       defaultText: "نصك هنا",
+      previewImage: "معاينة الصورة",
+      boxLabel: "مربع النص. اسحبه لنقله أو استخدم مفاتيح الأسهم.",
+      dragHint: "اسحب المربع لتحديد موضع النص. المربع تقريبي، ويُنشأ الملف الذي تنزّله على الخادم.",
+      batchPositionHint:
+        "يُطبَّق الموضع «أعلى» و«أسفل» على كل ملف على حدة، لذلك لا يظهر مربع للسحب. اختر «مخصص» لإظهاره من جديد.",
     },
     compose: {
       screen: "شاشة",
@@ -3578,7 +3604,7 @@ export const ar: TranslationKeys = {
       windowTooShort: "اترك 0.1 ثانية على الأقل بين البداية والنهاية",
       start: "البداية",
       end: "النهاية",
-      precise: "دقة الإطار (إعادة ترميز)",
+      precise: "إطار نهاية دقيق (يعيد ترميز المقطع بالكامل)",
       submit: "قص",
       submitBatch: "قص ({count} ملفات)",
       progressLabel: "جارٍ القص",
@@ -3650,13 +3676,13 @@ export const ar: TranslationKeys = {
       progressLabel: "جارٍ تغيير السرعة",
     },
     "reverse-video": {
-      hint: "مقيد بمقاطع حتى 5 دقائق",
+      hint: "مقيد بمقاطع حتى 5 دقائق افتراضيًا",
       submit: "عكس",
       submitBatch: "عكس ({count} ملفات)",
       progressLabel: "جارٍ العكس",
     },
     "video-loudnorm": {
-      hint: "تسوية الصوت وفق معيار البث EBU R128",
+      hint: "يسوّي الصوت إلى -16 LUFS للبث عبر الإنترنت والبودكاست",
       submit: "تسوية",
       submitBatch: "تسوية ({count} ملفات)",
       progressLabel: "جارٍ التسوية",
@@ -3848,7 +3874,7 @@ export const ar: TranslationKeys = {
       progressLabel: "جارٍ ضبط مستوى الصوت",
     },
     "normalize-audio": {
-      hint: "تسوية جهارة الصوت وفق معيار EBU R128",
+      hint: "يسوّي الصوت إلى -16 LUFS للبث عبر الإنترنت والبودكاست",
       submit: "تسوية",
       submitBatch: "تسوية ({count} ملفات)",
       progressLabel: "جارٍ التسوية",
@@ -4112,6 +4138,19 @@ export const ar: TranslationKeys = {
     },
     "crop-pdf": {
       margin: "الهامش (نقاط)",
+      mode: "الاقتصاص حسب",
+      modeUniform: "هامش موحد لكل الحواف",
+      modeSides: "هامش لكل حافة",
+      modeRegion: "منطقة",
+      top: "أعلى (نقاط)",
+      right: "يمين (نقاط)",
+      bottom: "أسفل (نقاط)",
+      left: "يسار (نقاط)",
+      x: "من اليسار (نقاط)",
+      y: "من الأعلى (نقاط)",
+      width: "العرض (نقاط)",
+      height: "الارتفاع (نقاط)",
+      regionHint: "يُقاس من الزاوية العلوية اليسرى لكل صفحة. ملصق 4x6 بوصة يساوي 288 x 432 نقطة.",
       submit: "قص",
       submitBatch: "قص ({count} ملفات)",
       progressLabel: "جارٍ القص",
@@ -4260,6 +4299,9 @@ export const ar: TranslationKeys = {
       stripAll: "إزالة البيانات الوصفية للمستند",
       stripAllHint:
         "يمسح التواريخ وCreator وProducer والحقول المخصصة وبيانات XMP قبل كتابة الحقول أدناه. تفقد ملفات PDF/A توافقها.",
+      removeAttachments: "إزالة الملفات المرفقة أيضًا",
+      removeAttachmentsHint:
+        "يحذف الملفات المضمّنة وتعليقات المرفقات. تفقد الفواتير الإلكترونية (ZUGFeRD وFactur-X) وملفات PDF/A-3 بياناتها المرفقة.",
       title: "العنوان",
       author: "المؤلف",
       subject: "الموضوع",
@@ -4311,6 +4353,9 @@ export const ar: TranslationKeys = {
     },
     "csv-json": {
       pretty: "تنسيق مرتب",
+      typed: "قيم مُحدَّدة النوع",
+      typedHint:
+        "يكتب الأرقام وtrue/false كأرقام وقيم منطقية في JSON، والخلايا الفارغة كnull. تبقى الأصفار البادئة والأرقام الأكبر من أن يمثلها JavaScript نصًا.",
       submit: "تحويل",
       submitBatch: "تحويل ({count} ملفات)",
       progressLabel: "جارٍ التحويل",
@@ -4456,6 +4501,7 @@ export const ar: TranslationKeys = {
     nextImage: "الملف التالي",
     imageCounter: "{current} / {total}",
     settingsLabel: "الإعدادات",
+    docsLink: "التوثيق",
     downloadAllZip: "تحميل الكل (ZIP)",
     hideSettings: "إخفاء الإعدادات",
     imageArea: "منطقة المعاينة",
@@ -4465,6 +4511,7 @@ export const ar: TranslationKeys = {
     applyAndDownload: "تطبيق وتنزيل",
     andMore: "و{count} أخرى",
     importFromFiles: "استيراد من الملفات",
+    installedReady: "أداة {tool} جاهزة. أسقط ملفًا للبدء.",
     saveToFiles: "حفظ في الملفات",
     savedToFiles: "تم الحفظ في الملفات",
     resultExpired: "انتهت صلاحية هذه النتيجة. شغّل الأداة مرة أخرى.",
@@ -4485,6 +4532,8 @@ export const ar: TranslationKeys = {
       "لا يحتوي ffmpeg على هذا الخادم على المرمِّز {encoder}، لذا لا يمكن إنشاء المعاينة. تواصل مع المسؤول.",
     previewEngineUnavailable:
       "ffmpeg غير مثبَّت على هذا الخادم، لذا لا يمكن إنشاء المعاينة. اطلب من المسؤول تثبيت ffmpeg أو تعيين FFMPEG_PATH.",
+    previewStorageFull:
+      "مساحة تخزين الخادم ممتلئة، لذا لا يمكن إنشاء المعاينة. اطلب من المسؤول تحرير مساحة.",
     previewProgressMessages: [
       "ثعلب الماء يستعد...",
       "نطحن البكسلات...",
@@ -5175,6 +5224,11 @@ export const ar: TranslationKeys = {
   },
   settings: {
     heading: "الإعدادات",
+    discardTitle: "تجاهل التغييرات غير المحفوظة؟",
+    discardBody: "يحتوي هذا القسم على تغييرات لم تحفظها.",
+    discardKeepEditing: "متابعة التحرير",
+    discardConfirm: "تجاهل",
+    discardSave: "حفظ",
     nav: {
       general: "عام",
       systemSettings: "إعدادات النظام",
@@ -5198,6 +5252,8 @@ export const ar: TranslationKeys = {
       defaultToolViewDescription: "طريقة عرض الأدوات في الصفحة الرئيسية",
       sidebarOption: "الشريط الجانبي",
       fullscreenGridOption: "شبكة ملء الشاشة",
+      showSponsorButtonLabel: "زر الدعم",
+      showSponsorButtonDescription: "إظهار زر الدعم في شريط التنقل العلوي",
       appVersionLabel: "إصدار التطبيق",
       appVersionDescription: "الإصدار الحالي من SnapOtter",
       saveButton: "حفظ الإعدادات",
@@ -5219,8 +5275,7 @@ export const ar: TranslationKeys = {
       languageLabel: "اللغة",
       languageDescription: "لغة الواجهة",
       loginAttemptLimitLabel: "حد محاولات تسجيل الدخول",
-      loginAttemptLimitDescription:
-        "الحد الأقصى لمحاولات تسجيل الدخول الفاشلة في الدقيقة قبل القفل",
+      loginAttemptLimitDescription: "الحد الأقصى لطلبات تسجيل الدخول في الدقيقة لكل عنوان IP",
       fileManagementHeading: "إدارة الملفات",
       maxFileAgeLabel: "عمر الملف الأقصى (بالساعات)",
       maxFileAgeDescription: "مدة الاحتفاظ بالملفات المعالجة قبل التنظيف التلقائي",
@@ -5254,7 +5309,7 @@ export const ar: TranslationKeys = {
     privacy: {
       title: "الخصوصية",
       description:
-        "تساعد تحليلات المنتج المجهولة في تحسين SnapOtter. ويضبطها المسؤول لكامل النسخة.",
+        "تساعد تحليلات المنتج المجهولة في تحسين SnapOtter. وهي مفعّلة افتراضيًا ويضبطها المسؤول لكامل النسخة.",
       analyticsLabel: "تحليلات المنتج المجهولة",
       analyticsDescription:
         "شارك بيانات استخدام مجهولة (الأدوات التي تعمل، ومدد التشغيل، ورموز الأخطاء) وتقارير الأعطال. بلا عنوان IP وبلا هوية حساب. لا نجمع أبدًا أسماء ملفاتك أو محتوى الملفات أو مخرجات OCR أو البيانات الوصفية للصور أو نص المستندات. أوقف هذا الخيار لإيقاف كل ذلك.",
@@ -5358,7 +5413,10 @@ export const ar: TranslationKeys = {
       createSuccess: "تم إنشاء المستخدم بنجاح",
       createFailed: "فشل إنشاء المستخدم",
       userLimitReached: "تم الوصول لحد المستخدمين ({max} كحد أقصى)",
-      deleteConfirm: 'حذف المستخدم "{username}"؟ لا يمكن التراجع عن هذا الإجراء.',
+      deleteTitle: "حذف المستخدم",
+      deleteBody:
+        'حذف "{username}" يزيل ملفاته ويسجّل خروجه من كل الجلسات. لا يمكن التراجع عن هذا الإجراء.',
+      deleteConfirmLabel: "حذف المستخدم",
       deleteSuccess: 'تم حذف المستخدم "{username}"',
       deleteFailed: "فشل حذف المستخدم",
       editHeading: "تعديل {username}",
@@ -5409,7 +5467,9 @@ export const ar: TranslationKeys = {
       duplicateTeamError: "يوجد فريق بهذا الاسم بالفعل",
       renameSuccess: "تمت إعادة تسمية الفريق",
       renameFailed: "فشلت إعادة تسمية الفريق",
-      deleteConfirm: 'حذف الفريق "{name}"؟ سيتم إلغاء تعيين الأعضاء.',
+      deleteTitle: "حذف الفريق",
+      deleteBody: 'حذف "{name}" يلغي تعيين أعضائه. لا يمكن التراجع عن هذا الإجراء.',
+      deleteConfirmLabel: "حذف الفريق",
       deleteSuccess: 'تم حذف الفريق "{name}"',
       deleteFailed: "فشل حذف الفريق",
       cannotDeleteDefault: "لا يمكن حذف الفريق الافتراضي أو فريق يحتوي على أعضاء",
@@ -5451,9 +5511,11 @@ export const ar: TranslationKeys = {
       editCancelButton: "إلغاء",
       updateSuccess: "تم تحديث الدور",
       updateFailed: "فشل تحديث الدور",
-      deleteConfirm:
-        'حذف الدور "{name}"؟ سيُنقل {count} مستخدم(ين) من هذا الدور إلى الدور المدمج "user".',
-      deleteConfirmSimple: 'حذف الدور "{name}"؟',
+      deleteTitle: "حذف الدور",
+      deleteBody:
+        'حذف "{name}" ينقل مستخدميه ({count}) إلى الدور المدمج "user". لا يمكن التراجع عن هذا الإجراء.',
+      deleteBodySimple: 'حذف "{name}" لا يمكن التراجع عنه.',
+      deleteConfirmLabel: "حذف الدور",
       deleteSuccess: 'تم حذف الدور "{name}"',
       deleteFailed: "فشل حذف الدور",
       emptyState: "لم يتم العثور على أدوار.",
@@ -5480,7 +5542,8 @@ export const ar: TranslationKeys = {
     auditLog: {
       heading: "سجل التدقيق",
       allActionsFilter: "جميع الإجراءات",
-      emptyState: "لا توجد سجلات تدقيق.",
+      emptyState:
+        "لا توجد إدخالات في سجل التدقيق. ستظهر الإدخالات هنا عندما يسجل الأشخاص الدخول ويغيرون الإعدادات.",
       loadFailed: "تعذّر تحميل سجل التدقيق.",
       tableHeaderTime: "الوقت",
       tableHeaderUser: "المستخدم",
@@ -5543,7 +5606,9 @@ export const ar: TranslationKeys = {
       scopedPrefix: "محدد:",
       expiresPrefix: "ينتهي {date}",
       deleteKeyTitle: "حذف المفتاح",
-      deleteConfirm: "حذف مفتاح API هذا؟ ستتوقف أي عمليات تكامل تستخدمه.",
+      deleteTitle: "حذف مفتاح API",
+      deleteBody: 'حذف "{name}" يوقف أي عملية تكامل تستخدمه. لا يمكن التراجع عن هذا الإجراء.',
+      deleteConfirmLabel: "حذف المفتاح",
       emptyState: "لا توجد مفاتيح API بعد. أنشئ واحدًا للبدء.",
       loadFailed: "تعذّر تحميل مفاتيح API.",
     },
@@ -5587,6 +5652,7 @@ export const ar: TranslationKeys = {
       description: "إدارة حزم نماذج AI لمعالجة الملفات المتقدمة.",
       installAll: "تثبيت الكل",
       diskUsage: "استخدام القرص: {size}",
+      readyTools: "جاهزة للتجربة:",
       statusStale: "تعذّر تحديث حالة الحزم. قد تكون القائمة أدناه غير محدّثة.",
       sizeOnDisk: "{size} على القرص",
       installed: "مُثبَّت",
@@ -5611,9 +5677,13 @@ export const ar: TranslationKeys = {
       resetTitle: "إعادة تعيين بيئة AI",
       resetDescription:
         "يحذف كل ميزات AI المثبتة والنماذج التي تم تنزيلها، ثم يبدأ من جديد. استخدم هذا إذا كانت أدوات AI تتصرف بشكل غير متوقع بعد التحديث، وإعادة تثبيت الحزمة لا تحل المشكلة.",
+      resetDescriptionPartial:
+        "يحذف كل ميزات AI المثبتة والنماذج التي تم تنزيلها، ثم يبدأ من جديد. لا تتضمن هذه التثبيتة أساس Python مرفقًا، لذا تُحفظ بيئة Python المشتركة وتبقى أي حزمة قديمة بداخلها. أعد إنشاء تلك البيئة بنفسك إذا كانت هي المشكلة.",
       resetButton: "إعادة تعيين",
       resetConfirmMessage:
         "سيؤدي هذا إلى حذف جميع ميزات AI والنماذج المثبتة. ستحتاج إلى إعادة تثبيتها من Hugging Face. لا يمكن التراجع عن هذا الإجراء.",
+      resetConfirmMessagePartial:
+        "سيؤدي هذا إلى حذف جميع ميزات AI والنماذج المثبتة. ستحتاج إلى إعادة تثبيتها من Hugging Face. تُحفظ بيئة Python المشتركة، لذا تبقى أي حزمة قديمة بداخلها. لا يمكن التراجع عن هذا الإجراء.",
       resetFailed: "فشلت إعادة التعيين: {error}",
       resetVenvKept:
         "تم الإبقاء على بيئة Python المشتركة: لا تتضمن هذه التثبيتة قاعدة مرفقة يمكن إعادة بنائها منها. تم مسح النماذج وذاكرة التنزيل المؤقتة وسجلات التثبيت. أعد إنشاء تلك البيئة بنفسك إذا كانت حزمة قديمة بداخلها هي المشكلة.",
@@ -5645,6 +5715,10 @@ export const ar: TranslationKeys = {
     password: "كلمة المرور",
     loginButton: "تسجيل الدخول",
     loggingIn: "جاري تسجيل الدخول...",
+    forgotPassword: "هل نسيت كلمة المرور؟",
+    forgotPasswordHelp:
+      "اطلب من أحد المسؤولين إعادة تعيينها من الإعدادات > الأعضاء. إذا كنت المسؤول الوحيد، فشغّل هذا الأمر على الخادم:",
+    forgotPasswordGuide: "دليل استعادة الحساب",
     invalidCredentials: "اسم المستخدم أو كلمة المرور غير صحيحة",
     connectionError: "خطأ في الاتصال",
     signInWith: "تسجيل الدخول بـ {provider}",
@@ -5733,6 +5807,12 @@ export const ar: TranslationKeys = {
     currentPasswordPlaceholder: "أدخل كلمة المرور الحالية",
     newPasswordLabel: "كلمة المرور الجديدة",
     generateButton: "إنشاء كلمة مرور قوية",
+    generateForMeButton: "أنشئ لي كلمة مرور قوية",
+    generateHint: "موصى به. يمكن لمتصفحك حفظها لك.",
+    generatedTitle: "كلمة المرور القوية جاهزة",
+    regenerateButton: "إنشاء كلمة أخرى",
+    generatedHint: "تم إدخالها في الأسفل. انسخها إلى مكان آمن أو دع متصفحك يحفظها.",
+    savedConfirm: "لقد حفظت كلمة المرور هذه في مكان آمن",
     newPasswordPlaceholder: "أدخل كلمة المرور الجديدة",
     confirmPasswordLabel: "تأكيد كلمة المرور الجديدة",
     confirmPasswordPlaceholder: "أعد كتابة كلمة المرور الجديدة",
@@ -5781,6 +5861,7 @@ export const ar: TranslationKeys = {
     templatesLabel: "القوالب",
     importButton: "استيراد",
     noSavedPipelines: "لا توجد Pipeline محفوظة",
+    browseTemplates: "تصفح القوالب",
     stepCount: "({count} خطوة)",
     stepCountPlural: "({count} خطوات)",
     exportPipeline: "تصدير Pipeline",
@@ -5847,6 +5928,8 @@ export const ar: TranslationKeys = {
     fileCount: "{count} ملفات",
     fileCountSingular: "{count} ملف",
     noFilesFound: "لم يتم العثور على ملفات",
+    noMatchingFiles: "لا توجد ملفات مطابقة",
+    clearSearch: "مسح البحث",
     loadFailed: "تعذّر تحميل ملفاتك.",
     selectFilePrompt: "اختر ملفًا لعرض التفاصيل",
     openFile: "فتح الملف",
@@ -5871,6 +5954,7 @@ export const ar: TranslationKeys = {
     },
   },
   dropzone: {
+    unsupportedFileNamed: "ملفات {ext} غير مدعومة بواسطة هذه الأداة",
     unsupportedFileType: "نوع الملف هذا غير مدعوم بهذه الأداة",
     urlFetchFailed: "تعذر جلب الملف من الرابط",
     ariaLabel: "منطقة إسقاط الملفات",
@@ -5885,6 +5969,8 @@ export const ar: TranslationKeys = {
     addUrlButton: "إضافة",
     importMultipleUrls: "استيراد روابط متعددة...",
     filesSelected: "تم اختيار {count} ملف",
+    maxFileSize: "حتى {limit} لكل ملف",
+    fileTooLarge: "{file} أكبر من حد الرفع البالغ {limit}.",
     dropToAdd: "أفلت لإضافة ملفات",
     dropToReplace: "أفلت لاستبدال الملف",
     ignoredWhileRunning: "هناك عملية قيد التشغيل. انتظر حتى تنتهي قبل إضافة الملفات.",
@@ -5903,11 +5989,20 @@ export const ar: TranslationKeys = {
     downloadAllZipSize: "تحميل الكل (ZIP، {size})",
     downloadFilesZipSize: "تحميل {count} ملفات (ZIP، {size})",
     downloadTypeSize: "تحميل {type} ({size})",
+    copyImage: "نسخ الصورة",
+    nextSteps: "التالي",
+    nextStepsHint: "تابع بالملف نفسه",
+    automationPromptTitle: "هل تريد حفظ هذا التسلسل؟",
+    automationPromptBody: "ربطت {count} خطوات في هذه الجلسة. احفظها كأتمتة يمكنك تشغيلها مرة أخرى.",
+    automationPromptAccept: "حفظ كأتمتة",
+    automationPromptDismiss: "ليس الآن",
+    warningsTitle: "اكتمل مع تحذيرات",
   },
   features: {
-    notEnabledTitle: "الميزة غير مفعّلة",
     notEnabledDescription: "هذه الميزة غير مفعّلة. اطلب من المسؤول تفعيلها في الإعدادات.",
     requiresDownload: "تتطلب هذه الميزة تحميلًا إضافيًا (~{size})",
+    notInstalledTitle: "{name} غير مثبّت بعد",
+    adminCanInstall: "يمكن للمسؤول تثبيته من الإعدادات > ميزات AI.",
     retryButton: "إعادة المحاولة",
     queued: "في انتظار التثبيت...",
     enableButton: "تفعيل {name}",
@@ -5986,36 +6081,42 @@ export const ar: TranslationKeys = {
     versionLabel: "SnapOtter v{version}",
   },
   errors: {
-    networkFailed: "خطأ في الشبكة",
+    networkFailed: "تعذّر الوصول إلى الخادم. تحقق من اتصالك وحاول مرة أخرى.",
     loadTemplatesFailed: "تعذّر تحميل القوالب",
     memeGenerationFailed: "فشل إنشاء الميم",
     loadFilesFailed: "تعذّر تحميل الملفات",
-    deleteFailed: "فشل الحذف",
+    deleteFailed: "تعذّر الحذف. حدّث القائمة وحاول مرة أخرى.",
     readPdfFailed: "تعذّرت قراءة ملف PDF",
     conversionFailed: "فشل التحويل",
     installFailed: "تعذّر بدء التثبيت",
     uninstallFailed: "فشل إلغاء التثبيت",
     cancelInstallFailed: "تعذّر إيقاف التثبيت",
-    resetFailed: "فشلت إعادة التعيين",
+    resetFailed:
+      "تعذّرت إعادة التعيين. حاول مرة أخرى، واطلب من مسؤول الخادم التحقق من السجلات إذا استمر الفشل.",
     codes: {
       MFA_ENROLLMENT_REQUIRED: "يتطلب مسؤولك تسجيل الدخول بالتحقق بخطوتين. أعدّه للمتابعة.",
       ANALYSIS_EXPIRED: "انتهت صلاحية هذا التحليل. ابدأ من جديد.",
       BACKGROUND_REMOVAL_EXPIRED: "انتهت صلاحية إزالة الخلفية هذه. ابدأ من جديد.",
       BROWSER_CRASHED: "تعطّل المتصفح أثناء العرض. حاول مرة أخرى.",
-      BROWSER_NOT_AVAILABLE: "المتصفح الذي تحتاجه هذه الأداة غير متاح حاليًا.",
-      DECODED_DATA_NOT_TEXT: "يحتوي Base64 هذا على بيانات ثنائية وليس نصًا، لذا لا يمكن عرضه هنا.",
-      DEPENDENCY_VALIDATION_FAILED: "يعتمد هذا الإعداد على إعداد آخر غير صالح.",
+      BROWSER_NOT_AVAILABLE:
+        "المتصفح الذي تحتاجه هذه الأداة غير متاح حاليًا. أعد المحاولة بعد قليل، أو اطلب من مسؤول الخادم التحقق من تثبيت المتصفح.",
+      DECODED_DATA_NOT_TEXT:
+        "يحتوي Base64 هذا على بيانات ثنائية وليس نصًا، لذا لا يمكن عرضه هنا. تحقق من أنك لصقت Base64 لقيمة نصية، ثم أعد المحاولة.",
+      DEPENDENCY_VALIDATION_FAILED:
+        "يعتمد هذا الإعداد على إعداد آخر غير صالح. صحّح الإعداد الذي يعتمد عليه، ثم أعد المحاولة.",
       ENCODED_TEXT_INVALID: "هذا ليس Base64 صالحًا. تحقق من وجود أحرف زائدة أو نهاية مقطوعة.",
       FEATURE_CPU_UNSUPPORTED:
-        "تحتاج هذه الميزة إلى معالج يدعم تعليمات AVX، ومعالج هذا الخادم لا يدعمها.",
+        "تحتاج هذه الميزة إلى معالج يدعم تعليمات AVX، ومعالج هذا الخادم لا يدعمها. استخدم خادمًا بمعالج أحدث أو اختر أداة أخرى.",
       FEATURE_INCOMPATIBLE: "لا يمكن تشغيل هذه الميزة مع الإعدادات الحالية.",
-      FST_REQ_FILE_TOO_LARGE: "حجم هذا الملف أكبر من أن يُرفع.",
+      FST_REQ_FILE_TOO_LARGE:
+        "حجم هذا الملف أكبر من أن يُرفع. جرّب ملفًا أصغر أو اطلب من مسؤول الخادم رفع حد الرفع.",
       IDLE_TIMEOUT: "تم تسجيل خروجك بسبب عدم النشاط. سجّل الدخول مرة أخرى.",
-      INPUT_MISSING: "هناك ملف أو إعداد تحتاجه هذه الخطوة مفقود.",
-      INVALID_CIDR: "نطاق عناوين IP هذا غير صالح.",
+      INPUT_MISSING:
+        "هناك ملف أو إعداد تحتاجه هذه الخطوة مفقود. أضف الملف أو الإعداد المفقود، ثم أعد المحاولة.",
+      INVALID_CIDR: "نطاق عناوين IP هذا غير صالح. أدخله بصيغة CIDR، مثل 10.0.0.0/8.",
       INVALID_CODE: "هذا الرمز غير صالح. حاول مرة أخرى.",
       INVALID_PASSWORD: "كلمة المرور هذه غير صحيحة.",
-      INVALID_STORED_NAME: "اسم الملف المخزّن هذا غير صالح.",
+      INVALID_STORED_NAME: "اسم الملف المخزّن هذا غير صالح. حدّث قائمة الملفات، ثم أعد المحاولة.",
       LOGIN_THROTTLED: "محاولات تسجيل دخول كثيرة جدًا. انتظر بضع دقائق ثم حاول مرة أخرى.",
       MFA_ALREADY_ENABLED: "تسجيل الدخول بخطوتين مفعّل بالفعل لهذا الحساب.",
       MFA_ATTEMPTS_EXHAUSTED: "أدخلت رموزًا خاطئة كثيرة جدًا. ابدأ تسجيل الدخول من جديد.",
@@ -6023,7 +6124,7 @@ export const ar: TranslationKeys = {
       MFA_NOT_ENABLED: "تسجيل الدخول بخطوتين غير مفعّل لهذا الحساب.",
       MFA_POLICY_UNAVAILABLE: "تعذّر التحقق من سياسة الخطوتين. حاول مرة أخرى.",
       MUST_CHANGE_PASSWORD: "يجب عليك تغيير كلمة المرور قبل المتابعة.",
-      NOT_ANIMATED: "هذا الملف ليس صورة GIF متحركة.",
+      NOT_ANIMATED: "هذا الملف ليس صورة GIF متحركة. اختر صورة GIF متحركة، ثم أعد المحاولة.",
       NO_PENDING_ENROLLMENT: "لا يوجد إعداد للخطوتين قيد التقدم. ابدأه من جديد.",
       OIDC_DISCOVERY_FAILED: "تعذّر الوصول إلى مزوّد تسجيل الدخول الموحّد.",
       OIDC_DISCOVERY_TIMEOUT: "لم يستجب مزوّد تسجيل الدخول الموحّد في الوقت المناسب.",
@@ -6034,34 +6135,52 @@ export const ar: TranslationKeys = {
       OIDC_NO_PASSWORD:
         "يسجّل هذا الحساب الدخول عبر تسجيل الدخول الموحّد، لذلك لا توجد له كلمة مرور.",
       PASSWORD_CHANGED: "تم تغيير كلمة مرورك. سجّل الدخول مرة أخرى.",
-      READONLY_SETTING: "هذا الإعداد للقراءة فقط.",
+      READONLY_SETTING:
+        "يتولى الخادم إدارة هذا الإعداد، لذا لا يمكن تغييره هنا. اطلب من مسؤول الخادم تغييره إذا كنت بحاجة إلى ذلك.",
       SELF_DELETE: "لا يمكنك حذف حسابك بنفسك.",
       SELF_DEMOTE: "لا يمكنك إزالة دور المسؤول الخاص بك.",
       SELF_LOCKOUT: "سيؤدي هذا التغيير إلى منعك من الدخول.",
       SETTING_DECRYPTION_FAILED: "تعذّرت قراءة هذا الإعداد. أدخله مرة أخرى.",
-      STAGED_DISCARD_FAILED: "تعذّر تجاهل الملف المرحلي.",
-      UNKNOWN_ROLE: "هذا الدور غير موجود.",
-      UNKNOWN_SETTING: "هذا الإعداد غير موجود.",
-      UNKNOWN_TEAM: "هذا الفريق غير موجود.",
+      STAGED_DISCARD_FAILED:
+        "تعذّر تجاهل الملف المرحلي. حدّث الصفحة وأعد المحاولة؛ وإذا استمر الخطأ، اطلب من مسؤول الخادم مراجعة السجلات.",
+      UNKNOWN_ROLE: "هذا الدور غير موجود. اختر دورًا من القائمة.",
+      UNKNOWN_SETTING: "هذا الإعداد غير موجود. حدّث الصفحة، ثم أعد المحاولة.",
+      UNKNOWN_TEAM: "هذا الفريق غير موجود. اختر فريقًا من القائمة.",
       USERNAME_RACE_EXHAUSTED: "اسم المستخدم هذا مستخدم بالفعل. اختر اسمًا آخر.",
-      USER_LIMIT_REACHED: "وصلت هذه النسخة إلى الحد الأقصى للمستخدمين.",
+      USER_LIMIT_REACHED:
+        "وصلت هذه النسخة إلى الحد الأقصى للمستخدمين. اطلب من مسؤول الخادم رفع الحد.",
       WEBHOOK_DECRYPTION_FAILED: "تعذّرت قراءة سرّ الـ webhook. أدخله مرة أخرى.",
-      FEATURE_NOT_INSTALLED: "هذه الميزة غير مثبتة بعد.",
-      FEATURE_NOT_LICENSED: "تتطلب هذه الميزة ترخيصًا.",
-      ESCALATION_DENIED: "لا يمكنك منح صلاحيات أكثر مما تملكه.",
-      LAST_ADMIN: "يجب أن يبقى مسؤول واحد على الأقل.",
-      USER_DISABLED: "هذا الحساب معطّل.",
+      FEATURE_NOT_INSTALLED:
+        "هذه الميزة غير مثبتة بعد. ثبّتها من الإعدادات > ميزات الذكاء الاصطناعي، أو اطلب من مسؤول الخادم تثبيتها.",
+      FEATURE_NOT_LICENSED:
+        "تتطلب هذه الميزة ترخيصًا. اطلب من مسؤول الخادم إضافة ترخيص، ثم أعد المحاولة.",
+      ESCALATION_DENIED:
+        "لا يمكنك منح صلاحيات أكثر مما تملكه. اطلب من مسؤول إجراء هذا التغيير نيابةً عنك.",
+      LAST_ADMIN:
+        "يجب أن يبقى مسؤول واحد على الأقل. اجعل مستخدمًا آخر مسؤولًا أولًا، ثم أعد المحاولة.",
+      USER_DISABLED: "هذا الحساب معطّل. اطلب من مسؤول الخادم إعادة تفعيل الحساب.",
       MFA_EXPIRED: "انتهت صلاحية التحقق. ابدأ من جديد.",
-      ENGINE_UNAVAILABLE: "محرك المعالجة هذا غير متاح حاليًا.",
-      STORAGE_QUOTA_EXCEEDED: "تم تجاوز حصة التخزين.",
-      TARGET_SIZE_EXCEEDED: "لا يمكن أن تصل النتيجة إلى الحجم المستهدف.",
-      TOO_MANY_FRAMES: "يحتوي هذا الملف على عدد كبير جدًا من الإطارات للمعالجة.",
+      ENGINE_UNAVAILABLE:
+        "محرك المعالجة هذا غير متاح حاليًا. أعد المحاولة بعد قليل، أو اختر أداة أخرى.",
+      OCR_RUNTIME_UNAVAILABLE:
+        "بيئة تشغيل OCR غير متاحة. ثبّت حزمة OCR Accurate أو حدّثها من الإعدادات > ميزات الذكاء الاصطناعي، ثم أعد المحاولة.",
+      STORAGE_QUOTA_EXCEEDED:
+        "نفدت مساحة التخزين لديك. احذف بعض الملفات المحفوظة أو اطلب من المسؤول رفع حصتك.",
+      TARGET_SIZE_EXCEEDED:
+        "لا يمكن أن تصل النتيجة إلى الحجم المستهدف. اختر حجمًا مستهدفًا أكبر أو جودة أقل.",
+      TOO_MANY_FRAMES:
+        "يحتوي هذا الملف على عدد كبير جدًا من الإطارات للمعالجة. استخدم إطارات أقل أو رسومًا متحركة أقصر، ثم أعد المحاولة.",
       FEATURE_INSTALL_BUSY:
         "يقوم التثبيت بتحديث بيئة الذكاء الاصطناعي ولا يمكن إيقافه الآن. سينتهي قريبًا.",
       MULTI_FRAME_UNSUPPORTED:
         "تعدّل هذه الأداة صورة واحدة في كل مرة. قسّم الصفحات أو الإطارات إلى صور منفصلة أولًا.",
+      SVG_TOO_LARGE:
+        "ملف SVG هذا كبير أو معقد جدًا بحيث يتعذر معالجته. بسّط ملف SVG أو استخدم ملفًا أصغر، ثم أعد المحاولة.",
+      SVG_ENCODING_UNSUPPORTED:
+        "يجب أن يكون ترميز ملف SVG هذا UTF-8. احفظه بترميز UTF-8 وحاول مرة أخرى.",
       CANCELED: "تم إلغاء العملية.",
-      PAGE_OUT_OF_RANGE: "يتضمن نطاق الصفحات هذا صفحة غير موجودة في ملف PDF هذا.",
+      PAGE_OUT_OF_RANGE:
+        "يتضمن نطاق الصفحات هذا صفحة غير موجودة في ملف PDF هذا. تحقق من عدد الصفحات وأدخل نطاقًا ضمنه.",
       INVALID_PAGE_RANGE: "نطاق الصفحات هذا غير صالح. استخدم أرقام صفحات مثل 1-3,5.",
       CANNOT_REMOVE_ALL_PAGES: "لا يمكنك إزالة كل الصفحات. أبقِ صفحة واحدة على الأقل.",
       NESTING_TOO_DEEP: "هذا الملف متداخل بعمق كبير جدًا لتحويله.",
@@ -6070,6 +6189,8 @@ export const ar: TranslationKeys = {
       PDF_DAMAGED: "ملف PDF هذا تالف. مرّره عبر أداة إصلاح PDF، ثم حاول مرة أخرى.",
       PDF_PASSWORD_PROTECTED:
         "ملف PDF هذا محمي بكلمة مرور. افتح قفله باستخدام أداة فتح قفل PDF، ثم حاول مرة أخرى.",
+      SVG_TOO_COMPLEX:
+        "يستغرق عرض ملف SVG هذا وقتًا طويلاً جدًا. بسّط مرشحاته أو أشكاله المكررة وحاول مرة أخرى.",
       IMAGE_TOO_LARGE: "هذه الصورة كبيرة جدًا بحيث لا يمكن معالجتها. قلّل أبعادها وحاول مرة أخرى.",
       RESULT_TOO_LARGE:
         "النتيجة التي ستنتجها هذه الإعدادات كبيرة جدًا. استخدم صورة أصغر أو إعدادات تنتج نتيجة أصغر.",
@@ -6078,12 +6199,13 @@ export const ar: TranslationKeys = {
         "تعذّرت قراءة هذه الصورة. قد يكون الملف تالفًا أو يستخدم ترميزًا لا تدعمه هذه الأداة.",
       INVALID_SETTINGS: "لا تتوافق هذه الإعدادات مع هذا الملف. تحقّق من القيم وحاول مرة أخرى.",
       CHART_DATA_INVALID:
-        "تعذّر على صانع المخططات قراءة بيانات المخطط من هذا الملف. استخدم CSV أو JSON يحتوي على 100 صف كحد أقصى، لكل صف تسمية ورقم يساوي صفرًا أو أكثر.",
+        "تعذّر على صانع المخططات قراءة بيانات المخطط من هذا الملف. استخدم CSV أو JSON بحيث يحتوي كل صف على تسمية ورقم يساوي صفرًا أو أكثر، واستخدم صفوفًا أقل إذا كانت مجموعة البيانات كبيرة جدًا.",
       NO_FACE_DETECTED: "لم يُعثر على أي وجه. ارفع صورة واضحة من الأمام بإضاءة جيدة.",
       TARGET_SIZE_UNREACHABLE: "لا يمكن تصغير هذا الملف إلى الحجم المستهدف. جرّب حجمًا مستهدفًا أكبر.",
       TOO_MANY_PAGES:
         "يحتوي ملف PDF هذا على عدد كبير جدًا من الصفحات لمعالجتها دفعة واحدة. اختر صفحات أقل وحاول مرة أخرى.",
-      METADATA_DAMAGED: "البيانات الوصفية الحالية لهذه الصورة تالفة، لذا لا يمكن تعديلها بأمان.",
+      METADATA_DAMAGED:
+        "البيانات الوصفية الحالية لهذه الصورة تالفة، لذا لا يمكن تعديلها بأمان. أزل البيانات الوصفية أولًا، ثم أعد المحاولة.",
       REMOTE_RESOURCES_DISABLED:
         "يحمّل هذا الملف صورًا أو أنماطًا من الإنترنت، وهذا غير مسموح به على هذا الخادم. ضمّنها في الملف وحاول مرة أخرى.",
       TOO_MANY_PIXELS:
@@ -6093,7 +6215,7 @@ export const ar: TranslationKeys = {
       FONT_UNSUPPORTED:
         "تعذّر تحويل هذا الخط. قد يكون تالفًا أو كبيرًا جدًا أو مجموعة خطوط (.ttc) أو خطًا متغيرًا لا يدعمه هذا التنسيق.",
     },
-    generic: "حدث خطأ",
+    generic: "حدث خطأ ما. حاول مرة أخرى، وإذا استمر ذلك فاطلب من مسؤول الخادم التحقق من السجلات.",
     offline: "أنت غير متصل بالإنترنت",
     reconnecting: "جاري إعادة الاتصال بالخادم...",
     connected: "متصل",
@@ -6104,6 +6226,8 @@ export const ar: TranslationKeys = {
     connectionError: "خطأ في الاتصال",
     fileTooLarge:
       "هذا الملف أكبر من الحد المسموح لرفعه. جرّب ملفاً أصغر أو اطلب من مسؤول الخادم رفع حد الحجم.",
+    fileTooLargeWithLimit:
+      "هذا الملف أكبر من حد الرفع البالغ {limit}. جرّب ملفاً أصغر أو اطلب من مسؤول الخادم رفع حد الرفع.",
     featureNotInstalledForTool:
       'تتطلب أداة {tool} ميزة "{feature}". فعّلها من الإعدادات ← ميزات AI.',
     featureNotInstalled: 'ميزة "{feature}" غير مثبتة. فعّلها من الإعدادات ← ميزات AI.',
@@ -6150,6 +6274,12 @@ export const ar: TranslationKeys = {
     fileNotFoundInBatch: "لم يتم العثور على الملف في نتائج الدفعة",
     noFilesSelected: "لم يتم تحديد أي ملفات",
   },
+  commandPalette: {
+    placeholder: "البحث في الأدوات...",
+    empty: "لم يتم العثور على أدوات",
+    hint: "اكتب أداة أو مهمة للبحث",
+  },
+
   sidebar: {
     sponsor: "ادعمنا",
     tools: "الأدوات",
@@ -6164,6 +6294,10 @@ export const ar: TranslationKeys = {
   toolCard: {
     pin: "تثبيت",
     unpin: "إلغاء التثبيت",
+    aiStatusNotInstalled: "ميزة AI غير مثبّتة",
+    aiStatusQueued: "ميزة AI في قائمة انتظار التثبيت",
+    aiStatusInstalling: "جارٍ تثبيت ميزة AI",
+    needsAdmin: "تحتاج إلى مسؤول",
   },
   appLayout: {
     mobileNavTools: "الأدوات",
@@ -6250,8 +6384,14 @@ export const ar: TranslationKeys = {
     notInstalled: "غير مُثبَّت",
     queued: "في قائمة انتظار التثبيت",
     installing: "جارٍ التثبيت",
-    imageNOfTotal: "الصورة {n} من {total}",
-    processingComplete: "تمت معالجة الصورة بنجاح",
+    fileNOfTotal: "الملف {n} من {total}",
+    processingComplete: "اكتملت المعالجة",
+    fileStatusCompleted: "اكتمل",
+    fileStatusFailed: "فشل",
+    fileStatusProcessing: "جارٍ المعالجة",
+    fileStatusWaiting: "قيد الانتظار",
+    batchRunComplete: "اكتمل {completed} من {total}",
+    batchRunCompleteWithFailures: "اكتمل {completed} من {total}، وفشل {failed}",
     processingFailed: "فشلت المعالجة",
     settingsDialog: "الإعدادات",
     helpDialog: "المساعدة",

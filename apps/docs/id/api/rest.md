@@ -1,8 +1,9 @@
 ---
 description: "Referensi REST API lengkap. Endpoint tool, pemrosesan batch, pipeline, pustaka file, autentikasi, tim, dan operasi admin."
-i18n_output_hash: 8945c7c5ea1a
-i18n_source_hash: 73d17e904bb2
+i18n_source_hash: aaf2dd713e34
 i18n_provenance: human
+i18n_output_hash: 86a0ca75396d
+i18n_hash_version: 2
 ---
 
 # Referensi REST API {#rest-api-reference}
@@ -13,6 +14,10 @@ Spesifikasi yang dapat dibaca mesin:
 - `/api/v1/openapi.yaml` - Spesifikasi OpenAPI 3.1
 - `/llms.txt` - Ringkasan ramah LLM
 - `/llms-full.txt` - Dokumentasi lengkap ramah LLM
+
+## Batas laju {#rate-limits}
+
+Setiap operasi berada di balik pembatas laju global, jadi endpoint mana pun dapat mengembalikan `429` saat klien melewati jendelanya, bahkan jika operasi tidak menetapkan batasnya sendiri. Operasi dengan batas sendiri juga mencantumkan `429` di responsnya. Header `Retry-After` menunjukkan kapan harus mencoba lagi.
 
 ## Autentikasi {#authentication}
 
@@ -83,7 +88,7 @@ Kunci diberi awalan `si_` dan disimpan sebagai hash scrypt - kunci mentah ditamp
 | `PUT` | `/api/auth/users/:id` | Admin (`users:manage`; otoritas target) | Perbarui peran atau tim pengguna |
 | `POST` | `/api/auth/users/:id/reset-password` | Admin (`users:manage`; otoritas target) | Atur ulang kata sandi pengguna |
 | `DELETE` | `/api/auth/users/:id` | Admin (`users:manage`; otoritas target) | Hapus pengguna |
-| `GET` | `/api/v1/config/auth` | Publik | Periksa apakah autentikasi diaktifkan (`{ authEnabled: bool }`) |
+| `GET` | `/api/v1/config/auth` | Publik | Periksa apakah autentikasi diaktifkan dan metode SSO mana yang tersedia |
 | `POST` | `/api/auth/mfa/enroll` | Auth | Mulai pendaftaran TOTP MFA. Memerlukan fitur enterprise `mfa` |
 | `POST` | `/api/auth/mfa/verify` | Auth | Konfirmasi pendaftaran MFA dengan kode TOTP |
 | `POST` | `/api/auth/mfa/complete` | Publik | Selesaikan tantangan login MFA yang tertunda |
@@ -96,6 +101,8 @@ Kunci diberi awalan `si_` dan disimpan sebagai hash scrypt - kunci mentah ditamp
 | `POST` | `/api/auth/saml/callback` | Publik | Layanan konsumen asersi SAML |
 
 Ketika MFA diaktifkan untuk seorang pengguna, `POST /api/auth/login` mengembalikan `{"requiresMfa":true,"mfaToken":"..."}` alih-alih token sesi. Kirim `mfaToken` tersebut ditambah kode TOTP atau kode pemulihan ke `/api/auth/mfa/complete`.
+
+`GET /api/v1/config/auth` mengembalikan `authEnabled` dan `ssoEnforced` pada setiap instance. OIDC menambahkan `oidcEnabled`, `oidcProviderName` (null bila belum ditetapkan) dan `oidcLoginUrl` hanya saat OIDC diaktifkan. SAML menambahkan `samlEnabled`, `samlProviderName` dan `samlLoginUrl` hanya saat SAML diaktifkan dan berlisensi. `defaultCredentialsActive` hanya ada saat autentikasi diaktifkan. `ssoEnforced` tetap false kecuali instance berlisensi untuk penegakan SSO.
 
 ### Izin {#permissions}
 
@@ -120,19 +127,19 @@ Ketika MFA diaktifkan untuk seorang pengguna, `POST /api/auth/login` mengembalik
 
 Setiap tool mengikuti pola yang sama:
 
-```bash
+```bash example
 # Single file
-curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId> \
+curl -X POST http://localhost:1349/api/v1/tools/image/resize \
   -H "Authorization: Bearer <token>" \
   -F "file=@input.jpg" \
   -F 'settings={"width":800,"height":600}'
 
 # Batch (returns ZIP)
-curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
+curl -X POST http://localhost:1349/api/v1/tools/image/resize/batch \
   -H "Authorization: Bearer <token>" \
   -F "files=@a.jpg" \
   -F "files=@b.jpg" \
-  -F 'settings={...}'
+  -F 'settings={"width":800}'
 ```
 
 `<section>` adalah salah satu dari `image`, `video`, `audio`, `pdf`, atau `files`.
@@ -142,7 +149,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 - `clientJobId` adalah field formulir opsional untuk korelasi progres yang disediakan pemanggil.
 - `fileId` adalah field formulir opsional yang mereferensikan item pustaka file yang sudah ada. Ketika hadir, keluaran yang diproses disimpan sebagai versi baru dan response menyertakan `savedFileId`.
 - **Tool cepat** biasanya mengembalikan JSON 200: `{"jobId":"...","downloadUrl":"/api/v1/download/<jobId>/<filename>","originalSize":1234,"processedSize":567}`. Ambil file yang diproses dari `downloadUrl`.
-- **Setiap tool yang diantrekan** dapat mengembalikan JSON 202 jika berjalan lama atau melampaui jendela tunggu sinkron: `{"jobId":"...","async":true}`. Sambungkan ke SSE untuk progres, lalu unduh setelah selesai (lihat [Pelacakan Progres](#progress-tracking)).
+- **Setiap tool yang diantrekan** dapat mengembalikan JSON 202 jika berjalan lama atau melampaui jendela tunggu sinkron: `{"jobId":"...","async":true,"statusUrl":"/api/v1/jobs/<jobId>","progressUrl":"/api/v1/jobs/<jobId>/progress"}`. Header `Location` membawa `statusUrl` yang sama. Sambungkan ke SSE untuk progres, atau polling [Status job](#job-status), lalu unduh setelah selesai (lihat [Pelacakan Progres](#progress-tracking)).
 - **Batch** mengembalikan arsip ZIP yang dialirkan secara langsung (dengan header `X-Job-Id`) untuk tool yang terdaftar di registri batch generik.
 
 ## Referensi Tool {#tools-reference}
@@ -155,7 +162,7 @@ Katalog bersama menyertakan 121 endpoint preset konversi khusus seperti `jpg-to-
 
 Setiap preset mengunci format keluaran dan mendelegasikan ke tool dasar seperti `convert`, `convert-video`, `extract-audio`, `convert-audio`, `image-to-pdf`, `pdf-to-image`, `svg-to-raster`, atau `convert-spreadsheet`. Lihat [Preset Konversi](/id/tools/conversion-presets) untuk tabel rute lengkap dan pengaturan opsional.
 
-Preset kompresi bekerja dengan cara yang sama. `compress-image-to-20kb`, `compress-image-to-50kb`, `compress-image-to-100kb`, `compress-image-to-200kb` dan `compress-image-to-500kb` menjalankan `compress`; `compress-pdf-to-100kb`, `compress-pdf-to-200kb`, `compress-pdf-to-500kb`, `compress-pdf-to-1mb` dan `compress-pdf-to-2mb` menjalankan `compress-pdf`. Masing-masing mengunci `mode` ke `targetSize` dan `targetSizeKb` ke ukuran yang tertera pada namanya.
+Preset kompresi bekerja dengan cara yang sama. `compress-image-to-20kb`, `compress-image-to-50kb`, `compress-image-to-100kb`, `compress-image-to-200kb` dan `compress-image-to-500kb` menjalankan `compress`; `compress-pdf-to-100kb`, `compress-pdf-to-200kb`, `compress-pdf-to-500kb`, `compress-pdf-to-1mb` dan `compress-pdf-to-2mb` menjalankan `compress-pdf`. Masing-masing mengunci `mode` ke `targetSize` dan `targetSizeKb` ke ukuran yang tertera pada namanya. Kelima path `compress-image-to-*kb` sudah deprecated tetapi masih berfungsi. Panggil `compress` dengan `{"mode":"targetSize","targetSizeKb":N}` sebagai gantinya.
 
 ### Esensial {#essentials}
 
@@ -163,7 +170,7 @@ Preset kompresi bekerja dengan cara yang sama. `compress-image-to-20kb`, `compre
 |---------|------|-------------|
 | `resize` | Resize | `width`, `height`, `fit` (cover/contain/fill/inside/outside), `percentage`, `withoutEnlargement`, plus 23 preset media sosial |
 | `crop` | Crop | `left`, `top`, `width`, `height`, `unit` (px/persen) |
-| `rotate` | Rotate & Flip | `angle`, `horizontal` (bool), `vertical` (bool) |
+| `rotate` | Rotate & Flip | `angle`, `horizontal` (bool), `vertical` (bool), `transparent` (bool; hanya PNG/WebP/AVIF/TIFF/JXL, JPEG/GIF tetap hitam) |
 | `convert` | Convert | `format` (jpg/png/webp/avif/tiff/gif/heic/heif), `quality` |
 | `compress` | Compress | `mode` (quality/targetSize), `quality` (1–100), `targetSizeKb` |
 
@@ -172,6 +179,7 @@ Preset kompresi bekerja dengan cara yang sama. `compress-image-to-20kb`, `compre
 | ID Tool | Nama | Pengaturan utama |
 |---------|------|-------------|
 | `optimize-for-web` | Optimize for Web | `format` (webp/jpeg/avif/png), `quality`, `maxWidth`, `maxHeight`, `progressive`, `stripMetadata` |
+| `optimize-svg` | Optimasi SVG | `precision` (0-8), `multipass` (bool), `removeMetadata` (bool), `pretty` (bool) |
 | `strip-metadata` | Strip Metadata | - |
 | `edit-metadata` | Edit Metadata | `title`, `description`, `author`, `copyright`, `keywords`, `gps` (lat/lon), `dateTime` |
 | `bulk-rename` | Bulk Rename | `pattern` (mendukung `{n}`, `{date}`, `{original}`), `startIndex`, `padding` |
@@ -247,7 +255,7 @@ Semua tool AI berjalan di perangkat keras Anda: CPU secara default, atau NVIDIA 
 
 | ID Tool | Nama | Pengaturan utama |
 |---------|------|-------------|
-| `collage` | Collage / Grid | `template` (25+ tata letak), `gap`, `backgroundColor`, `borderRadius` - multi-file |
+| `collage` | Collage / Grid | `template`, `gap`, `backgroundColor`, `borderRadius` - multi-file |
 | `stitch` | Stitch / Combine | `direction` (horizontal/vertical/grid), `gap`, `backgroundColor`, `alignment` - multi-file |
 | `split` | Image Splitting | `mode` (grid/rows/cols), `rows`, `cols`, `tileWidth`, `tileHeight` |
 | `border` | Border & Frame | `width`, `color`, `style` (solid/gradient/pattern), `borderRadius`, `padding`, `shadow` |
@@ -281,7 +289,7 @@ Semua tool AI berjalan di perangkat keras Anda: CPU secara default, atau NVIDIA 
 | `change-fps` | Change FPS | `fps` (1-120) |
 | `video-color` | Video Color | `brightness`, `contrast`, `saturation`, `gamma` |
 | `video-speed` | Video Speed | `factor` (0.25-4), `keepPitch` (bool) |
-| `reverse-video` | Reverse Video | - (maks 5 menit) |
+| `reverse-video` | Reverse Video | - (maks 5 menit secara default; `REVERSE_VIDEO_MAX_DURATION_S`) |
 | `video-loudnorm` | Normalize Audio | - (EBU R128) |
 | `aspect-pad` | Aspect Pad | `target` (16:9/9:16/1:1/4:3/3:4), `color` (hex) |
 | `blur-pad` | Blur Pad | `target` (16:9/9:16/1:1/4:3/3:4), `blur` (2-50) |
@@ -310,7 +318,7 @@ Semua tool AI berjalan di perangkat keras Anda: CPU secara default, atau NVIDIA 
 | `trim-audio` | Trim Audio | `mode` (range/ends), `startS`, `endS`, `cutStartS`, `cutEndS` |
 | `volume-adjust` | Volume Adjust | `gainDb` (-30 hingga 30) |
 | `normalize-audio` | Normalize Audio | - (EBU R128, -16 LUFS) |
-| `fade-audio` | Fade Audio | `fadeInS` (0-30), `fadeOutS` (0-30) |
+| `fade-audio` | Fade Audio | `fadeInS` (0-30), `fadeOutS` (0-30); setidaknya salah satu harus di atas 0 |
 | `reverse-audio` | Reverse Audio | - |
 | `audio-speed` | Audio Speed | `factor` (0.25-4) |
 | `pitch-shift` | Pitch Shift | `semitones` (-12 hingga 12) |
@@ -342,7 +350,7 @@ Semua tool AI berjalan di perangkat keras Anda: CPU secara default, atau NVIDIA 
 | `linearize-pdf` | Web-Optimize PDF | - (linearisasi untuk penayangan web cepat) |
 | `grayscale-pdf` | Grayscale PDF | - |
 | `pdfa-convert` | PDF/A Convert | - (PDF/A-2 arsip) |
-| `crop-pdf` | Crop PDF | `margin` (0-2000 poin) |
+| `crop-pdf` | Crop PDF | `mode` (uniform/sides/region), `margin` (0-2000 poin), `top`/`right`/`bottom`/`left`, `x`/`y`/`width`/`height` |
 | `resize-pdf-pages` | Ubah Ukuran Halaman PDF | `pageSize` (`4x6in`, `100x150mm`, `a4`, `a5`, `a6`, `letter`, `legal`, `custom`), `width`, `height`, `unit` (`in`, `mm`), `keepOrientation` |
 | `nup-pdf` | N-up PDF | `perSheet` (2/3/4/8/9/12/16) |
 | `booklet-pdf` | Booklet PDF | `perSheet` (2/4/6/8) |
@@ -470,7 +478,7 @@ Terapkan tool generik yang mendukung batch ke beberapa file sekaligus. Mengembal
 
 Tool `ocr-pdf` mendukung rute `/batch` generik ini.
 
-```bash
+```bash example
 curl -X POST http://localhost:1349/api/v1/tools/image/compress/batch \
   -H "Authorization: Bearer <token>" \
   -F "files=@a.jpg" \
@@ -485,7 +493,7 @@ Konkurensi dikendalikan oleh `CONCURRENT_JOBS` (default: dideteksi otomatis dari
 
 ### Menjalankan pipeline {#execute-a-pipeline}
 
-```bash
+```bash example
 # Single file
 curl -X POST http://localhost:1349/api/v1/pipeline/execute \
   -H "Authorization: Bearer <token>" \
@@ -512,8 +520,10 @@ Keluaran setiap langkah adalah masukan langkah berikutnya. Pipeline mengizinkan 
 |--------|------|-------------|
 | `POST` | `/api/v1/pipeline/save` | Simpan pipeline bernama (`name`, `description`, `steps[]`) |
 | `GET` | `/api/v1/pipeline/list` | Daftar pipeline tersimpan (admin melihat semua; pengguna melihat milik sendiri) |
+| `GET` | `/api/v1/pipeline/:id` | Baca pipeline tersimpan (pemilik, admin, atau pipeline lama tanpa pemilik) |
+| `PUT` | `/api/v1/pipeline/:id` | Perbarui nama, deskripsi, dan langkah pipeline (pemilik atau admin) |
 | `DELETE` | `/api/v1/pipeline/:id` | Hapus (pemilik atau admin) |
-| `GET` | `/api/v1/pipeline/tools` | Daftar ID tool yang valid untuk langkah pipeline |
+| `GET` | `/api/v1/pipeline/tools` | Daftar ID tool yang valid untuk langkah pipeline, dengan nama, modalitas, dan input yang diterima jika tool memiliki metadata katalog |
 
 ## Pelacakan Progres {#progress-tracking}
 
@@ -530,6 +540,8 @@ Format event:
 data: {"jobId":"...","type":"single","phase":"processing","stage":"Upscaling","percent":42}
 data: {"jobId":"...","type":"single","phase":"complete","percent":100,"result":{"downloadUrl":"/api/v1/download/..."}}
 data: {"jobId":"...","type":"batch","status":"processing","completedFiles":2,"totalFiles":5,"failedFiles":0,"errors":[]}
+data: {"jobId":"...","type":"batch","status":"failed","completedFiles":0,"totalFiles":5,"failedFiles":5,"errors":[{"filename":"","error":"FFmpeg is not available: Check FFMPEG_PATH"}],"code":"ENGINE_UNAVAILABLE","details":"Check FFMPEG_PATH"}
+data: {"jobId":"...","type":"batch","status":"completed","completedFiles":5,"totalFiles":5,"failedFiles":0,"errors":[],"result":{"downloadUrl":"/api/v1/download/...","fileResults":{}}}
 ```
 
 Anda dapat meminta pembatalan untuk job yang diantrekan atau sedang berjalan dengan `POST /api/v1/jobs/:jobId/cancel`. Response-nya adalah `{"canceled":true|false}`.
@@ -673,7 +685,7 @@ curl -X POST http://localhost:1349/api/v1/admin/features/import \
   -F "archive=@ocr-linux-amd64-cpu-py312.tar.gz"
 ```
 
-Gunakan arsip `linux-arm64-cpu-py311` di arm64. Artefak yang ditandatangani untuk target lain ditolak, bukan dipasang.
+Gunakan arsip `linux-arm64-cpu-py312` di arm64. Artefak yang ditandatangani untuk target lain ditolak, bukan dipasang.
 
 ## Operasi Admin {#admin-operations}
 
@@ -772,5 +784,5 @@ Semua kesalahan mengembalikan JSON:
 | 413 | File terlalu besar (lihat `MAX_UPLOAD_SIZE_MB`) |
 | 422 | Pemrosesan gagal setelah validasi |
 | 429 | Terkena batas laju (lihat `RATE_LIMIT_PER_MIN`) |
-| 501 | Bundle fitur AI yang diperlukan tidak terpasang (`FEATURE_NOT_INSTALLED`) |
+| 409 | Bundle fitur AI yang diperlukan tidak terpasang (`FEATURE_NOT_INSTALLED`) |
 | 500 | Kesalahan server internal |

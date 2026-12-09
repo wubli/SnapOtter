@@ -1,8 +1,9 @@
 ---
 description: "Tài liệu tham khảo REST API đầy đủ. Endpoint công cụ, xử lý hàng loạt, pipeline, thư viện tệp, xác thực, nhóm và các thao tác quản trị."
-i18n_output_hash: 5af4c4a0679d
-i18n_source_hash: 73d17e904bb2
+i18n_source_hash: aaf2dd713e34
 i18n_provenance: human
+i18n_output_hash: 32422c7117a6
+i18n_hash_version: 2
 ---
 
 # Tài liệu tham khảo REST API {#rest-api-reference}
@@ -13,6 +14,10 @@ Tài liệu API tương tác kèm ví dụ request/response có sẵn tại [htt
 - `/api/v1/openapi.yaml` - đặc tả OpenAPI 3.1
 - `/llms.txt` - bản tóm tắt thân thiện với LLM
 - `/llms-full.txt` - tài liệu đầy đủ thân thiện với LLM
+
+## Giới hạn tần suất {#rate-limits}
+
+Mọi thao tác đều đi qua bộ giới hạn tần suất toàn cục, nên bất kỳ endpoint nào cũng có thể trả về `429` khi máy khách vượt quá cửa sổ của mình, kể cả khi thao tác không đặt giới hạn riêng. Các thao tác có giới hạn riêng cũng liệt kê `429` trong phản hồi. Tiêu đề `Retry-After` cho biết khi nào nên thử lại.
 
 ## Xác thực {#authentication}
 
@@ -83,7 +88,7 @@ Khóa có tiền tố `si_` và được lưu dưới dạng hash scrypt - khóa
 | `PUT` | `/api/auth/users/:id` | Admin (`users:manage`; thẩm quyền với mục tiêu) | Cập nhật vai trò hoặc nhóm của người dùng |
 | `POST` | `/api/auth/users/:id/reset-password` | Admin (`users:manage`; thẩm quyền với mục tiêu) | Đặt lại mật khẩu của người dùng |
 | `DELETE` | `/api/auth/users/:id` | Admin (`users:manage`; thẩm quyền với mục tiêu) | Xóa một người dùng |
-| `GET` | `/api/v1/config/auth` | Công khai | Kiểm tra xác thực có được bật hay không (`{ authEnabled: bool }`) |
+| `GET` | `/api/v1/config/auth` | Công khai | Kiểm tra xác thực có được bật hay không và những phương thức SSO nào được cung cấp |
 | `POST` | `/api/auth/mfa/enroll` | Xác thực | Bắt đầu đăng ký TOTP MFA. Yêu cầu tính năng enterprise `mfa` |
 | `POST` | `/api/auth/mfa/verify` | Xác thực | Xác nhận đăng ký MFA bằng mã TOTP |
 | `POST` | `/api/auth/mfa/complete` | Công khai | Hoàn tất thử thách đăng nhập MFA đang chờ |
@@ -96,6 +101,8 @@ Khóa có tiền tố `si_` và được lưu dưới dạng hash scrypt - khóa
 | `POST` | `/api/auth/saml/callback` | Công khai | Dịch vụ tiêu thụ khẳng định SAML |
 
 Khi MFA được bật cho một người dùng, `POST /api/auth/login` trả về `{"requiresMfa":true,"mfaToken":"..."}` thay vì token phiên. Gửi `mfaToken` đó cùng mã TOTP hoặc mã khôi phục tới `/api/auth/mfa/complete`.
+
+`GET /api/v1/config/auth` trả về `authEnabled` và `ssoEnforced` trên mọi phiên bản. OIDC chỉ thêm `oidcEnabled`, `oidcProviderName` (null khi chưa đặt) và `oidcLoginUrl` khi OIDC được bật. SAML chỉ thêm `samlEnabled`, `samlProviderName` và `samlLoginUrl` khi SAML được bật và có giấy phép. `defaultCredentialsActive` chỉ xuất hiện khi xác thực được bật. `ssoEnforced` vẫn là false trừ khi phiên bản được cấp phép áp dụng SSO.
 
 ### Quyền hạn {#permissions}
 
@@ -120,19 +127,19 @@ Khi MFA được bật cho một người dùng, `POST /api/auth/login` trả v�
 
 Mọi công cụ đều theo cùng một mẫu:
 
-```bash
+```bash example
 # Single file
-curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId> \
+curl -X POST http://localhost:1349/api/v1/tools/image/resize \
   -H "Authorization: Bearer <token>" \
   -F "file=@input.jpg" \
   -F 'settings={"width":800,"height":600}'
 
 # Batch (returns ZIP)
-curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
+curl -X POST http://localhost:1349/api/v1/tools/image/resize/batch \
   -H "Authorization: Bearer <token>" \
   -F "files=@a.jpg" \
   -F "files=@b.jpg" \
-  -F 'settings={...}'
+  -F 'settings={"width":800}'
 ```
 
 `<section>` là một trong `image`, `video`, `audio`, `pdf`, hoặc `files`.
@@ -142,7 +149,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 - `clientJobId` là một trường form tùy chọn để đối chiếu tiến trình do bên gọi cung cấp.
 - `fileId` là một trường form tùy chọn tham chiếu đến một mục có sẵn trong thư viện tệp. Khi có mặt, đầu ra đã xử lý được lưu thành phiên bản mới và response bao gồm `savedFileId`.
 - **Công cụ nhanh** thường trả về 200 JSON: `{"jobId":"...","downloadUrl":"/api/v1/download/<jobId>/<filename>","originalSize":1234,"processedSize":567}`. Tải tệp đã xử lý từ `downloadUrl`.
-- **Bất kỳ công cụ nào được xếp hàng** có thể trả về 202 JSON nếu chạy lâu hoặc vượt quá khung chờ đồng bộ: `{"jobId":"...","async":true}`. Kết nối SSE để theo dõi tiến trình, rồi tải xuống khi hoàn tất (xem [Theo dõi tiến trình](#progress-tracking)).
+- **Bất kỳ công cụ nào được xếp hàng** có thể trả về 202 JSON nếu chạy lâu hoặc vượt quá khung chờ đồng bộ: `{"jobId":"...","async":true,"statusUrl":"/api/v1/jobs/<jobId>","progressUrl":"/api/v1/jobs/<jobId>/progress"}`. Header `Location` mang cùng `statusUrl` đó. Kết nối SSE để theo dõi tiến trình, hoặc thăm dò [Trạng thái tác vụ](#job-status), rồi tải xuống khi hoàn tất (xem [Theo dõi tiến trình](#progress-tracking)).
 - **Route hàng loạt** trả về một kho lưu trữ ZIP được stream trực tiếp (kèm header `X-Job-Id`) cho các công cụ được đăng ký trong registry hàng loạt tổng quát.
 
 ## Tham khảo công cụ {#tools-reference}
@@ -155,7 +162,7 @@ Danh mục dùng chung bao gồm 121 endpoint cấu hình chuyển đổi chuyê
 
 Mỗi cấu hình sẵn khóa định dạng đầu ra và ủy thác cho một công cụ nền tảng như `convert`, `convert-video`, `extract-audio`, `convert-audio`, `image-to-pdf`, `pdf-to-image`, `svg-to-raster`, hoặc `convert-spreadsheet`. Xem [Cấu hình chuyển đổi sẵn](/vi/tools/conversion-presets) để biết bảng route đầy đủ và các cài đặt tùy chọn.
 
-Các preset nén hoạt động theo cách tương tự. `compress-image-to-20kb`, `compress-image-to-50kb`, `compress-image-to-100kb`, `compress-image-to-200kb` và `compress-image-to-500kb` chạy `compress`; `compress-pdf-to-100kb`, `compress-pdf-to-200kb`, `compress-pdf-to-500kb`, `compress-pdf-to-1mb` và `compress-pdf-to-2mb` chạy `compress-pdf`. Mỗi preset cố định `mode` là `targetSize` và `targetSizeKb` là dung lượng ghi trong tên của nó.
+Các preset nén hoạt động theo cách tương tự. `compress-image-to-20kb`, `compress-image-to-50kb`, `compress-image-to-100kb`, `compress-image-to-200kb` và `compress-image-to-500kb` chạy `compress`; `compress-pdf-to-100kb`, `compress-pdf-to-200kb`, `compress-pdf-to-500kb`, `compress-pdf-to-1mb` và `compress-pdf-to-2mb` chạy `compress-pdf`. Mỗi preset cố định `mode` là `targetSize` và `targetSizeKb` là dung lượng ghi trong tên của nó. Năm đường dẫn `compress-image-to-*kb` đã bị đánh dấu lỗi thời nhưng vẫn hoạt động. Hãy gọi `compress` với `{"mode":"targetSize","targetSizeKb":N}` thay thế.
 
 ### Cơ bản {#essentials}
 
@@ -163,7 +170,7 @@ Các preset nén hoạt động theo cách tương tự. `compress-image-to-20kb
 |---------|------|-------------|
 | `resize` | Đổi kích thước | `width`, `height`, `fit` (cover/contain/fill/inside/outside), `percentage`, `withoutEnlargement`, cùng 23 cấu hình mạng xã hội sẵn |
 | `crop` | Cắt | `left`, `top`, `width`, `height`, `unit` (px/percent) |
-| `rotate` | Xoay & Lật | `angle`, `horizontal` (bool), `vertical` (bool) |
+| `rotate` | Xoay & Lật | `angle`, `horizontal` (bool), `vertical` (bool), `transparent` (bool; chỉ PNG/WebP/AVIF/TIFF/JXL, JPEG/GIF vẫn đen) |
 | `convert` | Chuyển đổi | `format` (jpg/png/webp/avif/tiff/gif/heic/heif), `quality` |
 | `compress` | Nén | `mode` (quality/targetSize), `quality` (1–100), `targetSizeKb` |
 
@@ -172,6 +179,7 @@ Các preset nén hoạt động theo cách tương tự. `compress-image-to-20kb
 | ID công cụ | Tên | Cài đặt chính |
 |---------|------|-------------|
 | `optimize-for-web` | Tối ưu cho Web | `format` (webp/jpeg/avif/png), `quality`, `maxWidth`, `maxHeight`, `progressive`, `stripMetadata` |
+| `optimize-svg` | Tối ưu SVG | `precision` (0-8), `multipass` (bool), `removeMetadata` (bool), `pretty` (bool) |
 | `strip-metadata` | Xóa Metadata | - |
 | `edit-metadata` | Sửa Metadata | `title`, `description`, `author`, `copyright`, `keywords`, `gps` (lat/lon), `dateTime` |
 | `bulk-rename` | Đổi tên hàng loạt | `pattern` (hỗ trợ `{n}`, `{date}`, `{original}`), `startIndex`, `padding` |
@@ -247,7 +255,7 @@ Mọi công cụ AI đều chạy trên phần cứng của bạn: mặc định
 
 | ID công cụ | Tên | Cài đặt chính |
 |---------|------|-------------|
-| `collage` | Ghép ảnh / Lưới | `template` (25+ bố cục), `gap`, `backgroundColor`, `borderRadius` - đa tệp |
+| `collage` | Ghép ảnh / Lưới | `template`, `gap`, `backgroundColor`, `borderRadius` - đa tệp |
 | `stitch` | Ghép nối / Kết hợp | `direction` (horizontal/vertical/grid), `gap`, `backgroundColor`, `alignment` - đa tệp |
 | `split` | Chia ảnh | `mode` (grid/rows/cols), `rows`, `cols`, `tileWidth`, `tileHeight` |
 | `border` | Viền & Khung | `width`, `color`, `style` (solid/gradient/pattern), `borderRadius`, `padding`, `shadow` |
@@ -281,7 +289,7 @@ Mọi công cụ AI đều chạy trên phần cứng của bạn: mặc định
 | `change-fps` | Đổi FPS | `fps` (1-120) |
 | `video-color` | Màu Video | `brightness`, `contrast`, `saturation`, `gamma` |
 | `video-speed` | Tốc độ Video | `factor` (0.25-4), `keepPitch` (bool) |
-| `reverse-video` | Đảo ngược Video | - (tối đa 5 phút) |
+| `reverse-video` | Đảo ngược Video | - (mặc định tối đa 5 phút; `REVERSE_VIDEO_MAX_DURATION_S`) |
 | `video-loudnorm` | Chuẩn hóa âm thanh | - (EBU R128) |
 | `aspect-pad` | Đệm tỷ lệ khung hình | `target` (16:9/9:16/1:1/4:3/3:4), `color` (hex) |
 | `blur-pad` | Đệm mờ | `target` (16:9/9:16/1:1/4:3/3:4), `blur` (2-50) |
@@ -310,7 +318,7 @@ Mọi công cụ AI đều chạy trên phần cứng của bạn: mặc định
 | `trim-audio` | Cắt âm thanh | `mode` (range/ends), `startS`, `endS`, `cutStartS`, `cutEndS` |
 | `volume-adjust` | Điều chỉnh âm lượng | `gainDb` (-30 đến 30) |
 | `normalize-audio` | Chuẩn hóa âm thanh | - (EBU R128, -16 LUFS) |
-| `fade-audio` | Làm mờ dần âm thanh | `fadeInS` (0-30), `fadeOutS` (0-30) |
+| `fade-audio` | Làm mờ dần âm thanh | `fadeInS` (0-30), `fadeOutS` (0-30); ít nhất một trong hai phải lớn hơn 0 |
 | `reverse-audio` | Đảo ngược âm thanh | - |
 | `audio-speed` | Tốc độ âm thanh | `factor` (0.25-4) |
 | `pitch-shift` | Dịch cao độ | `semitones` (-12 đến 12) |
@@ -342,7 +350,7 @@ Mọi công cụ AI đều chạy trên phần cứng của bạn: mặc định
 | `linearize-pdf` | Tối ưu PDF cho Web | - (tuyến tính hóa để xem web nhanh) |
 | `grayscale-pdf` | PDF thang xám | - |
 | `pdfa-convert` | Chuyển đổi PDF/A | - (PDF/A-2 lưu trữ) |
-| `crop-pdf` | Cắt PDF | `margin` (0-2000 điểm) |
+| `crop-pdf` | Cắt PDF | `mode` (uniform/sides/region), `margin` (0-2000 điểm), `top`/`right`/`bottom`/`left`, `x`/`y`/`width`/`height` |
 | `resize-pdf-pages` | Đổi kích thước trang PDF | `pageSize` (`4x6in`, `100x150mm`, `a4`, `a5`, `a6`, `letter`, `legal`, `custom`), `width`, `height`, `unit` (`in`, `mm`), `keepOrientation` |
 | `nup-pdf` | N-up PDF | `perSheet` (2/3/4/8/9/12/16) |
 | `booklet-pdf` | Booklet PDF | `perSheet` (2/4/6/8) |
@@ -470,7 +478,7 @@ Một số công cụ cung cấp thêm endpoint ngoài `POST /api/v1/tools/<sect
 
 Công cụ `ocr-pdf` hỗ trợ route `/batch` tổng quát này.
 
-```bash
+```bash example
 curl -X POST http://localhost:1349/api/v1/tools/image/compress/batch \
   -H "Authorization: Bearer <token>" \
   -F "files=@a.jpg" \
@@ -485,7 +493,7 @@ curl -X POST http://localhost:1349/api/v1/tools/image/compress/batch \
 
 ### Thực thi một pipeline {#execute-a-pipeline}
 
-```bash
+```bash example
 # Single file
 curl -X POST http://localhost:1349/api/v1/pipeline/execute \
   -H "Authorization: Bearer <token>" \
@@ -512,8 +520,10 @@ curl -X POST http://localhost:1349/api/v1/pipeline/batch \
 |--------|------|-------------|
 | `POST` | `/api/v1/pipeline/save` | Lưu một pipeline có tên (`name`, `description`, `steps[]`) |
 | `GET` | `/api/v1/pipeline/list` | Liệt kê pipeline đã lưu (admin thấy tất cả; người dùng thấy của riêng mình) |
+| `GET` | `/api/v1/pipeline/:id` | Đọc một pipeline đã lưu (chủ sở hữu, admin hoặc pipeline cũ không có chủ sở hữu) |
+| `PUT` | `/api/v1/pipeline/:id` | Cập nhật tên, mô tả và các bước của một pipeline (chủ sở hữu hoặc admin) |
 | `DELETE` | `/api/v1/pipeline/:id` | Xóa (chủ sở hữu hoặc admin) |
-| `GET` | `/api/v1/pipeline/tools` | Liệt kê các ID công cụ hợp lệ cho các bước pipeline |
+| `GET` | `/api/v1/pipeline/tools` | Liệt kê các ID công cụ hợp lệ cho các bước pipeline, kèm tên, phương thức và đầu vào được chấp nhận khi công cụ có siêu dữ liệu danh mục |
 
 ## Theo dõi tiến trình {#progress-tracking}
 
@@ -530,6 +540,8 @@ curl -N http://localhost:1349/api/v1/jobs/<jobId>/progress \
 data: {"jobId":"...","type":"single","phase":"processing","stage":"Upscaling","percent":42}
 data: {"jobId":"...","type":"single","phase":"complete","percent":100,"result":{"downloadUrl":"/api/v1/download/..."}}
 data: {"jobId":"...","type":"batch","status":"processing","completedFiles":2,"totalFiles":5,"failedFiles":0,"errors":[]}
+data: {"jobId":"...","type":"batch","status":"failed","completedFiles":0,"totalFiles":5,"failedFiles":5,"errors":[{"filename":"","error":"FFmpeg is not available: Check FFMPEG_PATH"}],"code":"ENGINE_UNAVAILABLE","details":"Check FFMPEG_PATH"}
+data: {"jobId":"...","type":"batch","status":"completed","completedFiles":5,"totalFiles":5,"failedFiles":0,"errors":[],"result":{"downloadUrl":"/api/v1/download/...","fileResults":{}}}
 ```
 
 Bạn có thể yêu cầu hủy một tác vụ đang xếp hàng hoặc đang chạy bằng `POST /api/v1/jobs/:jobId/cancel`. Response là `{"canceled":true|false}`.
@@ -673,7 +685,7 @@ curl -X POST http://localhost:1349/api/v1/admin/features/import \
   -F "archive=@ocr-linux-amd64-cpu-py312.tar.gz"
 ```
 
-Sử dụng kho lưu trữ `linux-arm64-cpu-py311` trên arm64. Một tạo phẩm đã được ký cho một mục tiêu khác sẽ bị từ chối thay vì được cài đặt.
+Sử dụng kho lưu trữ `linux-arm64-cpu-py312` trên arm64. Một tạo phẩm đã được ký cho một mục tiêu khác sẽ bị từ chối thay vì được cài đặt.
 
 ## Thao tác quản trị {#admin-operations}
 
@@ -772,5 +784,5 @@ Mọi lỗi đều trả về JSON:
 | 413 | Tệp quá lớn (xem `MAX_UPLOAD_SIZE_MB`) |
 | 422 | Xử lý thất bại sau khi xác thực |
 | 429 | Bị giới hạn tốc độ (xem `RATE_LIMIT_PER_MIN`) |
-| 501 | Bundle tính năng AI cần thiết chưa được cài đặt (`FEATURE_NOT_INSTALLED`) |
+| 409 | Bundle tính năng AI cần thiết chưa được cài đặt (`FEATURE_NOT_INSTALLED`) |
 | 500 | Lỗi máy chủ nội bộ |

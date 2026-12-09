@@ -176,6 +176,7 @@ describe("OCR v3 bundle release workflow", () => {
         "  docker/ocr-runtime-requirements-amd64.txt \\",
         "  docker/ocr-runtime-requirements-arm64.txt \\",
         "  docker/hf-release-requirements.txt; do",
+        '  node scripts/check-audited-lock-markers.mjs "${requirements}"',
         '  pip-audit -r "${requirements}" --no-deps --disable-pip --aliases --strict',
         "done",
         "",
@@ -212,7 +213,7 @@ describe("OCR v3 bundle release workflow", () => {
     );
     expect(validationJob).toContain("Configured OCR runtime public key is not Ed25519");
     expect(validationJob).not.toContain("OCR_RUNTIME_INDEX_SIGNING_KEY_B64");
-    for (const target of ["linux-amd64-cpu-py312", "linux-arm64-cpu-py311"]) {
+    for (const target of ["linux-amd64-cpu-py312", "linux-arm64-cpu-py312"]) {
       expect(workflow).toContain(`target: ${target}`);
     }
     expect(workflow).toContain(
@@ -726,10 +727,12 @@ describe("OCR v3 bundle release workflow", () => {
       /^urllib3==2\.8\.0 \\\n {4}--hash=sha256:0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3 \\\n {4}--hash=sha256:63bf2ead4c879426ebf22ef2a781eeb4aa3b4ae798a0435506f8687fd5bb9b63$/m,
     );
     expect(requirements).not.toMatch(/^urllib3==2\.7\.0\b/m);
-    // filelock 3.29.7 carries CVE-2026-112940, CVE-2026-112913, and CVE-2026-112907 (#3863).
+    // filelock 4.2.1 carries the December 2026 advisories (#5615); 3.29.7
+    // carried CVE-2026-112940, CVE-2026-112913, and CVE-2026-112907 (#3863).
     expect(requirements).toMatch(
-      /^filelock==4\.2\.1 \\\n {4}--hash=sha256:7be2662e9e826b9bba28afc0f843a123280d799a2ea44bb5d35ccec67905ae44 \\\n {4}--hash=sha256:c4c937ccac2a813cee448e662a56366cfb374c0f8702e75f295c412cc1c5d5a3$/m,
+      /^filelock==4\.3\.0 \\\n {4}--hash=sha256:143407310acf479e82d88068e3b9a6486f45fb410c0ed8729fe7359eaabeb6f1 \\\n {4}--hash=sha256:f933f39f7e01249a4a49b9abab30edc6d4b874624c3de5dd0b0d137aa8adb979$/m,
     );
+    expect(requirements).not.toMatch(/^filelock==4\.2\.1\b/m);
     expect(requirements).not.toMatch(/^filelock==3\.29\.7\b/m);
   });
 
@@ -768,7 +771,7 @@ describe("OCR v3 bundle release workflow", () => {
       "steps",
       "timeout-minutes",
     ]);
-    expect(auditJob["runs-on"]).toBe("ubuntu-latest");
+    expect(auditJob["runs-on"]).toBe("ubuntu-24.04");
     expect(auditJob.needs).toBe("validate-inputs");
     expect(auditJob.permissions).toEqual({ contents: "read" });
     expect(JSON.stringify(auditJob)).not.toContain("secrets.");
@@ -851,7 +854,7 @@ describe("OCR v3 bundle release workflow", () => {
       "steps",
       "timeout-minutes",
     ]);
-    expect(auditJob["runs-on"]).toBe("ubuntu-latest");
+    expect(auditJob["runs-on"]).toBe("ubuntu-24.04");
     expect(auditJob.needs).toBe("validate-inputs");
     expect(auditJob.permissions).toEqual({ contents: "read" });
     expect(JSON.stringify(auditJob)).not.toContain("secrets.");
@@ -904,7 +907,7 @@ describe("OCR v3 bundle release workflow", () => {
       parsed.jobs[jobName].steps.filter((step) =>
         String(step.uses ?? "").startsWith("actions/download-artifact@"),
       );
-    const targets = ["linux-amd64-cpu-py312", "linux-arm64-cpu-py311"];
+    const targets = ["linux-amd64-cpu-py312", "linux-arm64-cpu-py312"];
     const builds = targets.map((target) => `ocr-${target}`);
     const reports = [
       ...targets.map((target) => `ocr-security-${target}`),
@@ -972,7 +975,7 @@ describe("OCR v3 bundle release workflow", () => {
     expect(signJob).toContain('"attestations": attestations');
     expect(signJob).toContain('"publicKey": (root / "trusted-public.pem").read_text()');
     expect(signJob).toContain(
-      'expected_targets = {"linux-amd64-cpu-py312", "linux-arm64-cpu-py311"}',
+      'expected_targets = {"linux-amd64-cpu-py312", "linux-arm64-cpu-py312"}',
     );
     expect(signJob).toContain('model_objects = artifact.get("modelObjects")');
     expect(signJob).toContain("model provenance does not bind its immutable revision");
@@ -1489,8 +1492,10 @@ describe("OCR v3 bundle release workflow", () => {
       const outputPath = path.join(tempRoot, `${caseName}.output`);
       const logPath = path.join(tempRoot, `${caseName}.docker.log`);
       const stateDir = path.join(tempRoot, `${caseName}.state`);
-      execFileSync("mkdir", ["-p", stateDir]);
+      const runnerTemp = path.join(tempRoot, `${caseName}.runner-temp`);
+      execFileSync("mkdir", ["-p", stateDir, runnerTemp]);
       let exitCode = 0;
+      let stderr = "";
       try {
         execFileSync("bash", ["--noprofile", "--norc", scriptPath], {
           env: {
@@ -1513,23 +1518,35 @@ describe("OCR v3 bundle release workflow", () => {
             PLATFORM: "linux/amd64",
             PLATFORM_PAIR: "linux-amd64",
             RELEASE_COMMIT: releaseCommit,
+            RUNNER_TEMP: runnerTemp,
             VERSION: version,
           },
           stdio: "pipe",
         });
       } catch (error) {
-        exitCode = (error as { status?: number }).status ?? -1;
+        const failure = error as { status?: number; stderr?: Buffer };
+        exitCode = failure.status ?? -1;
+        stderr = failure.stderr?.toString() ?? "";
       }
       return {
         exitCode,
-        log: readFileSync(logPath, "utf8"),
+        // The fake docker writes this log on its first call, so a script that
+        // fails before reaching docker leaves none. Return an empty log and the
+        // script's stderr so the assertion says why, not ENOENT (#5107).
+        log: existsSync(logPath) ? readFileSync(logPath, "utf8") : "",
         output: existsSync(outputPath) ? readFileSync(outputPath, "utf8") : "",
+        runnerTemp,
+        stderr,
       };
     };
 
     try {
       const valid = runCase("valid-checkpoint", { tagMode: "missing" });
-      expect(valid.exitCode).toBe(0);
+      expect(valid.exitCode, valid.stderr).toBe(0);
+      // Scratch files go in the job's own RUNNER_TEMP. Shared /tmp paths broke
+      // on a self-hosted runner, where another user's leftovers can't be
+      // overwritten under fs.protected_regular and the step misread them (#5107).
+      expect(existsSync(path.join(valid.runnerTemp, "existing-release-manifest.error"))).toBe(true);
       expect(valid.output).toContain(`digest=${digest}\n`);
       expect(valid.output).toContain("reused=true\n");
       for (const registry of ["ghcr.io/snapotter-hq/snapotter", "snapotter/snapotter"]) {

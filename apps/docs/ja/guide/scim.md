@@ -1,8 +1,8 @@
 ---
 description: "アイデンティティプロバイダーからSnapOtterへユーザーとグループを同期するSCIM 2.0プロビジョニングを設定します。Okta、Azure AD / Entra ID、カスタム連携をカバーします。"
-i18n_source_hash: 77ea64b4082e
-i18n_provenance: human
-i18n_output_hash: 832077edd9ba
+i18n_source_hash: 23d21f09c0e0
+i18n_provenance: machine
+i18n_output_hash: 0150347946b2
 i18n_hash_version: 2
 ---
 
@@ -112,7 +112,7 @@ SnapOtterのユーザーIDで単一のユーザーを返します。
 
 `PUT /api/v1/scim/v2/Users/:id`
 
-ユーザーの属性を置換します。`userName`、`externalId`、`emails`、`active`をサポートします。ユーザー名の変更は競合がチェックされます(新しいユーザー名が別のユーザーに使用されている場合は409)。
+ユーザーの属性を置換します。`userName`、`externalId`、`emails`、`active`をサポートします。`userName`と`externalId`の両方が、他のSCIMユーザーとの競合についてチェックされます。別のユーザーがすでに使用しているユーザー名は409と`detail: "userName already taken"`を返します。別のユーザーがすでに使用している`externalId`は409と`detail: "externalId already assigned to another user"`を返します。どちらも`scimType: "uniqueness"`を含みます。
 
 ### ユーザーのパッチ {#patch-user}
 
@@ -145,7 +145,7 @@ SnapOtterはSCIM経由でユーザーをハード削除しません。代わり�
 
 ### ユーザーの再有効化 {#reactivate-user}
 
-以前に無効化されたユーザーを再有効化するには、`active: true`を指定して`PUT`または`PATCH`リクエストを送信します。SnapOtterは無効化前の元のロールを復元します(例: `disabled:editor`が再び`editor`になります)。元のロールを判別できない場合は、`user`にフォールバックします。
+以前に無効化されたユーザーを再有効化するには、`PUT`または`PATCH`リクエストを、`active: true`を指定して送信します。SnapOtterは無効化前の元のロールを復元します(例: `disabled:editor`が再び`editor`になります)。元のロールを判別できない場合は、`user`にフォールバックします。
 
 ::: details 例: PATCHによる無効化と再有効化
 ```json
@@ -276,7 +276,7 @@ Azureは固定の同期サイクル(通常40分ごと)でユーザーとグル�
 
 ### 403 "SCIM provisioning requires an enterprise license with the scim feature" {#_403-scim-provisioning-requires-an-enterprise-license-with-the-scim-feature}
 
-ライセンスに`scim`機能が含まれていないか、ライセンスが設定されていません。SCIMにはエンタープライズプランのライセンスが必要です。`SNAPOTTER_LICENSE_KEY`が設定されており、ライセンスに`scim`機能が含まれていることを確認してください。
+ライセンスに`scim`機能が含まれていないか、ライセンスが設定されていません。SCIMにはエンタープライズプランのライセンスが必要です。[`SNAPOTTER_LICENSE_KEY`](/ja/guide/configuration#env-snapotter-license-key)が設定されており、ライセンスに`scim`機能が含まれていることを確認してください。
 
 ### 401 "Bearer token required" {#_401-bearer-token-required}
 
@@ -290,9 +290,11 @@ SCIMリクエストに`Authorization: Bearer <token>`ヘッダーが含まれて
 
 SCIMトークンがまだ生成されていません。`POST /api/v1/enterprise/scim/token`エンドポイントを使用して作成してください。
 
-### 409 "User already exists" / "userName already taken" {#_409-user-already-exists-username-already-taken}
+### 409 "User already exists" / "userName already taken" / "externalId already assigned to another user" {#_409-user-already-exists-username-already-taken}
 
-同じユーザー名のユーザーがすでに存在します。IdPが失敗した作成を再試行したときに発生することがあります。SnapOtter管理パネルで重複したユーザー名がないか確認してください。
+作成(`POST`)は409と`detail: "User already exists"`を返します。これはユーザー名または`externalId`がすでにプロビジョニングされている場合です。通常は、IdPがすでに成功した作成を再試行していることを意味するため、再送する前に既存のユーザーを確認してください。
+
+更新(`PUT`または`PATCH`)は、競合したフィールドを示します。別のユーザーがすでに使用しているユーザー名は409と`detail: "userName already taken"`を返します。別のユーザーがすでに使用している`externalId`は409と`detail: "externalId already assigned to another user"`を返します。どちらも`scimType: "uniqueness"`を含みます。IdPで重複する値を持つユーザーを見つけ、再試行する前に変更または削除してください。
 
 ### 429 "SCIM rate limit exceeded" {#_429-scim-rate-limit-exceeded}
 
@@ -304,9 +306,9 @@ SCIMのDELETEはソフト無効化です。無効化されたユーザーは、�
 
 ### `externalId` フィルターが OIDC または SAML でサインインするユーザーを見つけられない {#recover-scim-ids-in-oidc-or-saml-users}
 
-SCIM の `externalId` に専用のカラム（`users.scim_external_id`）ができる前は、OIDC または SAML のサインインで既にリンク済みのユーザーに対して SCIM の `PUT` や `PATCH` を実行すると、SCIM ID がそのユーザーのサインイン ID に書き込まれていました。アップグレード時のマイグレーションは、その値を本物の OIDC サブジェクトや SAML NameID と区別できないため、該当ユーザーはそのままにされます。そうしたユーザーでは、IdP が `externalId` を含む更新をもう一度送るまで、`filter=externalId eq "..."` は何も返しません。
+SCIM の `externalId` に専用のカラム（`users.scim_external_id`）ができる前は、OIDC または SAML のサインインで既にリンク済みのユーザーに対して SCIM の `PUT` や `PATCH` を実行すると、SCIM ID がそのユーザーのサインイン ID に書き込まれていました。アップグレード時のマイグレーションは、その値を本物の OIDC サブジェクトや SAML NameID と区別できないため、該当ユーザーはそのままにされます。そうしたユーザーでは、`filter=externalId eq "..."` は、IdP が `externalId` を含む更新をもう一度送るまで何も返しません。
 
-IdP を待ちたくない場合、監査ログが ID の裏付けになります。SCIM は各ユーザーを作成したときの `externalId` を伴う `SCIM_USER_PROVISIONED` 行を書き込みます。`scim_external_id` カラムがあるリリースにアップグレードしたら、SnapOtter データベースに対して `psql` を開き（[アカウント復旧ガイド](./account-recovery.md#older-images-and-fallbacks) に両方の構成での手順があります）、サインイン ID がまだその ID と等しいユーザーをプレビューします:
+IdP を待ちたくない場合、監査ログが ID の裏付けになります。SCIM は `SCIM_USER_PROVISIONED` 行を、各ユーザーを作成したときの `externalId` とともに書き込みます。`scim_external_id` カラムがあるリリースにアップグレードしたら、SnapOtter データベースに対して `psql` を開き（[アカウント復旧ガイド](./account-recovery.md#older-images-and-fallbacks) に両方の構成での手順があります）、サインイン ID がまだその ID と等しいユーザーをプレビューします:
 
 ```sql
 SELECT u.id, u.username, u.auth_provider, u.external_id AS scim_id

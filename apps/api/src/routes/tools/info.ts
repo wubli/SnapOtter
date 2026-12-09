@@ -5,7 +5,7 @@ import { open, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
 import { promisify } from "node:util";
-import { hasServerErrorStatus } from "@snapotter/shared";
+import { hasServerErrorStatus, toolInputErrorCode, wrapWithMemoryLimit } from "@snapotter/shared";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import sharp from "sharp";
 import { stripInternalPaths } from "../../lib/errors.js";
@@ -13,13 +13,16 @@ import { isRawExtension, validateImageBuffer } from "../../lib/file-validation.j
 import { sanitizeFilename } from "../../lib/filename.js";
 import {
   asDecoderOutOfMemory,
+  cliDecodeFailureDetails,
   DecoderOutOfMemoryError,
   decodeToSharpCompat,
   isDecoderUnavailable,
   needsCliDecode,
+  noteDecoderFallback,
 } from "../../lib/format-decoders.js";
 import { decodeHeic } from "../../lib/heic-converter.js";
 import { imageSizeLimitError } from "../../lib/image-error.js";
+import { rasterizeSanitizedSvg } from "../../lib/image-input-prep.js";
 import { multipartFailure } from "../../lib/multipart-parts.js";
 import { normalizeOperationalWriteError } from "../../lib/object-storage.js";
 import {
@@ -28,6 +31,7 @@ import {
   isSvgClientError,
   isSvgzClientError,
   sanitizeSvg,
+  svgClientErrorFields,
 } from "../../lib/svg-sanitize.js";
 
 const execFileAsync = promisify(execFile);
@@ -84,6 +88,7 @@ export function registerInfo(app: FastifyInstance) {
         ) {
           return reply.status(400).send({
             error: err instanceof Error ? err.message : "Invalid SVG",
+            ...svgClientErrorFields(err),
           });
         }
         throw asDecoderOutOfMemory(err);
@@ -115,6 +120,7 @@ export function registerInfo(app: FastifyInstance) {
             if (fallbackFormat !== "svg") {
               await sharp(fileBuffer).resize(1).raw().toBuffer();
             }
+            noteDecoderFallback(decodeErr, detectedFormat, request.log);
           } catch (rawProbeErr) {
             const probeErr = asDecoderOutOfMemory(rawProbeErr);
             if (probeErr instanceof DecoderOutOfMemoryError) {
@@ -123,8 +129,9 @@ export function registerInfo(app: FastifyInstance) {
             if (isDecoderUnavailable(decodeErr)) throw decodeErr;
             // The Sharp probe is the weaker signal: it only says Sharp can't read
             // the bytes, while the decoder's error says why the format failed.
+            // The 422 details carry both so the fallback attempt is visible.
             request.log?.warn({ err: decodeErr, toolId: "info" }, "Decode failed");
-            throw decodeErr;
+            throw new Error(cliDecodeFailureDetails(decodeErr, rawProbeErr), { cause: decodeErr });
           }
         }
       } else {
@@ -145,11 +152,26 @@ export function registerInfo(app: FastifyInstance) {
           // decoder running out of memory or failing to write its temp file
           // does: it was decoding the file, so that stays the server's 503
           // (#1628, #3451).
-          metaBuffer = await decodeHeic(fileBuffer).catch((rawErr: unknown) => {
+          try {
+            metaBuffer = await decodeHeic(fileBuffer);
+          } catch (rawErr) {
             const err = normalizeOperationalWriteError(asDecoderOutOfMemory(rawErr));
-            if (!isDecoderUnavailable(err) || err instanceof DecoderOutOfMemoryError) throw err;
-            throw new Error("Unrecognized image format", { cause: err });
-          });
+            // OOM and storage faults are the server's, not the upload's
+            // (#1628, #3451).
+            if (err instanceof DecoderOutOfMemoryError) throw err;
+            // A missing or unstartable decoder says nothing about the bytes
+            // either, so that stays the #1628 "unrecognized" answer.
+            if (isDecoderUnavailable(err)) {
+              throw new Error("Unrecognized image format", { cause: err });
+            }
+            if (hasServerErrorStatus(err)) throw err;
+            // The decoder ran and judged the bytes, not this server's setup, so
+            // this is the same unrecognized-format input error the other image
+            // tools answer. Never forward its command line or stderr, which can
+            // carry temp paths (#4407).
+            request.log?.warn({ err, toolId: "info" }, "HEIF guess rejected the upload");
+            return reply.status(400).send({ error: "Unrecognized image format" });
+          }
         }
       }
     } catch (rawErr) {
@@ -171,6 +193,7 @@ export function registerInfo(app: FastifyInstance) {
         if (isSvgClientError(err)) {
           return reply.status(400).send({
             error: err instanceof Error ? err.message : "Invalid SVG",
+            ...svgClientErrorFields(err),
           });
         }
         throw asDecoderOutOfMemory(err);
@@ -179,7 +202,11 @@ export function registerInfo(app: FastifyInstance) {
 
     try {
       const metadata = await sharp(metaBuffer).metadata();
-      const stats = await sharp(metaBuffer).stats();
+      // Metadata describes the SVG itself, so only the copy that stats() reads
+      // pixels from goes through the deadline-bound render.
+      const statsBuffer =
+        isSvg || fallbackFormat === "svg" ? await rasterizeSanitizedSvg(metaBuffer) : metaBuffer;
+      const stats = await sharp(statsBuffer).stats();
 
       // Build histogram data from stats
       const histogram = stats.channels.map((ch, i) => ({
@@ -222,6 +249,10 @@ export function registerInfo(app: FastifyInstance) {
       if (isDecoderUnavailable(err) || hasServerErrorStatus(err)) throw err;
       const tooLarge = imageSizeLimitError(err);
       if (tooLarge) return reply.status(400).send({ error: tooLarge.message });
+      const code = toolInputErrorCode(err);
+      if (err instanceof Error && (code === "SVG_TOO_COMPLEX" || code === "IMAGE_TOO_LARGE")) {
+        return reply.status(400).send({ error: err.message, code });
+      }
       return reply.status(422).send({
         error: "Failed to read image metadata",
         details: stripInternalPaths(err instanceof Error ? err.message : "Unknown error"),
@@ -306,8 +337,7 @@ async function readExifToolMeta(buffer: Buffer, ext?: string): Promise<ExifMeta 
       throw normalizeOperationalWriteError(writeErr);
     }
     const { stdout } = await execFileAsync(
-      "exiftool",
-      [
+      ...wrapWithMemoryLimit("exiftool", [
         "-j",
         "-G",
         "-ImageWidth",
@@ -320,7 +350,7 @@ async function readExifToolMeta(buffer: Buffer, ext?: string): Promise<ExifMeta 
         "-EXIF:all",
         "-XMP:XMPToolkit",
         tmpPath,
-      ],
+      ]),
       { timeout: 10_000, maxBuffer: 10 * 1024 * 1024 },
     );
     const [data] = JSON.parse(stdout) as Array<Record<string, unknown> | undefined>;

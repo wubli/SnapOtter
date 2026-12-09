@@ -1,3 +1,4 @@
+import { EventEmitter } from "node:events";
 /**
  * generatePreview honesty (#746). When the processed result can't be decoded
  * for a preview, generatePreview must return no preview and log the failure. It
@@ -665,6 +666,7 @@ describe("registerEditMetadata CLI-decoded preview generation (#2704)", () => {
     let statusCode = 200;
     let payload: unknown;
     const reply = {
+      raw: new EventEmitter(),
       status(code: number) {
         statusCode = code;
         return reply;
@@ -1238,6 +1240,7 @@ describe("registerSvgToRaster JXL preview generation (#3179)", () => {
     let statusCode = 200;
     let payload: unknown;
     const reply = {
+      raw: new EventEmitter(),
       status(code: number) {
         statusCode = code;
         return reply;
@@ -1866,7 +1869,13 @@ describe("registerFetchUrlsRoute preview decode tmpdir write faults (#3452)", ()
         ]);
         expect(putObjectMock).toHaveBeenCalledTimes(3);
         expect(reportEngineUnavailableMock).toHaveBeenCalledOnce();
-        expect(loggerMock.warn).not.toHaveBeenCalled();
+        // The DNG and RAF fallbacks each warn about the missing CLI decoder
+        // (#4071); nothing else should write to the log.
+        expect(loggerMock.warn).toHaveBeenCalled();
+        for (const [fields, message] of loggerMock.warn.mock.calls) {
+          expect(message).toBe("CLI decoder unavailable, taking Sharp fallback");
+          expect(fields).toMatchObject({ format: "raw" });
+        }
       } finally {
         dngDecodeSpy.mockRestore();
       }

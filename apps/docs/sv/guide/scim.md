@@ -1,8 +1,8 @@
 ---
 description: "Konfigurera SCIM 2.0-provisionering för att synkronisera användare och grupper från din identitetsleverantör till SnapOtter. Täcker Okta, Azure AD / Entra ID och anpassade integrationer."
-i18n_source_hash: 77ea64b4082e
-i18n_provenance: human
-i18n_output_hash: fe2f658db54e
+i18n_source_hash: 23d21f09c0e0
+i18n_provenance: machine
+i18n_output_hash: 262236d619c1
 i18n_hash_version: 2
 ---
 
@@ -112,7 +112,7 @@ Returnerar en enskild användare via deras SnapOtter-användar-ID.
 
 `PUT /api/v1/scim/v2/Users/:id`
 
-Ersätter användarens attribut. Stöder `userName`, `externalId`, `emails` och `active`. Användarnamnsändringar kontrolleras för konflikter (409 om det nya användarnamnet redan används av en annan användare).
+Ersätter användarens attribut. Stöder `userName`, `externalId`, `emails` och `active`. Både `userName` och `externalId` kontrolleras för konflikter med andra SCIM-användare. Ett användarnamn som redan används av en annan användare returnerar 409 med `detail: "userName already taken"`; en `externalId` som redan används av en annan användare returnerar 409 med `detail: "externalId already assigned to another user"`. Båda innehåller `scimType: "uniqueness"`.
 
 ### Patcha användare {#patch-user}
 
@@ -276,7 +276,7 @@ Dessa tre slutpunkter är tillgängliga utan autentisering och beskriver SCIM-se
 
 ### 403 "SCIM provisioning requires an enterprise license with the scim feature" {#_403-scim-provisioning-requires-an-enterprise-license-with-the-scim-feature}
 
-Din licens inkluderar inte funktionen `scim`, eller så är ingen licens konfigurerad. SCIM kräver en enterprise-planlicens. Verifiera att `SNAPOTTER_LICENSE_KEY` är satt och att licensen inkluderar funktionen `scim`.
+Din licens inkluderar inte funktionen `scim`, eller så är ingen licens konfigurerad. SCIM kräver en enterprise-planlicens. Verifiera att [`SNAPOTTER_LICENSE_KEY`](/sv/guide/configuration#env-snapotter-license-key) är satt och att licensen inkluderar funktionen `scim`.
 
 ### 401 "Bearer token required" {#_401-bearer-token-required}
 
@@ -290,9 +290,11 @@ Tokenen är felaktigt formaterad, använder det gamla oversionerade formatet ell
 
 Ingen SCIM-token har genererats ännu. Använd slutpunkten `POST /api/v1/enterprise/scim/token` för att skapa en.
 
-### 409 "User already exists" / "userName already taken" {#_409-user-already-exists-username-already-taken}
+### 409 "User already exists" / "userName already taken" / "externalId already assigned to another user" {#_409-user-already-exists-username-already-taken}
 
-En användare med samma användarnamn finns redan. Detta kan hända när en IdP gör om ett misslyckat skapande. Kontrollera om det finns dubbletter av användarnamn i SnapOtters administratörspanel.
+En skapning (`POST`) returnerar 409 med `detail: "User already exists"` när användarnamnet eller `externalId` redan är etablerat. Det betyder oftast att IdP:t försöker igen med en skapning som redan lyckats, så slå upp den befintliga användaren innan du skickar den igen.
+
+En uppdatering (`PUT` eller `PATCH`) namnger fältet som krockade. Ett användarnamn som redan används av en annan användare returnerar 409 med `detail: "userName already taken"`; en `externalId` som redan används av en annan användare returnerar 409 med `detail: "externalId already assigned to another user"`. Båda innehåller `scimType: "uniqueness"`. Hitta användaren med det dubbla värdet i din IdP och ändra eller rensa det innan du försöker igen.
 
 ### 429 "SCIM rate limit exceeded" {#_429-scim-rate-limit-exceeded}
 

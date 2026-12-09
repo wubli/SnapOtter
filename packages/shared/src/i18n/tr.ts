@@ -14,6 +14,7 @@ export const tr: TranslationKeys = {
     process: "İşle",
     download: "İndir",
     cancel: "İptal",
+    typeToConfirm: 'Onaylamak için "{text}" yazın',
     save: "Kaydet",
     delete: "Sil",
     settings: "Ayarlar",
@@ -49,6 +50,18 @@ export const tr: TranslationKeys = {
     privacyPolicy: "Gizlilik Politikası",
     pageNotFound: "Sayfa bulunamadı",
     pageNotFoundDescription: "Aradığınız sayfa mevcut değil veya taşınmış.",
+  },
+  toolSubmit: {
+    enterWidthOrHeight: "Bir genişlik veya yükseklik girin",
+    enterPercentage: "Bir ölçekleme yüzdesi girin",
+    percentageTooLarge: "Ölçekleme yüzdesi üst sınırı aşıyor",
+    enterTargetSize: "Bir hedef boyut girin",
+    enterCropSize: "Kırpma genişliği ve yüksekliği girin",
+    enterPageRange: "Bir sayfa aralığı girin",
+    invalidDimensions: "İzin verilen aralıkta bir genişlik veya yükseklik girin",
+    areaTooLarge: "Genişlik ve yükseklik çok fazla piksel kaplıyor",
+    enterContentAwareSize:
+      "Bir genişlik veya yükseklik girin ya da kare yeniden boyutlandırmayı açın",
   },
   feedback: {
     navLabel: "Geri bildirim paylaş",
@@ -178,13 +191,6 @@ export const tr: TranslationKeys = {
     discoverySourceLabel: "Bizi nereden duydunuz?",
     optionalHint: "(isteğe bağlı)",
     continueLabel: "Devam et",
-    analyticsConsentTitle: "Anonim kullanım istatistikleri ve çökme raporları gönderilsin mi?",
-    analyticsConsentBody:
-      "Analiz verileri dosyalarınızı içermez. Bu seçimi daha sonra Ayarlar’dan değiştirebilirsiniz.",
-    analyticsConsentLearnMore: "Neyin gönderildiğini görün",
-    analyticsConsentYes: "Gönder",
-    analyticsConsentNo: "Gönderme",
-    analyticsConsentSaveFailed: "Seçiminiz kaydedilemedi. Lütfen tekrar deneyin.",
   },
   categories: {
     essentials: "Temel Araçlar",
@@ -757,6 +763,10 @@ export const tr: TranslationKeys = {
       description:
         "Biçim dönüştürme, kalite kontrolü ve canlı önizleme ile web için görüntü optimizasyonu",
     },
+    "optimize-svg": {
+      name: "SVG Optimize Et",
+      description: "SVG kodunu svgo ile küçültür ve sonucu vektör SVG olarak korur",
+    },
     "strip-metadata": {
       name: "Görüntü Meta Verisi Kaldır",
       description: "EXIF, GPS ve kamera bilgilerini kaldırın",
@@ -1022,8 +1032,7 @@ export const tr: TranslationKeys = {
     },
     "chart-maker": {
       name: "Grafik Oluşturucu",
-      description:
-        "CSV veya JSON verilerinden çubuk, çizgi veya pasta grafik oluştur, en fazla 100 satır",
+      description: "CSV veya JSON verilerinden çubuk, çizgi veya pasta grafik oluştur",
     },
     "convert-video": {
       name: "Video Dönüştür",
@@ -1075,7 +1084,7 @@ export const tr: TranslationKeys = {
     },
     "video-loudnorm": {
       name: "Video Sesini Normalleştir",
-      description: "Video ses seviyesini yayın standardına normalleştir",
+      description: "Video sesini akış ve podcast için -16 LUFS'a normalleştir",
     },
     "aspect-pad": {
       name: "En-Boy Dolgusu",
@@ -1160,7 +1169,7 @@ export const tr: TranslationKeys = {
     },
     "normalize-audio": {
       name: "Ses Normalleştir",
-      description: "Yüksekliği yayın standardı seviyelerine dengele",
+      description: "Sesi akış ve podcast için -16 LUFS'a normalleştir",
     },
     "fade-audio": {
       name: "Ses Geçişi",
@@ -1311,7 +1320,7 @@ export const tr: TranslationKeys = {
     },
     "crop-pdf": {
       name: "PDF Kırp",
-      description: "Tüm sayfaları tek tip kenar boşluğuyla kırp",
+      description: "Sayfaları kenar boşluklarına göre veya bir alana kırp",
     },
     "resize-pdf-pages": {
       name: "PDF Sayfalarını Yeniden Boyutlandır",
@@ -1696,6 +1705,7 @@ export const tr: TranslationKeys = {
       flip: "Çevir",
       horizontal: "Yatay",
       vertical: "Dikey",
+      transparentBackground: "Saydam arka plan",
       resetAllChanges: "Tüm değişiklikleri sıfırla",
       submit: "Uygula",
       submitBatch: "Uygula ({count} dosya)",
@@ -1728,6 +1738,17 @@ export const tr: TranslationKeys = {
       larger: "%{percent} daha büyük",
       submit: "İşle ve İndir",
       submitBatch: "İşle ve İndir ({count} dosya)",
+      progressLabel: "Optimize ediliyor",
+    },
+    "optimize-svg": {
+      precision: "Ondalık Hassasiyet",
+      precisionHint:
+        "Koordinatlarda tutulan ondalık basamak sayısı. Daha az basamak daha küçük dosya demektir.",
+      removeMetadata: "Yorumları ve meta verileri kaldır",
+      multipass: "Birden fazla geçiş çalıştır",
+      pretty: "Çıktıyı okunaklı biçimlendir",
+      submit: "SVG'yi Optimize Et",
+      submitBatch: "SVG'yi Optimize Et ({count} dosya)",
       progressLabel: "Optimize ediliyor",
     },
     "strip-metadata": {
@@ -2740,6 +2761,12 @@ export const tr: TranslationKeys = {
       progressLabel: "Metin kaplaması ekleniyor",
       download: "İndir",
       defaultText: "Metninizi Buraya Yazın",
+      previewImage: "Görsel önizlemesi",
+      boxLabel: "Metin kutusu. Taşımak için sürükleyin veya ok tuşlarını kullanın.",
+      dragHint:
+        "Metni yerleştirmek için kutuyu sürükleyin. Kutu yaklaşıktır; indirilen dosya sunucuda oluşturulur.",
+      batchPositionHint:
+        "Üst ve Alt her dosyaya ayrı ayrı uygulanır, bu yüzden sürüklenecek kutu görünmez. Kutuyu geri getirmek için Özel'i seçin.",
     },
     compose: {
       screen: "Ekran",
@@ -3610,7 +3637,7 @@ export const tr: TranslationKeys = {
       windowTooShort: "Başlangıç ile bitiş arasında en az 0,1 saniye bırakın",
       start: "Başlangıç",
       end: "Bitiş",
-      precise: "Kare hassasiyetinde (yeniden kodlar)",
+      precise: "Tam bitiş karesi (tüm klibi yeniden kodlar)",
       submit: "Kırp",
       submitBatch: "Kırp ({count} dosya)",
       progressLabel: "Kırpılıyor",
@@ -3682,13 +3709,13 @@ export const tr: TranslationKeys = {
       progressLabel: "Hız değiştiriliyor",
     },
     "reverse-video": {
-      hint: "En fazla 5 dakikalık kliplerle sınırlıdır",
+      hint: "Varsayılan olarak en fazla 5 dakikalık kliplerle sınırlıdır",
       submit: "Ters Çevir",
       submitBatch: "Ters Çevir ({count} dosya)",
       progressLabel: "Ters çevriliyor",
     },
     "video-loudnorm": {
-      hint: "Sesi EBU R128 yayın standardına normalleştirir",
+      hint: "Sesi akış ve podcast için -16 LUFS'a normalleştirir",
       submit: "Normalleştir",
       submitBatch: "Normalleştir ({count} dosya)",
       progressLabel: "Normalleştiriliyor",
@@ -3881,7 +3908,7 @@ export const tr: TranslationKeys = {
       progressLabel: "Ses ayarlanıyor",
     },
     "normalize-audio": {
-      hint: "EBU R128 ses yüksekliği normalleştirme",
+      hint: "Sesi akış ve podcast için -16 LUFS'a normalleştirir",
       submit: "Normalleştir",
       submitBatch: "Normalleştir ({count} dosya)",
       progressLabel: "Normalleştiriliyor",
@@ -4145,6 +4172,19 @@ export const tr: TranslationKeys = {
     },
     "crop-pdf": {
       margin: "Kenar boşluğu (punto)",
+      mode: "Kırpma yöntemi",
+      modeUniform: "Her kenarda aynı boşluk",
+      modeSides: "Kenar başına boşluk",
+      modeRegion: "Alan",
+      top: "Üst (punto)",
+      right: "Sağ (punto)",
+      bottom: "Alt (punto)",
+      left: "Sol (punto)",
+      x: "Soldan (punto)",
+      y: "Üstten (punto)",
+      width: "Genişlik (punto)",
+      height: "Yükseklik (punto)",
+      regionHint: "Her sayfanın sol üst köşesinden ölçülür. 4x6 inç bir etiket 288 x 432 puntodur.",
       submit: "Kırp",
       submitBatch: "Kırp ({count} dosya)",
       progressLabel: "Kırpılıyor",
@@ -4295,6 +4335,9 @@ export const tr: TranslationKeys = {
       stripAll: "Belge meta verilerini kaldır",
       stripAllHint:
         "Aşağıdaki alanları yazmadan önce tarihleri, Creator, Producer, özel alanları ve XMP'yi temizler. PDF/A dosyaları uyumluluğunu kaybeder.",
+      removeAttachments: "Ekli dosyaları da kaldır",
+      removeAttachmentsHint:
+        "Gömülü dosyaları ve dosya eki açıklamalarını siler. E-faturalar (ZUGFeRD, Factur-X) ve PDF/A-3 dosyaları ekli verilerini kaybeder.",
       title: "Başlık",
       author: "Yazar",
       subject: "Konu",
@@ -4346,6 +4389,9 @@ export const tr: TranslationKeys = {
     },
     "csv-json": {
       pretty: "Biçimli yazdır",
+      typed: "Değerleri türüne çevir",
+      typedHint:
+        "Sayıları ve true/false değerlerini JSON sayısı ve mantıksal değeri olarak, boş hücreleri null olarak yazar. Baştaki sıfırlar ve JavaScript için fazla büyük sayılar metin olarak kalır.",
       submit: "Dönüştür",
       submitBatch: "Dönüştür ({count} dosya)",
       progressLabel: "Dönüştürülüyor",
@@ -4492,6 +4538,7 @@ export const tr: TranslationKeys = {
     nextImage: "Sonraki dosya",
     imageCounter: "{current} / {total}",
     settingsLabel: "Ayarlar",
+    docsLink: "Belgeler",
     downloadAllZip: "Tümünü İndir (ZIP)",
     hideSettings: "Ayarları Gizle",
     imageArea: "Önizleme alanı",
@@ -4501,6 +4548,7 @@ export const tr: TranslationKeys = {
     applyAndDownload: "Uygula ve indir",
     andMore: "ve {count} tane daha",
     importFromFiles: "Dosyalardan İçe Aktar",
+    installedReady: "{tool} hazır. Başlamak için bir dosya bırakın.",
     saveToFiles: "Dosyalara Kaydet",
     savedToFiles: "Dosyalara Kaydedildi",
     resultExpired: "Bu sonucun süresi doldu. Aracı yeniden çalıştırın.",
@@ -4521,6 +4569,8 @@ export const tr: TranslationKeys = {
       "Bu sunucudaki ffmpeg'de {encoder} kodlayıcısı yok, bu yüzden önizleme oluşturulamıyor. Yöneticinizle iletişime geçin.",
     previewEngineUnavailable:
       "Bu sunucuda ffmpeg yüklü değil, bu yüzden önizleme oluşturulamıyor. Yöneticinizden ffmpeg'i yüklemesini veya FFMPEG_PATH'i ayarlamasını isteyin.",
+    previewStorageFull:
+      "Sunucunun depolama alanı dolu, bu yüzden önizleme oluşturulamıyor. Yöneticinizden alan boşaltmasını isteyin.",
     previewProgressMessages: [
       "Su samuru ısınıyor...",
       "Pikseller öğütülüyor...",
@@ -5216,6 +5266,11 @@ export const tr: TranslationKeys = {
   },
   settings: {
     heading: "Ayarlar",
+    discardTitle: "Kaydedilmemiş değişiklikler atılsın mı?",
+    discardBody: "Bu bölümde kaydetmediğiniz değişiklikler var.",
+    discardKeepEditing: "Düzenlemeye devam et",
+    discardConfirm: "Yoksay",
+    discardSave: "Kaydet",
     nav: {
       general: "Genel",
       systemSettings: "Sistem Ayarları",
@@ -5239,6 +5294,8 @@ export const tr: TranslationKeys = {
       defaultToolViewDescription: "Ana sayfada araçların nasıl görüntüleneceği",
       sidebarOption: "Kenar Çubuğu",
       fullscreenGridOption: "Tam Ekran Izgara",
+      showSponsorButtonLabel: "Destek Düğmesi",
+      showSponsorButtonDescription: "Destek düğmesini üst gezinme çubuğunda göster",
       appVersionLabel: "Uygulama Sürümü",
       appVersionDescription: "SnapOtter'ın mevcut sürümü",
       saveButton: "Ayarları Kaydet",
@@ -5260,8 +5317,7 @@ export const tr: TranslationKeys = {
       languageLabel: "Dil",
       languageDescription: "Arayüz dili",
       loginAttemptLimitLabel: "Giriş Deneme Limiti",
-      loginAttemptLimitDescription:
-        "Kilitleme öncesi dakika başına maksimum başarısız giriş denemesi",
+      loginAttemptLimitDescription: "IP başına dakikadaki en fazla oturum açma isteği",
       fileManagementHeading: "Dosya Yönetimi",
       maxFileAgeLabel: "Maksimum Dosya Yaşı (saat)",
       maxFileAgeDescription: "İşlenmiş dosyaların otomatik temizleme öncesi saklanma süresi",
@@ -5295,7 +5351,7 @@ export const tr: TranslationKeys = {
     privacy: {
       title: "Gizlilik",
       description:
-        "Anonim Ürün Analitiği, SnapOtter'ı geliştirmeye yardımcı olur. Tüm örnek için bir yönetici tarafından ayarlanır.",
+        "Anonim Ürün Analitiği, SnapOtter'ı geliştirmeye yardımcı olur. Varsayılan olarak açıktır ve tüm örnek için bir yönetici tarafından ayarlanır.",
       analyticsLabel: "Anonim Ürün Analitiği",
       analyticsDescription:
         "Anonim kullanım verilerini (hangi araçların çalıştığı, süreler, hata kodları) ve çökme raporlarını paylaşın. IP adresi yok, hesap kimliği yok. Dosya adlarınızı, dosya içeriklerinizi, OCR çıktısını, görüntü meta verilerini veya belge metnini asla toplamayız. Hepsini durdurmak için bunu kapatın.",
@@ -5407,7 +5463,10 @@ export const tr: TranslationKeys = {
       createSuccess: "Kullanıcı başarıyla oluşturuldu",
       createFailed: "Kullanıcı oluşturulamadı",
       userLimitReached: "Kullanıcı limitine ulaşıldı (maks. {max})",
-      deleteConfirm: '"{username}" kullanıcısı silinsin mi? Bu işlem geri alınamaz.',
+      deleteTitle: "Kullanıcıyı sil",
+      deleteBody:
+        '"{username}" kullanıcısını silmek dosyalarını kaldırır ve tüm oturumlardan çıkış yaptırır. Bu işlem geri alınamaz.',
+      deleteConfirmLabel: "Kullanıcıyı sil",
       deleteSuccess: '"{username}" kullanıcısı silindi',
       deleteFailed: "Kullanıcı silinemedi",
       editHeading: "{username} Düzenle",
@@ -5460,7 +5519,9 @@ export const tr: TranslationKeys = {
       duplicateTeamError: "Bu isimde bir takım zaten var",
       renameSuccess: "Takım yeniden adlandırıldı",
       renameFailed: "Takım yeniden adlandırılamadı",
-      deleteConfirm: '"{name}" takımı silinsin mi? Üyelerin ataması kaldırılacak.',
+      deleteTitle: "Takımı sil",
+      deleteBody: '"{name}" takımını silmek üyelerin atamasını kaldırır. Bu işlem geri alınamaz.',
+      deleteConfirmLabel: "Takımı sil",
       deleteSuccess: '"{name}" takımı silindi',
       deleteFailed: "Takım silinemedi",
       cannotDeleteDefault: "Varsayılan takım veya üyesi olan bir takım silinemez",
@@ -5503,9 +5564,11 @@ export const tr: TranslationKeys = {
       editCancelButton: "İptal",
       updateSuccess: "Rol güncellendi",
       updateFailed: "Rol güncellenemedi",
-      deleteConfirm:
-        '"{name}" rolü silinsin mi? Bu roldeki {count} kullanıcı yerleşik "user" rolüne taşınacak.',
-      deleteConfirmSimple: '"{name}" rolü silinsin mi?',
+      deleteTitle: "Rolü sil",
+      deleteBody:
+        '"{name}" rolünü silmek {count} kullanıcısını yerleşik "user" rolüne taşır. Bu işlem geri alınamaz.',
+      deleteBodySimple: '"{name}" rolünü silmek geri alınamaz.',
+      deleteConfirmLabel: "Rolü sil",
       deleteSuccess: '"{name}" rolü silindi',
       deleteFailed: "Rol silinemedi",
       emptyState: "Rol bulunamadı.",
@@ -5532,7 +5595,8 @@ export const tr: TranslationKeys = {
     auditLog: {
       heading: "Denetim Günlüğü",
       allActionsFilter: "Tüm işlemler",
-      emptyState: "Denetim günlüğü kaydı yok.",
+      emptyState:
+        "Denetim günlüğü girişi yok. Kişiler oturum açtığında ve ayarları değiştirdiğinde girişler burada görünür.",
       loadFailed: "Denetim günlüğü yüklenemedi.",
       tableHeaderTime: "Zaman",
       tableHeaderUser: "Kullanıcı",
@@ -5595,8 +5659,10 @@ export const tr: TranslationKeys = {
       scopedPrefix: "Kapsam:",
       expiresPrefix: "Son kullanma: {date}",
       deleteKeyTitle: "Anahtarı sil",
-      deleteConfirm:
-        "Bu API anahtarı silinsin mi? Bunu kullanan tüm entegrasyonlar çalışmayı durduracak.",
+      deleteTitle: "API anahtarını sil",
+      deleteBody:
+        '"{name}" anahtarını silmek onu kullanan tüm entegrasyonları durdurur. Bu işlem geri alınamaz.',
+      deleteConfirmLabel: "Anahtarı sil",
       emptyState: "Henüz API anahtarı yok. Başlamak için bir tane oluşturun.",
       loadFailed: "API anahtarları yüklenemedi.",
     },
@@ -5642,6 +5708,7 @@ export const tr: TranslationKeys = {
       description: "Gelişmiş dosya işleme için AI model paketlerini yönetin.",
       installAll: "Tümünü Kur",
       diskUsage: "Disk kullanımı: {size}",
+      readyTools: "Denemeye hazır:",
       statusStale: "Paket durumu yenilenemedi. Aşağıdaki liste güncel olmayabilir.",
       sizeOnDisk: "diskte {size}",
       installed: "Kurulu",
@@ -5667,9 +5734,13 @@ export const tr: TranslationKeys = {
       resetTitle: "AI Ortamını Sıfırla",
       resetDescription:
         "Kurulu tüm AI özelliklerini ve indirilen modelleri siler, ardından sıfırdan başlar. Bir güncellemeden sonra AI araçları beklenmedik şekilde davranıyorsa ve paketi yeniden kurmak sorunu çözmüyorsa bunu kullanın.",
+      resetDescriptionPartial:
+        "Kurulu tüm AI özelliklerini ve indirilen modelleri siler, ardından sıfırdan başlar. Bu kurulumda paketlenmiş bir Python temeli yok, bu yüzden paylaşılan Python ortamı korunur ve içindeki eski bir paket varlığını sürdürür. Sorun o ortamdaysa kendiniz yeniden oluşturun.",
       resetButton: "Sıfırla",
       resetConfirmMessage:
         "Bu işlem, kurulu tüm AI özelliklerini ve modellerini siler. Bunları Hugging Face üzerinden yeniden kurmanız gerekir. Bu işlem geri alınamaz.",
+      resetConfirmMessagePartial:
+        "Bu işlem, kurulu tüm AI özelliklerini ve modellerini siler. Bunları Hugging Face üzerinden yeniden kurmanız gerekir. Paylaşılan Python ortamı korunur, bu yüzden içindeki eski bir paket varlığını sürdürür. Bu işlem geri alınamaz.",
       resetFailed: "Sıfırlama başarısız oldu: {error}",
       resetVenvKept:
         "Paylaşılan Python ortamı olduğu gibi bırakıldı: bu kurulumda ortamı yeniden oluşturacak paketlenmiş bir temel yok. Modeller, indirme önbelleği ve kurulum kayıtları temizlendi. Sorun ortamdaki eski bir paketse, o ortamı kendiniz yeniden oluşturun.",
@@ -5701,6 +5772,10 @@ export const tr: TranslationKeys = {
     password: "Parola",
     loginButton: "Giriş Yap",
     loggingIn: "Giriş yapılıyor...",
+    forgotPassword: "Parolanızı mı unuttunuz?",
+    forgotPasswordHelp:
+      "Bir yöneticiden Ayarlar > Kişiler bölümünden sıfırlamasını isteyin. Tek yönetici sizseniz sunucuda şunu çalıştırın:",
+    forgotPasswordGuide: "Hesap kurtarma kılavuzu",
     invalidCredentials: "Geçersiz kullanıcı adı veya parola",
     connectionError: "Bağlantı hatası",
     signInWith: "{provider} ile giriş yap",
@@ -5792,6 +5867,13 @@ export const tr: TranslationKeys = {
     currentPasswordPlaceholder: "Mevcut parolayı girin",
     newPasswordLabel: "Yeni parola",
     generateButton: "Güçlü parola oluştur",
+    generateForMeButton: "Benim için güçlü bir parola oluştur",
+    generateHint: "Önerilir. Tarayıcınız sizin için kaydedebilir.",
+    generatedTitle: "Güçlü parola hazır",
+    regenerateButton: "Başka bir tane oluştur",
+    generatedHint:
+      "Aşağıya girildi. Güvenli bir yere kopyalayın ya da tarayıcınızın kaydetmesine izin verin.",
+    savedConfirm: "Bu parolayı güvenli bir yere kaydettim",
     newPasswordPlaceholder: "Yeni parolayı girin",
     confirmPasswordLabel: "Yeni parolayı onaylayın",
     confirmPasswordPlaceholder: "Yeni parolayı tekrarlayın",
@@ -5841,6 +5923,7 @@ export const tr: TranslationKeys = {
     templatesLabel: "Şablonlar",
     importButton: "İçe Aktar",
     noSavedPipelines: "Kayıtlı Pipeline yok",
+    browseTemplates: "Şablonlara göz at",
     stepCount: "({count} adım)",
     stepCountPlural: "({count} adım)",
     exportPipeline: "Pipeline'ı dışa aktar",
@@ -5907,6 +5990,8 @@ export const tr: TranslationKeys = {
     fileCount: "{count} dosya",
     fileCountSingular: "{count} dosya",
     noFilesFound: "Dosya bulunamadı",
+    noMatchingFiles: "Eşleşen dosya yok",
+    clearSearch: "Aramayı temizle",
     loadFailed: "Dosyalarınız yüklenemedi.",
     selectFilePrompt: "Ayrıntıları görmek için bir dosya seçin",
     openFile: "Dosyayı Aç",
@@ -5931,6 +6016,7 @@ export const tr: TranslationKeys = {
     },
   },
   dropzone: {
+    unsupportedFileNamed: "{ext} dosyaları bu araç tarafından desteklenmiyor",
     unsupportedFileType: "Bu dosya türü bu araç tarafından desteklenmiyor",
     urlFetchFailed: "URL'den dosya alınamadı",
     ariaLabel: "Dosya bırakma alanı",
@@ -5945,6 +6031,8 @@ export const tr: TranslationKeys = {
     addUrlButton: "Ekle",
     importMultipleUrls: "Birden fazla URL içe aktar...",
     filesSelected: "{count} dosya seçildi",
+    maxFileSize: "Dosya başına en fazla {limit}",
+    fileTooLarge: "{file}, {limit} yükleme sınırından büyük.",
     dropToAdd: "Dosya eklemek için bırakın",
     dropToReplace: "Dosyayı değiştirmek için bırakın",
     ignoredWhileRunning: "İşlem devam ediyor. Dosya eklemeden önce bitmesini bekleyin.",
@@ -5964,12 +6052,22 @@ export const tr: TranslationKeys = {
     downloadAllZipSize: "Tümünü İndir (ZIP, {size})",
     downloadFilesZipSize: "{count} dosya indir (ZIP, {size})",
     downloadTypeSize: "{type} indir ({size})",
+    copyImage: "Resmi kopyala",
+    nextSteps: "Sonraki",
+    nextStepsHint: "Aynı dosyayla devam et",
+    automationPromptTitle: "Bu sıra kaydedilsin mi?",
+    automationPromptBody:
+      "Bu oturumda {count} adımı zincirlediniz. Yeniden çalıştırabileceğiniz bir otomasyon olarak kaydedin.",
+    automationPromptAccept: "Otomasyon olarak kaydet",
+    automationPromptDismiss: "Şimdi değil",
+    warningsTitle: "Uyarılarla tamamlandı",
   },
   features: {
-    notEnabledTitle: "Özellik Etkin Değil",
     notEnabledDescription:
       "Bu özellik etkin değil. Yöneticinizden Ayarlar'dan etkinleştirmesini isteyin.",
     requiresDownload: "Bu özellik ek bir indirme gerektiriyor (~{size})",
+    notInstalledTitle: "{name} henüz yüklenmedi",
+    adminCanInstall: "Bir yönetici bunu Ayarlar > AI Özellikleri bölümünden yükleyebilir.",
     retryButton: "Yeniden Dene",
     queued: "Kurulum için sıraya alındı...",
     enableButton: "{name} Etkinleştir",
@@ -6049,39 +6147,46 @@ export const tr: TranslationKeys = {
     versionLabel: "SnapOtter v{version}",
   },
   errors: {
-    networkFailed: "Ağ hatası",
+    networkFailed: "Sunucuya ulaşılamıyor. Bağlantınızı kontrol edip tekrar deneyin.",
     loadTemplatesFailed: "Şablonlar yüklenemedi",
     memeGenerationFailed: "Meme oluşturulamadı",
     loadFilesFailed: "Dosyalar yüklenemedi",
-    deleteFailed: "Silme başarısız oldu",
+    deleteFailed: "Silinemedi. Listeyi yenileyip tekrar deneyin.",
     readPdfFailed: "PDF okunamadı",
     conversionFailed: "Dönüştürme başarısız oldu",
     installFailed: "Kurulum başlatılamadı",
     uninstallFailed: "Kaldırma başarısız oldu",
     cancelInstallFailed: "Kurulum iptal edilemedi",
-    resetFailed: "Sıfırlama başarısız oldu",
+    resetFailed:
+      "Sıfırlanamadı. Tekrar deneyin; sorun sürerse sunucu yöneticinizden günlükleri kontrol etmesini isteyin.",
     codes: {
       MFA_ENROLLMENT_REQUIRED:
         "Yöneticiniz iki adımlı girişi gerektiriyor. Devam etmek için kurun.",
       ANALYSIS_EXPIRED: "Bu analizin süresi doldu. Baştan başlayın.",
       BACKGROUND_REMOVAL_EXPIRED: "Bu arka plan kaldırma işleminin süresi doldu. Baştan başlayın.",
       BROWSER_CRASHED: "Tarayıcı oluşturma sırasında çöktü. Yeniden deneyin.",
-      BROWSER_NOT_AVAILABLE: "Bu aracın ihtiyaç duyduğu tarayıcı şu anda kullanılamıyor.",
+      BROWSER_NOT_AVAILABLE:
+        "Bu aracın ihtiyaç duyduğu tarayıcı şu anda kullanılamıyor. Birazdan tekrar deneyin veya sunucu yöneticinizden tarayıcı kurulumunu kontrol etmesini isteyin.",
       DECODED_DATA_NOT_TEXT:
-        "Bu Base64 metin değil, ikili veri içeriyor; bu yüzden burada gösterilemiyor.",
-      DEPENDENCY_VALIDATION_FAILED: "Bu ayar, geçerli olmayan başka bir ayara bağlı.",
+        "Bu Base64 metin değil, ikili veri içeriyor; bu yüzden burada gösterilemiyor. Bir metin değerinin Base64'ünü yapıştırdığınızdan emin olun ve tekrar deneyin.",
+      DEPENDENCY_VALIDATION_FAILED:
+        "Bu ayar, geçerli olmayan başka bir ayara bağlı. Bağlı olduğu ayarı düzeltin ve tekrar deneyin.",
       ENCODED_TEXT_INVALID:
         "Bu geçerli bir Base64 değil. Fazladan karakter ya da kesik bir son olup olmadığını kontrol edin.",
       FEATURE_CPU_UNSUPPORTED:
-        "Bu özellik AVX destekli bir işlemci gerektirir ve bu sunucunun işlemcisinde bu destek yok.",
+        "Bu özellik AVX destekli bir işlemci gerektirir ve bu sunucunun işlemcisinde bu destek yok. Daha yeni CPU'lu bir sunucu kullanın veya başka bir araç seçin.",
       FEATURE_INCOMPATIBLE: "Bu özellik mevcut ayarlarla çalışamaz.",
-      FST_REQ_FILE_TOO_LARGE: "Bu dosya yüklenemeyecek kadar büyük.",
+      FST_REQ_FILE_TOO_LARGE:
+        "Bu dosya yüklenemeyecek kadar büyük. Daha küçük bir dosya deneyin veya sunucu yöneticinizden yükleme sınırını artırmasını isteyin.",
       IDLE_TIMEOUT: "Hareketsiz kaldığınız için oturumunuz kapatıldı. Yeniden giriş yapın.",
-      INPUT_MISSING: "Bu adımın ihtiyaç duyduğu bir dosya veya ayar eksik.",
-      INVALID_CIDR: "Bu IP adresi aralığı geçerli değil.",
+      INPUT_MISSING:
+        "Bu adımın ihtiyaç duyduğu bir dosya veya ayar eksik. Eksik dosyayı veya ayarı ekleyin ve tekrar deneyin.",
+      INVALID_CIDR:
+        "Bu IP adresi aralığı geçerli değil. Örneğin 10.0.0.0/8 gibi CIDR biçiminde girin.",
       INVALID_CODE: "Bu kod geçerli değil. Yeniden deneyin.",
       INVALID_PASSWORD: "Bu parola doğru değil.",
-      INVALID_STORED_NAME: "Bu kayıtlı dosya adı geçerli değil.",
+      INVALID_STORED_NAME:
+        "Bu kayıtlı dosya adı geçerli değil. Dosya listesini yenileyin ve tekrar deneyin.",
       LOGIN_THROTTLED: "Çok fazla giriş denemesi yapıldı. Birkaç dakika bekleyip yeniden deneyin.",
       MFA_ALREADY_ENABLED: "Bu hesapta iki adımlı giriş zaten açık.",
       MFA_ATTEMPTS_EXHAUSTED: "Çok fazla yanlış kod girildi. Girişe baştan başlayın.",
@@ -6089,7 +6194,8 @@ export const tr: TranslationKeys = {
       MFA_NOT_ENABLED: "Bu hesapta iki adımlı giriş açık değil.",
       MFA_POLICY_UNAVAILABLE: "İki adımlı giriş ilkesi denetlenemedi. Yeniden deneyin.",
       MUST_CHANGE_PASSWORD: "Devam etmeden önce parolanızı değiştirmeniz gerekiyor.",
-      NOT_ANIMATED: "Bu dosya animasyonlu bir GIF değil.",
+      NOT_ANIMATED:
+        "Bu dosya animasyonlu bir GIF değil. Animasyonlu bir GIF seçin ve tekrar deneyin.",
       NO_PENDING_ENROLLMENT: "Devam eden bir iki adımlı giriş kurulumu yok. Yeniden başlatın.",
       OIDC_DISCOVERY_FAILED: "Çoklu oturum açma sağlayıcısına ulaşılamadı.",
       OIDC_DISCOVERY_TIMEOUT: "Çoklu oturum açma sağlayıcısı zamanında yanıt vermedi.",
@@ -6099,34 +6205,53 @@ export const tr: TranslationKeys = {
         "Çoklu oturum açma yayımcı adresi, kullandığı şemayla uyuşmuyor.",
       OIDC_NO_PASSWORD: "Bu hesap çoklu oturum açmayla giriş yapıyor, bu yüzden parolası yok.",
       PASSWORD_CHANGED: "Parolanız değiştirildi. Yeniden giriş yapın.",
-      READONLY_SETTING: "Bu ayar salt okunur.",
+      READONLY_SETTING:
+        "Bu ayar sunucu tarafından yönetiliyor, bu yüzden burada değiştirilemez. Değiştirilmesi gerekiyorsa sunucu yöneticinizden isteyin.",
       SELF_DELETE: "Kendi hesabınızı silemezsiniz.",
       SELF_DEMOTE: "Kendi yönetici rolünüzü kaldıramazsınız.",
       SELF_LOCKOUT: "Bu değişiklik erişiminizi kilitler.",
       SETTING_DECRYPTION_FAILED: "Bu ayar okunamadı. Yeniden girin.",
-      STAGED_DISCARD_FAILED: "Hazırlanan dosya silinemedi.",
-      UNKNOWN_ROLE: "Böyle bir rol yok.",
-      UNKNOWN_SETTING: "Böyle bir ayar yok.",
-      UNKNOWN_TEAM: "Böyle bir ekip yok.",
+      STAGED_DISCARD_FAILED:
+        "Hazırlanan dosya silinemedi. Sayfayı yenileyin ve tekrar deneyin; sorun sürerse sunucu yöneticinizden günlükleri kontrol etmesini isteyin.",
+      UNKNOWN_ROLE: "Böyle bir rol yok. Listeden bir rol seçin.",
+      UNKNOWN_SETTING: "Böyle bir ayar yok. Sayfayı yenileyin ve tekrar deneyin.",
+      UNKNOWN_TEAM: "Böyle bir ekip yok. Listeden bir ekip seçin.",
       USERNAME_RACE_EXHAUSTED: "Bu kullanıcı adı alınmış. Başka bir ad seçin.",
-      USER_LIMIT_REACHED: "Bu örnek kullanıcı sınırına ulaştı.",
+      USER_LIMIT_REACHED:
+        "Bu örnek kullanıcı sınırına ulaştı. Sunucu yöneticinizden sınırı yükseltmesini isteyin.",
       WEBHOOK_DECRYPTION_FAILED: "Webhook gizli anahtarı okunamadı. Yeniden girin.",
-      FEATURE_NOT_INSTALLED: "Bu özellik henüz yüklenmedi.",
-      FEATURE_NOT_LICENSED: "Bu özellik için lisans gerekiyor.",
-      ESCALATION_DENIED: "Sahip olduğunuzdan fazla erişim veremezsiniz.",
-      LAST_ADMIN: "En az bir yönetici kalmalıdır.",
-      USER_DISABLED: "Bu hesap devre dışı.",
+      FEATURE_NOT_INSTALLED:
+        "Bu özellik henüz yüklenmedi. Ayarlar > Yapay Zekâ Özellikleri bölümünden yükleyin veya sunucu yöneticinizden yüklemesini isteyin.",
+      FEATURE_NOT_LICENSED:
+        "Bu özellik için lisans gerekiyor. Sunucu yöneticinizden lisans eklemesini isteyin ve tekrar deneyin.",
+      ESCALATION_DENIED:
+        "Sahip olduğunuzdan fazla erişim veremezsiniz. Bu değişikliği sizin için bir yöneticinin yapmasını isteyin.",
+      LAST_ADMIN:
+        "En az bir yönetici kalmalıdır. Önce başka bir kullanıcıyı yönetici yapın ve tekrar deneyin.",
+      USER_DISABLED:
+        "Bu hesap devre dışı. Sunucu yöneticinizden hesabı yeniden etkinleştirmesini isteyin.",
       MFA_EXPIRED: "Doğrulamanızın süresi doldu. Baştan başlayın.",
-      ENGINE_UNAVAILABLE: "Bu işleme motoru şu anda kullanılamıyor.",
-      STORAGE_QUOTA_EXCEEDED: "Depolama kotası aşıldı.",
-      TARGET_SIZE_EXCEEDED: "Sonuç hedef boyuta ulaşamıyor.",
-      TOO_MANY_FRAMES: "Bu dosyada işlenemeyecek kadar çok kare var.",
+      ENGINE_UNAVAILABLE:
+        "Bu işleme motoru şu anda kullanılamıyor. Birazdan tekrar deneyin veya başka bir araç seçin.",
+      OCR_RUNTIME_UNAVAILABLE:
+        "OCR çalışma zamanı kullanılamıyor. Ayarlar > Yapay Zekâ Özellikleri bölümünden Accurate OCR paketini yükleyin veya güncelleyin, sonra tekrar deneyin.",
+      STORAGE_QUOTA_EXCEEDED:
+        "Depolama alanınız doldu. Kayıtlı dosyalardan bazılarını silin veya bir yöneticiden kotanızı artırmasını isteyin.",
+      TARGET_SIZE_EXCEEDED:
+        "Sonuç hedef boyuta ulaşamıyor. Daha büyük bir hedef veya daha düşük bir kalite seçin.",
+      TOO_MANY_FRAMES:
+        "Bu dosyada işlenemeyecek kadar çok kare var. Daha az kare veya daha kısa bir animasyon kullanın ve tekrar deneyin.",
       FEATURE_INSTALL_BUSY:
         "Kurulum AI ortamını güncelliyor ve şu anda durdurulamaz. Kısa süre içinde tamamlanacak.",
       MULTI_FRAME_UNSUPPORTED:
         "Bu araç aynı anda tek bir görseli düzenler. Önce sayfaları veya kareleri ayrı görsellere bölün.",
+      SVG_TOO_LARGE:
+        "Bu SVG işlenemeyecek kadar büyük veya karmaşık. SVG'yi basitleştirin veya daha küçüğünü kullanın ve tekrar deneyin.",
+      SVG_ENCODING_UNSUPPORTED:
+        "Bu SVG UTF-8 olarak kodlanmış olmalı. UTF-8 olarak kaydedip tekrar deneyin.",
       CANCELED: "İşlem iptal edildi.",
-      PAGE_OUT_OF_RANGE: "Bu sayfa aralığı, bu PDF'de olmayan bir sayfa içeriyor.",
+      PAGE_OUT_OF_RANGE:
+        "Bu sayfa aralığı, bu PDF'de olmayan bir sayfa içeriyor. Sayfa sayısını kontrol edin ve bu sayının içinde bir aralık girin.",
       INVALID_PAGE_RANGE: "Bu sayfa aralığı geçersiz. 1-3,5 gibi sayfa numaraları kullanın.",
       CANNOT_REMOVE_ALL_PAGES: "Tüm sayfaları kaldıramazsınız. En az bir sayfa bırakın.",
       NESTING_TOO_DEEP: "Bu dosya dönüştürülemeyecek kadar derin iç içe geçmiş.",
@@ -6135,6 +6260,8 @@ export const tr: TranslationKeys = {
       PDF_DAMAGED: "Bu PDF hasarlı. PDF Onar aracından geçirip tekrar deneyin.",
       PDF_PASSWORD_PROTECTED:
         "Bu PDF parola korumalı. PDF Kilidini Aç aracıyla kilidini açıp tekrar deneyin.",
+      SVG_TOO_COMPLEX:
+        "Bu SVG'nin işlenmesi çok uzun sürüyor. Filtrelerini veya tekrarlanan şekillerini sadeleştirip tekrar deneyin.",
       IMAGE_TOO_LARGE: "Bu görüntü işlenemeyecek kadar büyük. Boyutlarını küçültüp tekrar deneyin.",
       RESULT_TOO_LARGE:
         "Bu ayarların üreteceği sonuç çok büyük. Daha küçük bir görüntü veya daha küçük sonuç veren ayarlar kullanın.",
@@ -6143,13 +6270,14 @@ export const tr: TranslationKeys = {
         "Bu görüntü okunamıyor. Dosya bozuk olabilir veya bu aracın desteklemediği bir kodlama kullanıyor olabilir.",
       INVALID_SETTINGS: "Bu ayarlar bu dosyayla çalışmıyor. Değerleri kontrol edip tekrar deneyin.",
       CHART_DATA_INVALID:
-        "Grafik Oluşturucu bu dosyadan grafik verisi okuyamadı. Her satırında bir etiket ve sıfır ya da daha büyük bir sayı olan, en fazla 100 satırlık bir CSV veya JSON kullanın.",
+        "Grafik Oluşturucu bu dosyadan grafik verisi okuyamadı. Her satırında bir etiket ve sıfır ya da daha büyük bir sayı olan bir CSV veya JSON kullanın; veri kümesi çok büyükse daha az satır kullanın.",
       NO_FACE_DETECTED: "Yüz bulunamadı. İyi ışıkta, önden çekilmiş net bir fotoğraf yükleyin.",
       TARGET_SIZE_UNREACHABLE:
         "Bu dosya hedef boyuta kadar küçültülemiyor. Daha büyük bir hedef deneyin.",
       TOO_MANY_PAGES:
         "Bu PDF'de tek seferde işlenemeyecek kadar çok sayfa var. Daha az sayfa seçip tekrar deneyin.",
-      METADATA_DAMAGED: "Bu görüntünün mevcut meta verileri bozuk, bu yüzden güvenle düzenlenemez.",
+      METADATA_DAMAGED:
+        "Bu görüntünün mevcut meta verileri bozuk, bu yüzden güvenle düzenlenemez. Önce meta verileri kaldırın ve tekrar deneyin.",
       REMOTE_RESOURCES_DISABLED:
         "Bu dosya internetten görüntü veya stil yüklüyor ve bu sunucu buna izin vermiyor. Bunları dosyanın içine gömüp tekrar deneyin.",
       TOO_MANY_PIXELS:
@@ -6159,7 +6287,8 @@ export const tr: TranslationKeys = {
       FONT_UNSUPPORTED:
         "Bu yazı tipi dönüştürülemiyor. Hasarlı, çok büyük, bir yazı tipi koleksiyonu (.ttc) ya da bu biçimin desteklemediği bir değişken yazı tipi olabilir.",
     },
-    generic: "Bir hata oluştu",
+    generic:
+      "Bir şeyler ters gitti. Tekrar deneyin; sorun sürerse sunucu yöneticinizden günlükleri kontrol etmesini isteyin.",
     offline: "Çevrimdışısınız",
     reconnecting: "Sunucuya yeniden bağlanılıyor...",
     connected: "Bağlandı",
@@ -6170,6 +6299,8 @@ export const tr: TranslationKeys = {
     connectionError: "Bağlantı hatası",
     fileTooLarge:
       "Bu dosya yüklemek için çok büyük. Daha küçük bir dosya deneyin veya sunucu yöneticinizden yükleme sınırını artırmasını isteyin.",
+    fileTooLargeWithLimit:
+      "Bu dosya {limit} yükleme sınırından büyük. Daha küçük bir dosya deneyin veya sunucu yöneticinizden yükleme sınırını artırmasını isteyin.",
     featureNotInstalledForTool:
       '{tool} için "{feature}" özelliği gerekiyor. Ayarlar → AI Özellikleri bölümünden etkinleştirin.',
     featureNotInstalled:
@@ -6219,6 +6350,12 @@ export const tr: TranslationKeys = {
     fileNotFoundInBatch: "Dosya toplu iş sonuçlarında bulunamadı",
     noFilesSelected: "Dosya seçilmedi",
   },
+  commandPalette: {
+    placeholder: "Araç ara...",
+    empty: "Araç bulunamadı",
+    hint: "Aramak için bir araç veya görev yazın",
+  },
+
   sidebar: {
     sponsor: "Bize destek olun",
     tools: "Araçlar",
@@ -6233,6 +6370,10 @@ export const tr: TranslationKeys = {
   toolCard: {
     pin: "Sabitle",
     unpin: "Kaldır",
+    aiStatusNotInstalled: "AI özelliği yüklü değil",
+    aiStatusQueued: "AI özelliği kurulum için sırada",
+    aiStatusInstalling: "AI özelliği yükleniyor",
+    needsAdmin: "Yönetici gerekli",
   },
   appLayout: {
     mobileNavTools: "Araçlar",
@@ -6319,8 +6460,14 @@ export const tr: TranslationKeys = {
     notInstalled: "Kurulu değil",
     queued: "Kurulum sırasında",
     installing: "Kuruluyor",
-    imageNOfTotal: "{total} görselden {n}. görsel",
-    processingComplete: "Görsel başarıyla işlendi",
+    fileNOfTotal: "{total} dosyadan {n}. dosya",
+    processingComplete: "İşlem tamamlandı",
+    fileStatusCompleted: "Tamamlandı",
+    fileStatusFailed: "Başarısız",
+    fileStatusProcessing: "İşleniyor",
+    fileStatusWaiting: "Bekliyor",
+    batchRunComplete: "{total} dosyadan {completed} tanesi tamam",
+    batchRunCompleteWithFailures: "{total} dosyadan {completed} tanesi tamam, {failed} başarısız",
     processingFailed: "İşlem başarısız oldu",
     settingsDialog: "Ayarlar",
     helpDialog: "Yardım",

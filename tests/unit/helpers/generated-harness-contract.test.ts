@@ -1,9 +1,14 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { getRequiredBundlesForTool, TOOL_OPTIONAL_BUNDLE_MAP } from "@snapotter/shared";
+import {
+  getOptionalBundleForTool,
+  getRequiredBundlesForTool,
+  TOOL_OPTIONAL_BUNDLE_MAP,
+} from "@snapotter/shared";
 import { describe, expect, it } from "vitest";
 import { getToolConfig } from "../../../apps/api/src/routes/tool-factory.js";
 import { registerCompressPdf } from "../../../apps/api/src/routes/tools/compress-pdf.js";
+import { PER_REQUEST_AI_GATED_TOOLS } from "../../helpers/generated-case-accounting.js";
 
 const GENERATED = join(process.cwd(), "tests/integration/generated");
 const source = (filename: string): string => readFileSync(join(GENERATED, filename), "utf8");
@@ -26,6 +31,19 @@ describe("generated QA harness contract", () => {
     },
   );
 
+  // #5213: these harnesses call processV2 directly, so an optional-bundle-only
+  // tool must not be skipped whole, and each case checks its own bundle.
+  it.each(["fuzz-settings.test.ts", "settings-pairwise.test.ts"])(
+    "%s gates optional-bundle-only tools per case, not per tool",
+    (filename) => {
+      const text = source(filename);
+      expect(text).toMatch(/!PER_REQUEST_AI_GATED_TOOLS\.has\(toolId\)/);
+      expect(text).toMatch(
+        /findMissingSettingsBundle\(config, parsed\.data, REQUIRE_AI_FEATURES\)/,
+      );
+    },
+  );
+
   it.each([
     "format-matrix-generated.shared.ts",
     "format-matrix-multimodal.test.ts",
@@ -37,7 +55,7 @@ describe("generated QA harness contract", () => {
   });
 
   // #4443: under REQUIRE_AI_FEATURES=1 a bundle missing from DATA_DIR must
-  // fail the tool by name, not skip it or hide behind per-request 501s.
+  // fail the tool by name, not skip it or hide behind per-request 409s.
   it.each([
     "format-matrix-generated.shared.ts",
     "format-matrix-multimodal.test.ts",
@@ -47,6 +65,49 @@ describe("generated QA harness contract", () => {
     expect(text).toContain("requiredAiGate(toolId");
     expect(text).toContain("firstMissingBundle: getFirstMissingBundleForTool");
     expect(text).not.toMatch(/&& !REQUIRE_AI_FEATURES\)/);
+  });
+
+  // #5206: the image format matrix must leave optional-bundle-only tools to
+  // the per-request 409 handling instead of skipping the whole tool.
+  it("image format matrix gates optional-bundle-only tools per request, not per tool", () => {
+    const text = source("format-matrix-generated.shared.ts");
+    expect(text).toContain("PER_REQUEST_AI_GATED_TOOLS");
+    expect(text).toMatch(/!PER_REQUEST_AI_GATED_TOOLS\.has\(toolId\)/);
+  });
+
+  // #5196: smart-crop's face-detection bundle is optional, so a whole-tool skip
+  // hid its subject and trim cases from every CI run. A tool that bypasses the
+  // gate must stay AI-gated so its bundle-needing cases still meet the
+  // per-request 409 handling.
+  it("settings matrix gates optional-bundle-only tools per request, not per tool", () => {
+    const text = source("settings-matrix.test.ts");
+    const body = text.match(/const AI_GATED_TOOLS = new Set\(\[([^\]]*)\]\)/)?.[1];
+    expect(body, "AI_GATED_TOOLS not found in settings-matrix.test.ts").toBeDefined();
+    const aiGated = [...(body ?? "").matchAll(/"([^"]+)"/g)].map((m) => m[1] as string);
+
+    expect(PER_REQUEST_AI_GATED_TOOLS).toContain("smart-crop");
+    for (const toolId of PER_REQUEST_AI_GATED_TOOLS) {
+      expect(aiGated, `${toolId} must stay AI-gated`).toContain(toolId);
+      expect(getRequiredBundlesForTool(toolId), `${toolId} has a required bundle`).toEqual([]);
+      expect(getOptionalBundleForTool(toolId), `${toolId} has no optional bundle`).not.toBeNull();
+    }
+    expect(text).toMatch(/!PER_REQUEST_AI_GATED_TOOLS\.has\(toolId\)/);
+  });
+
+  // #5207: OCR's Fast tier needs no bundle, so the settings matrix runs it. The
+  // shared set stays smart-crop only because the format matrix and fuzz baseline
+  // send OCR's "balanced" default, which 409s without the pack.
+  it("settings matrix runs ocr's Fast tier without sharing the gate bypass", () => {
+    const text = source("settings-matrix.test.ts");
+    const body = text.match(/const FAST_TIER_AI_GATED_TOOLS = new Set\(\[([^\]]*)\]\)/)?.[1];
+    expect(body, "FAST_TIER_AI_GATED_TOOLS not found in settings-matrix.test.ts").toBeDefined();
+    const fastTier = [...(body ?? "").matchAll(/"([^"]+)"/g)].map((m) => m[1] as string);
+    expect(fastTier).toEqual(["ocr", "ocr-pdf"]);
+    expect(text).toMatch(/!FAST_TIER_AI_GATED_TOOLS\.has\(toolId\)/);
+    for (const toolId of fastTier) {
+      expect(getRequiredBundlesForTool(toolId), `${toolId} has a required bundle`).toEqual([]);
+      expect(PER_REQUEST_AI_GATED_TOOLS.has(toolId)).toBe(false);
+    }
   });
 
   it("multimodal matrix consumes the shared image-inclusive fixture index", () => {
@@ -101,12 +162,8 @@ describe("generated QA harness contract", () => {
     expect(set, "AI_GATED_TOOLS literal not found").not.toBeNull();
     const ids = [...(set?.[1] ?? "").matchAll(/"([^"]+)"/g)].map(([, id]) => id);
     expect(ids.length).toBeGreaterThan(0);
-    const knownUnbundled = new Set(["beautify", "image-enhancement"]); // #5181
     const unbundled = ids.filter(
-      (id) =>
-        !knownUnbundled.has(id) &&
-        getRequiredBundlesForTool(id).length === 0 &&
-        !TOOL_OPTIONAL_BUNDLE_MAP[id],
+      (id) => getRequiredBundlesForTool(id).length === 0 && !TOOL_OPTIONAL_BUNDLE_MAP[id],
     );
     expect(unbundled).toEqual([]);
   });

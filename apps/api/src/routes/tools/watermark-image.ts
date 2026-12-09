@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
-import { hasServerErrorStatus } from "@snapotter/shared";
+import { hasServerErrorStatus, isToolInputError, toolInputErrorCode } from "@snapotter/shared";
 import type { FastifyInstance } from "fastify";
 import sharp from "sharp";
 import { z } from "zod";
+import { env } from "../../config.js";
 import { runPerFrame } from "../../lib/animated-image.js";
 import { sendInputValidationError } from "../../lib/engine-unavailable.js";
 import { formatZodErrors, stripInternalPaths } from "../../lib/errors.js";
@@ -12,7 +13,7 @@ import { asDecoderOutOfMemory, isDecoderUnavailable } from "../../lib/format-dec
 import { imageSizeLimitError } from "../../lib/image-error.js";
 import { multipartFailure } from "../../lib/multipart-parts.js";
 import { normalizeOperationalWriteError, putObject } from "../../lib/object-storage.js";
-import { resolveOutputFormat } from "../../lib/output-format.js";
+import { inputOutputFormat, resolveOutputFormat } from "../../lib/output-format.js";
 import { InputValidationError } from "../../modality/contract.js";
 import { inputHandlerFor } from "../../modality/input-handler.js";
 
@@ -82,6 +83,14 @@ export function registerWatermarkImage(app: FastifyInstance) {
       return reply.status(400).send({ error: "No watermark image provided" });
     }
 
+    const logoLimitKb = env.MAX_LOGO_SIZE_KB;
+    if (logoLimitKb > 0 && watermarkBuffer.length > logoLimitKb * 1024) {
+      const sizeKb = Math.ceil(watermarkBuffer.length / 1024);
+      return reply.status(400).send({
+        error: `Watermark image is ${sizeKb} KB, over the ${logoLimitKb} KB limit (MAX_LOGO_SIZE_KB)`,
+      });
+    }
+
     try {
       // Shared image input chain (validate, HEIC/RAW decode, SVG sanitize,
       // AVIF probe, autoOrient), the same handler compare/vectorize/compose
@@ -90,6 +99,8 @@ export function registerWatermarkImage(app: FastifyInstance) {
       const imageHandler = inputHandlerFor("image");
       const preparedMain = await imageHandler.prepare(mainBuffer, filename, {
         scratchDir: tmpdir(),
+        outputFormat: (input) => inputOutputFormat(input, settings, filename),
+        log: request.log,
       });
       mainBuffer = preparedMain.buffer;
       filename = preparedMain.filename;
@@ -98,6 +109,7 @@ export function registerWatermarkImage(app: FastifyInstance) {
         watermarkBuffer = (
           await imageHandler.prepare(watermarkBuffer, watermarkFilename, {
             scratchDir: tmpdir(),
+            log: request.log,
           })
         ).buffer;
       } catch (err) {
@@ -217,6 +229,12 @@ export function registerWatermarkImage(app: FastifyInstance) {
     } catch (rawErr) {
       if (rawErr instanceof InputValidationError) {
         return sendInputValidationError(reply, rawErr, "watermark-image", request.log);
+      }
+      // A page stack the tool can't keep, refused the way the factory routes
+      // refuse it, so a rotated base and an unrotated one answer alike (#5133).
+      if (isToolInputError(rawErr)) {
+        const code = toolInputErrorCode(rawErr);
+        return reply.status(400).send({ error: rawErr.message, ...(code && { code }) });
       }
       const err = normalizeOperationalWriteError(asDecoderOutOfMemory(rawErr));
       if (isDecoderUnavailable(err) || hasServerErrorStatus(err)) throw err;

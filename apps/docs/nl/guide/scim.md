@@ -1,8 +1,8 @@
 ---
 description: "Stel SCIM 2.0-provisioning in om gebruikers en groepen vanuit je identity provider naar SnapOtter te synchroniseren. Behandelt Okta, Azure AD / Entra ID en aangepaste integraties."
-i18n_source_hash: 77ea64b4082e
-i18n_provenance: human
-i18n_output_hash: 6a05ca4bef1a
+i18n_source_hash: 23d21f09c0e0
+i18n_provenance: machine
+i18n_output_hash: 7f8287225d0c
 i18n_hash_version: 2
 ---
 
@@ -112,7 +112,7 @@ Geeft één gebruiker terug op basis van hun SnapOtter-gebruikers-ID.
 
 `PUT /api/v1/scim/v2/Users/:id`
 
-Vervangt de attributen van de gebruiker. Ondersteunt `userName`, `externalId`, `emails` en `active`. Wijzigingen van de gebruikersnaam worden gecontroleerd op conflicten (409 als de nieuwe gebruikersnaam al door een andere gebruiker in gebruik is).
+Vervangt de attributen van de gebruiker. Ondersteunt `userName`, `externalId`, `emails` en `active`. Zowel `userName` als `externalId` worden gecontroleerd op conflicten met andere SCIM-gebruikers. Een gebruikersnaam die al door een andere gebruiker wordt gebruikt, geeft 409 met `detail: "userName already taken"`; een `externalId` die al door een andere gebruiker wordt gebruikt, geeft 409 met `detail: "externalId already assigned to another user"`. Beide bevatten `scimType: "uniqueness"`.
 
 ### Gebruiker patchen {#patch-user}
 
@@ -147,7 +147,7 @@ De gebruiker kan niet meer inloggen of API-sleutels gebruiken. Hun gegevens (bes
 
 Om een eerder gedeactiveerde gebruiker te heractiveren, stuur je een `PUT`- of `PATCH`-verzoek met `active: true`. SnapOtter herstelt de oorspronkelijke rol van vóór de deactivatie (bijv. `disabled:editor` wordt weer `editor`). Als de oorspronkelijke rol niet kan worden bepaald, valt het terug op `user`.
 
-::: details Voorbeeld: deactiveren en heractiveren via PATCH
+::: details 
 ```json
 // Deactivate
 {
@@ -164,7 +164,7 @@ Om een eerder gedeactiveerde gebruiker te heractiveren, stuur je een `PUT`- of `
     { "op": "replace", "path": "active", "value": true }
   ]
 }
-```
+```Voorbeeld: deactiveren en heractiveren via PATCH
 :::
 
 ## Groepsbewerkingen {#group-operations}
@@ -276,7 +276,7 @@ De `ServiceProviderConfig` adverteert deze mogelijkheden:
 
 ### 403 "SCIM provisioning requires an enterprise license with the scim feature" {#_403-scim-provisioning-requires-an-enterprise-license-with-the-scim-feature}
 
-Je licentie bevat de `scim`-functie niet, of er is geen licentie geconfigureerd. SCIM vereist een enterprise-plan-licentie. Controleer of `SNAPOTTER_LICENSE_KEY` is ingesteld en of de licentie de `scim`-functie bevat.
+Je licentie bevat de `scim`-functie niet, of er is geen licentie geconfigureerd. SCIM vereist een enterprise-plan-licentie. Controleer of [`SNAPOTTER_LICENSE_KEY`](/nl/guide/configuration#env-snapotter-license-key) is ingesteld en of de licentie de `scim`-functie bevat.
 
 ### 401 "Bearer token required" {#_401-bearer-token-required}
 
@@ -290,9 +290,11 @@ Het token heeft een onjuiste indeling, gebruikt het verouderde formaat zonder ve
 
 Er is nog geen SCIM-token gegenereerd. Gebruik het `POST /api/v1/enterprise/scim/token`-eindpunt om er een aan te maken.
 
-### 409 "User already exists" / "userName already taken" {#_409-user-already-exists-username-already-taken}
+### 409 "User already exists" / "userName already taken" / "externalId already assigned to another user" {#_409-user-already-exists-username-already-taken}
 
-Er bestaat al een gebruiker met dezelfde gebruikersnaam. Dit kan gebeuren wanneer een IdP een mislukte aanmaak opnieuw probeert. Controleer op dubbele gebruikersnamen in het SnapOtter-beheerdersvenster.
+Een aanmaak (`POST`) geeft 409 met `detail: "User already exists"` wanneer de gebruikersnaam of de `externalId` al is ingericht. Meestal betekent dit dat de IdP een aanmaak opnieuw probeert die al is geslaagd, dus zoek de bestaande gebruiker op voordat je het opnieuw verstuurt.
+
+Een update (`PUT` of `PATCH`) noemt het veld dat is gebotst. Een gebruikersnaam die al door een andere gebruiker wordt gebruikt, geeft 409 met `detail: "userName already taken"`; een `externalId` die al door een andere gebruiker wordt gebruikt, geeft 409 met `detail: "externalId already assigned to another user"`. Beide bevatten `scimType: "uniqueness"`. Zoek de gebruiker met de dubbele waarde in je IdP en wijzig of verwijder die voordat je het opnieuw probeert.
 
 ### 429 "SCIM rate limit exceeded" {#_429-scim-rate-limit-exceeded}
 

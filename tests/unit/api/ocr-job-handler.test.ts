@@ -1,5 +1,6 @@
 import { statSync } from "node:fs";
 import { join } from "node:path";
+import type { FastifyBaseLogger } from "fastify";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -15,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   prepare: vi.fn(),
   receiveUpload: vi.fn(),
   requestCancel: vi.fn(),
+  validateStagedOcrImage: vi.fn(),
   waitForJob: vi.fn(),
 }));
 
@@ -48,6 +50,10 @@ vi.mock("../../../apps/api/src/routes/progress.js", () => ({
 
 vi.mock("../../../apps/api/src/lib/object-storage.js", () => ({
   deleteObject: mocks.deleteObject,
+}));
+
+vi.mock("../../../apps/api/src/lib/ocr-ingress-validation.js", () => ({
+  validateStagedOcrImage: mocks.validateStagedOcrImage,
 }));
 
 vi.mock("../../../apps/api/src/lib/upload-cleanup.js", async (importOriginal) => {
@@ -113,6 +119,7 @@ beforeEach(() => {
   mocks.hasPersistedJobRow.mockResolvedValue(false);
   mocks.insertToolJobAlias.mockResolvedValue(true);
   mocks.requestCancel.mockResolvedValue(true);
+  mocks.validateStagedOcrImage.mockResolvedValue(null);
   mocks.waitForJob.mockResolvedValue(null);
   mocks.receiveUpload.mockResolvedValue({
     key: "uploads/ocr-job/scan.png",
@@ -968,7 +975,7 @@ describe("OCR route enqueue safety", () => {
             providers: [],
           });
         },
-        501,
+        409,
         { error: "Feature not installed" },
       ],
       [
@@ -1090,7 +1097,7 @@ describe("OCR route enqueue safety", () => {
             providers: [],
           });
         },
-        501,
+        409,
       ],
       [
         "enqueue failure without persisted jobs row",
@@ -1313,10 +1320,12 @@ describe("OCR AI job handler resource controls", () => {
 
   it("normalizes inside the worker with the OCR pixel cap and job signal", async () => {
     const controller = new AbortController();
+    const log = { warn: vi.fn() } as unknown as FastifyBaseLogger;
     const ctx: ToolProcessCtx = {
       scratchDir: "/tmp/ocr-job",
       signal: controller.signal,
       report: vi.fn(),
+      log,
     };
     mocks.extractText.mockImplementationOnce(async (_input, _scratch, _options, report) => {
       report(0, "starting");
@@ -1341,6 +1350,8 @@ describe("OCR AI job handler resource controls", () => {
       maxDimension: 40_000,
       maxPixels: 40_000_000,
       signal: controller.signal,
+      // worker image prep warn must join to the BullMQ job (#1621)
+      log,
     });
     expect(mocks.extractText).toHaveBeenCalledWith(
       NORMALIZED,
@@ -1452,6 +1463,43 @@ describe("OCR PDF worker: the job deadline follows the runtime budget", () => {
       expect.any(Function),
     );
   });
+
+  it("passes the configured MAX_OCR_PDF_PAGES cap to extractPdfText", async () => {
+    mocks.extractPdfText.mockResolvedValueOnce({
+      text: "ok",
+      pages: 1,
+      engine: "tesseract",
+      requestedQuality: "fast",
+      actualQuality: "fast",
+      degraded: false,
+      warnings: [],
+    });
+    const originalCap = env.MAX_OCR_PDF_PAGES;
+    env.MAX_OCR_PDF_PAGES = 7;
+    try {
+      const data = { ...job(), toolId: "ocr-pdf", settings: { quality: "fast", language: "en" } };
+      const pdf = join(__dirname, "../../fixtures/document/valid/test-3page.pdf");
+
+      await runAiPathToolJob(
+        data,
+        { path: pdf, size: statSync(pdf).size },
+        {
+          scratchDir: "/tmp/ocr-job",
+          signal: new AbortController().signal,
+          report: vi.fn(),
+          extendDeadline: vi.fn(),
+        },
+      );
+
+      expect(mocks.extractPdfText).toHaveBeenCalledWith(
+        pdf,
+        expect.objectContaining({ maxPages: 7 }),
+        expect.any(Function),
+      );
+    } finally {
+      env.MAX_OCR_PDF_PAGES = originalCap;
+    }
+  });
 });
 
 // The accurate OCR runtime can disappear between the upload (which checked it)
@@ -1468,26 +1516,28 @@ describe("OCR worker: the runtime vanished after the upload", () => {
   beforeEach(() => {
     mocks.getOcrRuntimeCapability.mockReturnValue({
       available: false,
+      status: "missing",
+      reason: "descriptor-missing",
       qualities: [],
       providers: [],
     });
   });
 
-  it("answers an image OCR for an accurate tier as ENGINE_UNAVAILABLE (503)", async () => {
+  it("answers an image OCR for an accurate tier as OCR_RUNTIME_UNAVAILABLE (503)", async () => {
     const data = job();
     data.settings = { quality: "best", language: "en" };
 
     await expect(runAiToolJob(data, INPUT, ctx())).rejects.toMatchObject({
       name: "InputValidationError",
       statusCode: 503,
-      code: "ENGINE_UNAVAILABLE",
-      message: "OCR best runtime is no longer available",
-      details: "Repair or reinstall OCR in Settings > AI Features, then run it again.",
+      code: "OCR_RUNTIME_UNAVAILABLE",
+      message: "OCR best runtime is unavailable (descriptor-missing)",
+      details: "Install the Accurate OCR pack in Settings > AI Features, then run it again.",
     });
     expect(mocks.extractText).not.toHaveBeenCalled();
   });
 
-  it("answers a PDF OCR for an accurate tier as ENGINE_UNAVAILABLE (503)", async () => {
+  it("answers a PDF OCR for an accurate tier as OCR_RUNTIME_UNAVAILABLE (503)", async () => {
     const data = { ...job(), toolId: "ocr-pdf", settings: { quality: "balanced", language: "en" } };
 
     await expect(
@@ -1495,10 +1545,29 @@ describe("OCR worker: the runtime vanished after the upload", () => {
     ).rejects.toMatchObject({
       name: "InputValidationError",
       statusCode: 503,
-      code: "ENGINE_UNAVAILABLE",
-      message: "OCR balanced runtime is no longer available",
+      code: "OCR_RUNTIME_UNAVAILABLE",
+      message: "OCR balanced runtime is unavailable (descriptor-missing)",
     });
     expect(mocks.extractPdfText).not.toHaveBeenCalled();
+  });
+
+  it("keeps the artifact mismatch reason after a container upgrade", async () => {
+    mocks.getOcrRuntimeCapability.mockReturnValue({
+      available: false,
+      status: "incompatible",
+      reason: "artifact-incompatible",
+      qualities: [],
+      providers: [],
+    });
+    const data = job();
+    data.settings = { quality: "best", language: "en" };
+
+    await expect(runAiToolJob(data, INPUT, ctx())).rejects.toMatchObject({
+      code: "OCR_RUNTIME_UNAVAILABLE",
+      message: "OCR best runtime is unavailable (artifact-incompatible)",
+      details:
+        "Update the Accurate OCR pack in Settings > AI Features so it matches this server version, then run it again.",
+    });
   });
 
   it("keeps the Fast tier running, it needs no accurate runtime", async () => {

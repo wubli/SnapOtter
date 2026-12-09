@@ -1,8 +1,8 @@
 ---
 description: "Cài đặt SnapOtter bằng Docker chỉ với một lệnh, đăng nhập và mở công cụ đầu tiên. Bao gồm tăng tốc GPU, máy cấu hình thấp, Docker Compose và build từ mã nguồn."
-i18n_source_hash: c2aae540add0
+i18n_source_hash: ff805974340c
 i18n_provenance: machine
-i18n_output_hash: 1a05facef342
+i18n_output_hash: 518cfbe551ae
 i18n_hash_version: 2
 ---
 
@@ -24,7 +24,7 @@ Sau đó mở [http://localhost:1349](http://localhost:1349) và đăng nhập b
 
 Giờ hãy mở một công cụ. Chọn một công cụ từ thanh bên, hoặc vào thẳng [Resize](http://localhost:1349/image/resize), thả một ảnh vào và tải kết quả về.
 
-Vậy là xong phần cài đặt. Container duy nhất này chạy mọi thứ cần thiết: khi không đặt `DATABASE_URL`, nó tự khởi động PostgreSQL và Redis riêng trên giao diện loopback (chế độ nhúng) và lưu toàn bộ dữ liệu trong volume `SnapOtter-data`. Đây là cách nhanh nhất để thử SnapOtter hoặc tự lưu trữ trên homelab. Chế độ nhúng chạy với quyền root (mặc định) và tự động tắt ngay khi bạn đặt `DATABASE_URL`. Với môi trường production, hãy dùng [stack Docker Compose](#docker-compose), nơi PostgreSQL và Redis chạy trong các container riêng.
+Vậy là xong phần cài đặt. Container duy nhất này chạy mọi thứ cần thiết: khi không đặt [`DATABASE_URL`](/vi/guide/configuration#env-database-url), nó tự khởi động PostgreSQL và Redis riêng trên giao diện loopback (chế độ nhúng) và lưu toàn bộ dữ liệu trong volume `SnapOtter-data`. Đây là cách nhanh nhất để thử SnapOtter hoặc tự lưu trữ trên homelab. Chế độ nhúng chạy với quyền root (mặc định) và tự động tắt ngay khi bạn đặt `DATABASE_URL`. Với môi trường production, hãy dùng [stack Docker Compose](#docker-compose), nơi PostgreSQL và Redis chạy trong các container riêng.
 
 Kết quả của các job không được lưu trong volume dữ liệu, nên chúng biến mất khi container được thay thế (ví dụ khi nâng cấp image) và liên kết tải xuống của chúng ngừng hoạt động. Mục [Giữ lại kết quả job](/vi/guide/deployment#keeping-job-output) trong hướng dẫn Triển khai giải thích cách giữ lại chúng.
 
@@ -33,7 +33,7 @@ Trên Raspberry Pi, laptop cũ hoặc VPS nhỏ, hãy chạy từng job một v�
 :::
 
 ::: tip Phân tích sử dụng sản phẩm ẩn danh
-SnapOtter mặc định có phân tích sử dụng sản phẩm ẩn danh. Để tắt, hãy mở **Settings → System → Privacy** và tắt **Anonymous Product Analytics**. Tính năng này dừng ngay lập tức cho toàn bộ instance.
+Theo mặc định, SnapOtter có phân tích sử dụng sản phẩm ẩn danh. Để tắt, hãy mở **Settings → System → Privacy** và tắt **Anonymous Product Analytics**. Tính năng này dừng ngay lập tức cho toàn bộ instance.
 
 Bạn cũng có thể đặt biến môi trường `SNAPOTTER_TELEMETRY=0` (`false` và `off` cũng dùng được) để tắt toàn bộ telemetry của instance mà không cần build lại.
 
@@ -86,6 +86,8 @@ volumes:
 
 Giống lệnh `docker run`, cách này dành cho việc thử SnapOtter và các bản cài đặt nhỏ. Mọi cài đặt trong [Cấu hình](/vi/guide/configuration) đều đặt dưới `environment`.
 
+Với Podman và SELinux, hãy xem [Podman và SELinux](/vi/guide/deployment#podman-selinux).
+
 ### Docker Compose (production) {#docker-compose}
 
 Hãy dùng tệp production được duy trì và kiểm thử cùng mỗi bản phát hành thay vì sao chép một ví dụ Compose rút gọn từ trang này:
@@ -93,7 +95,7 @@ Hãy dùng tệp production được duy trì và kiểm thử cùng mỗi bản
 ```bash
 install -d -m 700 snapotter && cd snapotter
 curl --proto '=https' --tlsv1.2 -fsSLo docker-compose.yml \
-  https://raw.githubusercontent.com/snapotter-hq/SnapOtter/v2.3.0/docker/docker-compose.yml
+  https://raw.githubusercontent.com/snapotter-hq/SnapOtter/v2.4.0/docker/docker-compose.yml
 
 # Keep generated service credentials out of shell history and world-readable files.
 umask 077
@@ -108,7 +110,7 @@ docker compose -f docker-compose.yml up -d --no-build
 
 Mở [http://localhost:1349](http://localhost:1349) và đăng nhập bằng `admin` / `admin`.
 
-Tệp [`docker/docker-compose.yml`](https://github.com/snapotter-hq/SnapOtter/blob/v2.3.0/docker/docker-compose.yml) chuẩn bao gồm đủ bốn volume runtime, health check, giới hạn tài nguyên, cấu hình Redis bền vững, các image cơ sở dữ liệu/cache đã cố định phiên bản và các biện pháp tăng cường bảo mật container hiện hành. Hãy đổi mật khẩu quản trị mặc định ngay sau lần đăng nhập đầu tiên. Để triển khai có thể tái lập, hãy cố định image ứng dụng SnapOtter theo tag hoặc digest bản phát hành mà bạn đã xác minh thay vì theo dõi `latest`.
+Tệp [`docker/docker-compose.yml`](https://github.com/snapotter-hq/SnapOtter/blob/v2.4.0/docker/docker-compose.yml) chuẩn bao gồm đủ bốn volume runtime, health check, giới hạn tài nguyên, cấu hình Redis bền vững, các image cơ sở dữ liệu/cache đã cố định phiên bản và các biện pháp tăng cường bảo mật container hiện hành. Hãy đổi mật khẩu quản trị mặc định ngay sau lần đăng nhập đầu tiên. Để triển khai có thể tái lập, hãy cố định image ứng dụng SnapOtter theo tag hoặc digest bản phát hành mà bạn đã xác minh thay vì theo dõi `latest`.
 
 Xem [Cấu hình](/vi/guide/configuration) để biết tất cả biến môi trường và [Bảo mật và tăng cường](/vi/guide/security) để biết hướng dẫn về secret, chính sách mạng và sao lưu.
 
@@ -141,11 +143,11 @@ pnpm dev
 
 | Phương thức | Số lượng | Công cụ ví dụ |
 |----------|-------|---------------|
-| **Ảnh** | 112 | Resize, Crop, Compress, Convert, Remove Background, Upscale, OCR, Watermark, Collage, Colorize, GIF Tools, format presets |
+| **Ảnh** | 114 | Resize, Crop, Compress, Convert, Remove Background, Upscale, OCR, Watermark, Collage, Colorize, GIF Tools, format presets |
 | **Video** | 63 | Trim, Crop, Compress, Convert, Merge, Extract Audio, Auto Subtitles, Video to GIF, Resize, Stabilize, format presets |
 | **Âm thanh** | 57 | Trim, Merge, Convert, Normalize, Noise Reduction, Transcribe, Pitch Shift, Fade, Ringtone Maker, format presets |
 | **PDF / Tài liệu** | 37 | Merge, Split, Compress, OCR, Watermark, Redact, Word to PDF, Excel to PDF, Rotate, Protect, Repair |
-| **Tệp** | 25 | CSV to JSON, JSON to XML, Merge CSVs, Split CSV, Create ZIP, Extract ZIP, Chart Maker, YAML/JSON |
+| **Tệp** | 32 | CSV to JSON, JSON to XML, Merge CSVs, Split CSV, Create ZIP, Extract ZIP, Chart Maker, YAML/JSON, Convert Font, Proportion Calculator, Base64, format presets |
 
 ### Pipeline {#pipelines}
 
@@ -156,13 +158,13 @@ Nối các công cụ thành quy trình nhiều bước và áp dụng cho một
 3. Chạy trên một tệp đơn lẻ - hoặc cả một lô cùng lúc.
 4. Lưu pipeline để dùng lại sau.
 
-Mặc định pipeline cho phép 20 bước. Đặt `MAX_PIPELINE_STEPS=0` để bỏ giới hạn này.
+Mặc định pipeline cho phép 20 bước. Đặt [`MAX_PIPELINE_STEPS=0`](/vi/guide/configuration#env-max-pipeline-steps) để bỏ giới hạn này.
 
 ### Thư viện tệp {#file-library}
 
 Mọi tệp bạn xử lý đều có thể được lưu vào thư viện **Files** của bạn. SnapOtter theo dõi toàn bộ lịch sử phiên bản để bạn có thể lần lại từng bước xử lý, từ tệp tải lên ban đầu đến kết quả cuối cùng.
 
-Việc lưu là chủ động: kết quả bạn lưu vào thư viện được giữ cho đến khi bạn xóa, còn kết quả đã xử lý mà không lưu sẽ tự động bị xóa sau 72 giờ (có thể cấu hình qua `FILE_MAX_AGE_HOURS`).
+Việc lưu là chủ động: kết quả bạn lưu vào thư viện được giữ cho đến khi bạn xóa, còn kết quả đã xử lý mà không lưu sẽ tự động bị xóa sau 72 giờ (có thể cấu hình qua [`FILE_MAX_AGE_HOURS`](/vi/guide/configuration#env-file-max-age-hours)).
 
 ### REST API và khóa API {#rest-api-api-keys}
 
@@ -186,7 +188,15 @@ Bật nhiều người dùng với kiểm soát truy cập theo vai trò:
 
 Tạo nhóm tại **Settings → Teams** để gom người dùng.
 
-Đặt `AUTH_ENABLED=true` (hoặc `false` cho trường hợp một người dùng/tự dùng, không cần đăng nhập).
+Đặt [`AUTH_ENABLED=true`](/vi/guide/configuration#env-auth-enabled) (hoặc `false` cho trường hợp một người dùng/tự dùng, không cần đăng nhập).
+
+### Ngôn ngữ {#languages}
+
+Giao diện có sẵn bằng 21 ngôn ngữ, bao gồm hỗ trợ viết từ phải sang trái cho tiếng Ả Rập. Mỗi người dùng chọn ngôn ngữ trong Cài đặt, từ bộ chọn quả địa cầu ở chân trang hoặc trên trang đăng nhập. Quản trị viên đặt ngôn ngữ mặc định cho toàn bộ phiên bản trong Cài đặt → Hệ thống. Hướng dẫn dịch liệt kê mọi ngôn ngữ được hỗ trợ.
+
+### Nền tảng {#platforms}
+
+Ảnh ứng dụng chạy gốc trên x86-64 và arm64: máy chủ Intel và AMD, Mac Apple Silicon và máy chủ ARM 64-bit. ARM 32-bit (armv7) không được hỗ trợ. Hãy xem yêu cầu phần cứng trong hướng dẫn triển khai trước khi chọn máy.
 
 ## Dùng trên điện thoại {#use-it-from-your-phone}
 

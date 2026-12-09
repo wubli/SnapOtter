@@ -1,20 +1,20 @@
 ---
 description: "Guide de durcissement de la sécurité pour SnapOtter. Sécurité des conteneurs, isolation réseau, secrets Docker, déploiement Kubernetes et artefacts de conformité."
-i18n_source_hash: 630381c08cde
+i18n_source_hash: 713345eed317
 i18n_provenance: machine
-i18n_output_hash: 4e581cd76720
+i18n_output_hash: 0ad644736af1
 i18n_hash_version: 2
 ---
 
 # Sécurité et durcissement {#security-hardening}
 
-SnapOtter traite les fichiers entièrement sur votre infrastructure. Par défaut, il envoie des analyses de produit et des rapports de plantage anonymes et sans contenu, afin d'aider à améliorer le projet. Il n'envoie jamais vos fichiers, noms de fichiers, contenus de fichiers, sorties d'OCR, métadonnées d'image ni textes de documents. Les retours facultatifs ne sont envoyés qu'une fois soumis par un utilisateur, uniquement lorsque les analyses sont activées, et les champs de contact ne sont inclus qu'avec un consentement explicite au contact. Un administrateur peut désactiver les analyses et la collecte des retours en un clic dans Paramètres > Système > Confidentialité, sans reconstruction. Le traitement des fichiers reste toujours à l'intérieur de votre conteneur.
+SnapOtter traite les fichiers entièrement sur votre infrastructure. Il envoie par défaut des analyses de produit et des rapports de plantage anonymes et sans contenu, afin d'aider à améliorer le projet. Il n'envoie jamais vos fichiers, noms de fichiers, contenus de fichiers, sorties d'OCR, métadonnées d'image ni textes de documents. Les retours facultatifs ne sont envoyés qu'une fois soumis par un utilisateur, uniquement lorsque les analyses sont activées, et les champs de contact ne sont inclus qu'avec un consentement explicite au contact. Un administrateur peut désactiver les analyses et la collecte des retours en un clic dans Paramètres > Système > Confidentialité, sans reconstruction. Le traitement des fichiers reste toujours à l'intérieur de votre conteneur.
 
 Le conteneur s'exécute sous un utilisateur dédié non root (`snapotter`), avec toutes les capacités Linux supprimées à l'exception de l'ensemble minimal requis. Pour la politique complète de divulgation des vulnérabilités et l'architecture de sécurité, consultez [SECURITY.md](https://github.com/snapotter-hq/SnapOtter/blob/main/SECURITY.md) sur GitHub.
 
 ## Durcissement des conteneurs {#container-hardening}
 
-Les fichiers Compose de référence [CPU](https://github.com/snapotter-hq/SnapOtter/blob/v2.3.0/docker/docker-compose.yml) et [GPU](https://github.com/snapotter-hq/SnapOtter/blob/v2.3.0/docker/docker-compose-gpu.yml) font foi. Ne copiez pas un exemple abrégé en production ; déployez le fichier du tag de version que vous avez vérifié.
+Les fichiers Compose de référence [CPU](https://github.com/snapotter-hq/SnapOtter/blob/v2.4.0/docker/docker-compose.yml) et [GPU](https://github.com/snapotter-hq/SnapOtter/blob/v2.4.0/docker/docker-compose-gpu.yml) font foi. Ne copiez pas un exemple abrégé en production ; déployez le fichier du tag de version que vous avez vérifié.
 
 Les deux piles appliquent les contrôles suivants :
 
@@ -28,7 +28,7 @@ Pour un déploiement exposé sur Internet, liez le port 1349 à l'interface de b
 
 ### Pourquoi `read_only` n'est pas défini {#why-read-only-is-not-set}
 
-`read_only: true` n'est pas défini car le remappage PUID/PGID écrit dans `/etc/passwd` et `/etc/group` au démarrage. Si vous utilisez l'option `--user` de Docker ou `runAsUser` de Kubernetes à la place de PUID/PGID, vous pouvez activer sans risque un système de fichiers racine en lecture seule.
+`read_only: true` n'est pas défini car le remappage [PUID](/fr/guide/configuration#env-puid)/[PGID](/fr/guide/configuration#env-pgid) écrit dans `/etc/passwd` et `/etc/group` au démarrage. Si vous utilisez l'option `--user` de Docker ou `runAsUser` de Kubernetes à la place de PUID/PGID, vous pouvez activer sans risque un système de fichiers racine en lecture seule. Si vous définissez PUID ou PGID sur une valeur autre que 999 avec une racine en lecture seule, le conteneur s'arrête au démarrage avec un message l'indiquant, avant de modifier le propriétaire de quoi que ce soit déjà présent dans /data. L'image tout-en-un fonctionne aussi avec une racine en lecture seule lorsque PUID et PGID ne sont pas définis, à condition que /run et /tmp soient des montages tmpfs et que /run autorise l'exécution, car s6-overlay y démarre son superviseur.
 
 ## Isolation réseau {#network-isolation}
 
@@ -62,7 +62,7 @@ Pour les déploiements de production, évitez de transmettre les secrets sous fo
 | `OIDC_CLIENT_SECRET` | `OIDC_CLIENT_SECRET_FILE` |
 | `S3_ACCESS_KEY_ID` | `S3_ACCESS_KEY_ID_FILE` |
 | `S3_SECRET_ACCESS_KEY` | `S3_SECRET_ACCESS_KEY_FILE` |
-| `SNAPOTTER_LICENSE_KEY` | `SNAPOTTER_LICENSE_KEY_FILE` |
+| [`SNAPOTTER_LICENSE_KEY`](/fr/guide/configuration#env-snapotter-license-key) | `SNAPOTTER_LICENSE_KEY_FILE` |
 
 **Exemple avec les secrets Docker Compose :**
 
@@ -242,7 +242,7 @@ Chaque version de SnapOtter inclut les artefacts de sécurité suivants :
 Téléchargez le manifeste du sujet de version et vérifiez qu'il a été attesté par le workflow de version :
 
 ```bash
-gh attestation verify snapotter-v2.3.0-release-subjects.json \
+gh attestation verify snapotter-v2.4.0-release-subjects.json \
   --repo snapotter-hq/SnapOtter \
   --signer-workflow snapotter-hq/SnapOtter/.github/workflows/release.yml
 ```
@@ -253,13 +253,13 @@ Vous pouvez aussi analyser directement un SBOM téléchargé ou l'image :
 
 ```bash
 # Scan with Grype using the CycloneDX SBOM
-grype sbom:snapotter-v2.3.0-image-linux-amd64-sbom.cdx.json
+grype sbom:snapotter-v2.4.0-image-linux-amd64-sbom.cdx.json
 
 # Scan with Trivy using the SPDX SBOM
-trivy sbom snapotter-v2.3.0-image-linux-amd64-sbom.spdx.json
+trivy sbom snapotter-v2.4.0-image-linux-amd64-sbom.spdx.json
 
 # Scan the Docker image directly
-trivy image snapotter/snapotter:2.3.0
+trivy image snapotter/snapotter:2.4.0
 ```
 
 ::: info 

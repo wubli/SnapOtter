@@ -55,6 +55,7 @@ import {
   reserveFeatureInstallStream,
   updateSingleFileProgress,
 } from "../../../apps/api/src/routes/progress.js";
+import { expectOutcome } from "../../helpers/response-oracle.js";
 import {
   buildTestApp,
   createMultipartPayload,
@@ -330,7 +331,10 @@ describe("stranded-job reconciliation", () => {
             },
           );
         });
-        expect((await readJob(id)).status, "precondition: terminal write was lost").toBe("queued");
+        expect(
+          (await readJob(id)).status,
+          "precondition: terminal write was lost after the dispatcher moved the row to processing",
+        ).toBe("processing");
 
         const summary = await reconcileStrandedJobs({ graceMs: 0 });
         expect(summary.outcomes.find((o) => o.jobId === id)?.resolution).toBe("failed");
@@ -1538,6 +1542,9 @@ describe("stranded-job reconciliation", () => {
               "1": { targetKb: 2, resizedTo: { width: 480, height: 360 } },
               "2": { targetKb: 1, targetMet: false },
             },
+            // Both flow children completed; the upload that failed at ingress
+            // has no flow index yet (#4199, follow-up #5737).
+            fileErrors: {},
             originalSize: 0,
             processedSize: expect.any(Number),
             reconciled: true,
@@ -1659,6 +1666,7 @@ describe("stranded-job reconciliation", () => {
               "0": "a_compress.jpg",
             },
             fileNotes: {},
+            fileErrors: { "1": { error: "Canceled" } },
             originalSize: 0,
             processedSize: expect.any(Number),
             reconciled: true,
@@ -2008,7 +2016,7 @@ describe("stranded-job reconciliation", () => {
           },
           body: unblockedPayload.body,
         });
-        expect([200, 202]).toContain(unblocked.statusCode);
+        expectOutcome(unblocked, [200, 202]);
       } finally {
         await db
           .update(schema.settings)

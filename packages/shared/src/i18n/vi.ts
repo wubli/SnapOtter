@@ -14,6 +14,7 @@ export const vi: TranslationKeys = {
     process: "Xử lý",
     download: "Tải xuống",
     cancel: "Hủy",
+    typeToConfirm: 'Nhập "{text}" để xác nhận',
     save: "Lưu",
     delete: "Xóa",
     settings: "Cài đặt",
@@ -49,6 +50,17 @@ export const vi: TranslationKeys = {
     privacyPolicy: "Chính sách bảo mật",
     pageNotFound: "Không tìm thấy trang",
     pageNotFoundDescription: "Trang bạn đang tìm không tồn tại hoặc đã được di chuyển.",
+  },
+  toolSubmit: {
+    enterWidthOrHeight: "Nhập chiều rộng hoặc chiều cao",
+    enterPercentage: "Nhập phần trăm tỉ lệ",
+    percentageTooLarge: "Phần trăm tỉ lệ vượt quá mức tối đa",
+    enterTargetSize: "Nhập kích thước mục tiêu",
+    enterCropSize: "Nhập chiều rộng và chiều cao vùng cắt",
+    enterPageRange: "Nhập phạm vi trang",
+    invalidDimensions: "Nhập chiều rộng hoặc chiều cao trong phạm vi cho phép",
+    areaTooLarge: "Chiều rộng và chiều cao chiếm quá nhiều điểm ảnh",
+    enterContentAwareSize: "Nhập chiều rộng hoặc chiều cao, hoặc bật đổi kích thước vuông",
   },
   feedback: {
     navLabel: "Chia sẻ phản hồi",
@@ -180,13 +192,6 @@ export const vi: TranslationKeys = {
     discoverySourceLabel: "Bạn biết đến chúng tôi bằng cách nào?",
     optionalHint: "(tùy chọn)",
     continueLabel: "Tiếp tục",
-    analyticsConsentTitle: "Gửi thống kê sử dụng ẩn danh và báo cáo sự cố?",
-    analyticsConsentBody:
-      "Dữ liệu phân tích không bao gồm tệp của bạn. Bạn có thể thay đổi lựa chọn này sau trong phần Cài đặt.",
-    analyticsConsentLearnMore: "Xem những gì được gửi",
-    analyticsConsentYes: "Gửi",
-    analyticsConsentNo: "Không gửi",
-    analyticsConsentSaveFailed: "Không thể lưu lựa chọn của bạn. Vui lòng thử lại.",
   },
   categories: {
     essentials: "Cơ bản",
@@ -759,6 +764,10 @@ export const vi: TranslationKeys = {
       description:
         "Tối ưu hình ảnh cho web với chuyển đổi định dạng, kiểm soát chất lượng và xem trước trực tiếp",
     },
+    "optimize-svg": {
+      name: "Tối ưu SVG",
+      description: "Thu gọn mã SVG bằng svgo và giữ kết quả ở dạng SVG vector",
+    },
     "strip-metadata": {
       name: "Xóa siêu dữ liệu ảnh",
       description: "Xóa EXIF, GPS và thông tin máy ảnh",
@@ -1023,7 +1032,7 @@ export const vi: TranslationKeys = {
     },
     "chart-maker": {
       name: "Tạo biểu đồ",
-      description: "Tạo biểu đồ cột, đường hoặc tròn từ dữ liệu CSV hoặc JSON, tối đa 100 hàng",
+      description: "Tạo biểu đồ cột, đường hoặc tròn từ dữ liệu CSV hoặc JSON",
     },
     "convert-video": {
       name: "Chuyển đổi video",
@@ -1075,7 +1084,7 @@ export const vi: TranslationKeys = {
     },
     "video-loudnorm": {
       name: "Chuẩn hóa âm thanh video",
-      description: "Chuẩn hóa âm lượng video theo tiêu chuẩn phát sóng",
+      description: "Chuẩn hóa âm lượng video về -16 LUFS cho phát trực tuyến và podcast",
     },
     "aspect-pad": {
       name: "Thêm viền tỷ lệ",
@@ -1160,7 +1169,7 @@ export const vi: TranslationKeys = {
     },
     "normalize-audio": {
       name: "Chuẩn hóa âm thanh",
-      description: "Cân bằng âm lượng theo mức tiêu chuẩn phát sóng",
+      description: "Chuẩn hóa âm thanh về -16 LUFS cho phát trực tuyến và podcast",
     },
     "fade-audio": {
       name: "Mờ dần âm thanh",
@@ -1311,7 +1320,7 @@ export const vi: TranslationKeys = {
     },
     "crop-pdf": {
       name: "Cắt PDF",
-      description: "Cắt tất cả các trang với lề đồng nhất",
+      description: "Cắt trang theo lề hoặc theo một vùng",
     },
     "resize-pdf-pages": {
       name: "Đổi kích thước trang PDF",
@@ -1691,6 +1700,7 @@ export const vi: TranslationKeys = {
       flip: "Lật",
       horizontal: "Ngang",
       vertical: "Dọc",
+      transparentBackground: "Nền trong suốt",
       resetAllChanges: "Đặt lại tất cả thay đổi",
       submit: "Áp dụng",
       submitBatch: "Áp dụng ({count} tệp)",
@@ -1723,6 +1733,16 @@ export const vi: TranslationKeys = {
       larger: "Lớn hơn {percent}%",
       submit: "Xử lý & Tải xuống",
       submitBatch: "Xử lý & Tải xuống ({count} tệp)",
+      progressLabel: "Đang tối ưu",
+    },
+    "optimize-svg": {
+      precision: "Độ chính xác thập phân",
+      precisionHint: "Số chữ số thập phân giữ lại trong tọa độ. Ít chữ số hơn cho tệp nhỏ hơn.",
+      removeMetadata: "Xóa chú thích và siêu dữ liệu",
+      multipass: "Chạy nhiều lượt",
+      pretty: "Định dạng đầu ra dễ đọc",
+      submit: "Tối ưu SVG",
+      submitBatch: "Tối ưu SVG ({count} tệp)",
       progressLabel: "Đang tối ưu",
     },
     "strip-metadata": {
@@ -2732,6 +2752,12 @@ export const vi: TranslationKeys = {
       progressLabel: "Đang thêm lớp phủ văn bản",
       download: "Tải xuống",
       defaultText: "Nhập văn bản tại đây",
+      previewImage: "Xem trước ảnh",
+      boxLabel: "Khung văn bản. Kéo để di chuyển hoặc dùng phím mũi tên.",
+      dragHint:
+        "Kéo khung để đặt văn bản. Khung chỉ mang tính tương đối; tệp tải xuống được tạo trên máy chủ.",
+      batchPositionHint:
+        "Trên và Dưới được áp dụng cho từng tệp riêng, nên không có khung để kéo. Chọn Tùy chỉnh để hiện lại khung.",
     },
     compose: {
       screen: "Màn hình",
@@ -3600,7 +3626,7 @@ export const vi: TranslationKeys = {
       windowTooShort: "Để khoảng cách ít nhất 0,1 giây giữa thời điểm bắt đầu và kết thúc",
       start: "Bắt đầu",
       end: "Kết thúc",
-      precise: "Chính xác từng khung hình (mã hóa lại)",
+      precise: "Khung hình kết thúc chính xác (mã hóa lại toàn bộ clip)",
       submit: "Cắt",
       submitBatch: "Cắt ({count} tệp)",
       progressLabel: "Đang cắt",
@@ -3672,13 +3698,13 @@ export const vi: TranslationKeys = {
       progressLabel: "Đang đổi tốc độ",
     },
     "reverse-video": {
-      hint: "Giới hạn cho các đoạn dưới 5 phút",
+      hint: "Mặc định giới hạn cho các đoạn dưới 5 phút",
       submit: "Đảo ngược",
       submitBatch: "Đảo ngược ({count} tệp)",
       progressLabel: "Đang đảo ngược",
     },
     "video-loudnorm": {
-      hint: "Chuẩn hóa âm lượng theo tiêu chuẩn phát sóng EBU R128",
+      hint: "Chuẩn hóa âm thanh về -16 LUFS cho phát trực tuyến và podcast",
       submit: "Chuẩn hóa",
       submitBatch: "Chuẩn hóa ({count} tệp)",
       progressLabel: "Đang chuẩn hóa",
@@ -3871,7 +3897,7 @@ export const vi: TranslationKeys = {
       progressLabel: "Đang chỉnh âm lượng",
     },
     "normalize-audio": {
-      hint: "Chuẩn hóa âm lượng EBU R128",
+      hint: "Chuẩn hóa âm thanh về -16 LUFS cho phát trực tuyến và podcast",
       submit: "Chuẩn hóa",
       submitBatch: "Chuẩn hóa ({count} tệp)",
       progressLabel: "Đang chuẩn hóa",
@@ -4134,6 +4160,20 @@ export const vi: TranslationKeys = {
     },
     "crop-pdf": {
       margin: "Lề (điểm)",
+      mode: "Cắt theo",
+      modeUniform: "Cùng một lề cho mọi cạnh",
+      modeSides: "Lề cho từng cạnh",
+      modeRegion: "Vùng",
+      top: "Trên (điểm)",
+      right: "Phải (điểm)",
+      bottom: "Dưới (điểm)",
+      left: "Trái (điểm)",
+      x: "Từ trái (điểm)",
+      y: "Từ trên (điểm)",
+      width: "Chiều rộng (điểm)",
+      height: "Chiều cao (điểm)",
+      regionHint:
+        "Đo từ góc trên bên trái của mỗi trang. Nhãn 4x6 inch có kích thước 288 x 432 điểm.",
       submit: "Cắt",
       submitBatch: "Cắt ({count} tệp)",
       progressLabel: "Đang cắt",
@@ -4283,6 +4323,9 @@ export const vi: TranslationKeys = {
       stripAll: "Xóa siêu dữ liệu tài liệu",
       stripAllHint:
         "Xóa ngày tháng, Creator, Producer, các trường tùy chỉnh và XMP trước khi ghi các trường bên dưới. Tệp PDF/A sẽ mất tính tuân thủ.",
+      removeAttachments: "Xóa cả tệp đính kèm",
+      removeAttachmentsHint:
+        "Xóa các tệp nhúng và chú thích tệp đính kèm. Hóa đơn điện tử (ZUGFeRD, Factur-X) và tệp PDF/A-3 sẽ mất dữ liệu đính kèm.",
       title: "Tiêu đề",
       author: "Tác giả",
       subject: "Chủ đề",
@@ -4334,6 +4377,9 @@ export const vi: TranslationKeys = {
     },
     "csv-json": {
       pretty: "Định dạng đẹp",
+      typed: "Giá trị có kiểu",
+      typedHint:
+        "Ghi số và true/false dưới dạng số và boolean JSON, ô trống thành null. Số 0 ở đầu và số quá lớn với JavaScript vẫn là văn bản.",
       submit: "Chuyển đổi",
       submitBatch: "Chuyển đổi ({count} tệp)",
       progressLabel: "Đang chuyển đổi",
@@ -4480,6 +4526,7 @@ export const vi: TranslationKeys = {
     nextImage: "Tệp tiếp theo",
     imageCounter: "{current} / {total}",
     settingsLabel: "Cài đặt",
+    docsLink: "Tài liệu",
     downloadAllZip: "Tải tất cả (ZIP)",
     hideSettings: "Ẩn cài đặt",
     imageArea: "Vùng xem trước",
@@ -4489,6 +4536,7 @@ export const vi: TranslationKeys = {
     applyAndDownload: "Áp dụng và tải xuống",
     andMore: "và {count} nữa",
     importFromFiles: "Nhập từ Tệp",
+    installedReady: "{tool} đã sẵn sàng. Thả tệp vào để bắt đầu.",
     saveToFiles: "Lưu vào Tệp",
     savedToFiles: "Đã lưu vào Tệp",
     resultExpired: "Kết quả này đã hết hạn. Hãy chạy lại công cụ.",
@@ -4509,6 +4557,8 @@ export const vi: TranslationKeys = {
       "ffmpeg trên máy chủ này thiếu bộ mã hóa {encoder} nên không thể tạo xem trước. Liên hệ quản trị viên.",
     previewEngineUnavailable:
       "Máy chủ này chưa cài ffmpeg nên không thể tạo xem trước. Hãy nhờ quản trị viên cài ffmpeg hoặc đặt FFMPEG_PATH.",
+    previewStorageFull:
+      "Dung lượng lưu trữ của máy chủ đã đầy nên không thể tạo xem trước. Hãy nhờ quản trị viên giải phóng dung lượng.",
     previewProgressMessages: [
       "Rái cá đang khởi động...",
       "Đang nghiền điểm ảnh...",
@@ -5201,6 +5251,11 @@ export const vi: TranslationKeys = {
   },
   settings: {
     heading: "Cài đặt",
+    discardTitle: "Bỏ qua các thay đổi chưa lưu?",
+    discardBody: "Phần này có những thay đổi bạn chưa lưu.",
+    discardKeepEditing: "Tiếp tục chỉnh sửa",
+    discardConfirm: "Bỏ qua",
+    discardSave: "Lưu",
     nav: {
       general: "Chung",
       systemSettings: "Cài đặt hệ thống",
@@ -5224,6 +5279,8 @@ export const vi: TranslationKeys = {
       defaultToolViewDescription: "Cách hiển thị công cụ trên trang chủ",
       sidebarOption: "Thanh bên",
       fullscreenGridOption: "Lưới toàn màn hình",
+      showSponsorButtonLabel: "Nút ủng hộ",
+      showSponsorButtonDescription: "Hiển thị nút ủng hộ trên thanh điều hướng phía trên",
       appVersionLabel: "Phiên bản ứng dụng",
       appVersionDescription: "Phiên bản hiện tại của SnapOtter",
       saveButton: "Lưu cài đặt",
@@ -5245,7 +5302,7 @@ export const vi: TranslationKeys = {
       languageLabel: "Ngôn ngữ",
       languageDescription: "Ngôn ngữ giao diện",
       loginAttemptLimitLabel: "Giới hạn đăng nhập",
-      loginAttemptLimitDescription: "Số lần đăng nhập thất bại tối đa mỗi phút trước khi khóa",
+      loginAttemptLimitDescription: "Số yêu cầu đăng nhập tối đa mỗi phút trên mỗi IP",
       fileManagementHeading: "Quản lý tệp",
       maxFileAgeLabel: "Thời gian lưu tệp tối đa (giờ)",
       maxFileAgeDescription: "Thời gian lưu giữ tệp đã xử lý trước khi tự động dọn dẹp",
@@ -5279,7 +5336,7 @@ export const vi: TranslationKeys = {
     privacy: {
       title: "Quyền riêng tư",
       description:
-        "Phân tích sản phẩm ẩn danh giúp cải thiện SnapOtter. Quản trị viên thiết lập tính năng này cho toàn bộ phiên bản.",
+        "Phân tích sản phẩm ẩn danh giúp cải thiện SnapOtter. Tính năng này được bật theo mặc định và do quản trị viên thiết lập cho toàn bộ phiên bản.",
       analyticsLabel: "Phân tích sản phẩm ẩn danh",
       analyticsDescription:
         "Chia sẻ dữ liệu sử dụng ẩn danh (công cụ nào chạy, thời lượng, mã lỗi) và báo cáo sự cố. Không có địa chỉ IP, không có danh tính tài khoản. Chúng tôi không bao giờ thu thập tên tệp, nội dung tệp, kết quả OCR, siêu dữ liệu hình ảnh hay văn bản tài liệu của bạn. Tắt tùy chọn này để dừng tất cả.",
@@ -5387,7 +5444,10 @@ export const vi: TranslationKeys = {
       createSuccess: "Đã tạo người dùng thành công",
       createFailed: "Tạo người dùng thất bại",
       userLimitReached: "Đã đạt giới hạn người dùng (tối đa {max})",
-      deleteConfirm: 'Xóa người dùng "{username}"? Thao tác này không thể hoàn tác.',
+      deleteTitle: "Xóa người dùng",
+      deleteBody:
+        'Xóa "{username}" sẽ xóa tệp của họ và đăng xuất khỏi mọi phiên. Thao tác này không thể hoàn tác.',
+      deleteConfirmLabel: "Xóa người dùng",
       deleteSuccess: 'Đã xóa người dùng "{username}"',
       deleteFailed: "Xóa người dùng thất bại",
       editHeading: "Chỉnh sửa {username}",
@@ -5440,7 +5500,9 @@ export const vi: TranslationKeys = {
       duplicateTeamError: "Đã tồn tại nhóm có tên này",
       renameSuccess: "Đã đổi tên nhóm",
       renameFailed: "Đổi tên nhóm thất bại",
-      deleteConfirm: 'Xóa nhóm "{name}"? Thành viên sẽ bị bỏ phân công.',
+      deleteTitle: "Xóa nhóm",
+      deleteBody: 'Xóa "{name}" sẽ bỏ phân công thành viên. Thao tác này không thể hoàn tác.',
+      deleteConfirmLabel: "Xóa nhóm",
       deleteSuccess: 'Đã xóa nhóm "{name}"',
       deleteFailed: "Xóa nhóm thất bại",
       cannotDeleteDefault: "Không thể xóa nhóm mặc định hoặc nhóm có thành viên",
@@ -5483,9 +5545,11 @@ export const vi: TranslationKeys = {
       editCancelButton: "Hủy",
       updateSuccess: "Đã cập nhật vai trò",
       updateFailed: "Cập nhật vai trò thất bại",
-      deleteConfirm:
-        'Xóa vai trò "{name}"? {count} người dùng của vai trò này sẽ được chuyển sang vai trò tích hợp "user".',
-      deleteConfirmSimple: 'Xóa vai trò "{name}"?',
+      deleteTitle: "Xóa vai trò",
+      deleteBody:
+        'Xóa "{name}" sẽ chuyển {count} người dùng sang vai trò tích hợp "user". Thao tác này không thể hoàn tác.',
+      deleteBodySimple: 'Không thể hoàn tác việc xóa "{name}".',
+      deleteConfirmLabel: "Xóa vai trò",
       deleteSuccess: 'Đã xóa vai trò "{name}"',
       deleteFailed: "Xóa vai trò thất bại",
       emptyState: "Không tìm thấy vai trò.",
@@ -5512,7 +5576,8 @@ export const vi: TranslationKeys = {
     auditLog: {
       heading: "Nhật ký kiểm tra",
       allActionsFilter: "Tất cả hành động",
-      emptyState: "Không có mục nhật ký kiểm tra.",
+      emptyState:
+        "Không có mục nhật ký kiểm tra nào. Các mục sẽ xuất hiện tại đây khi người dùng đăng nhập và thay đổi cài đặt.",
       loadFailed: "Không thể tải nhật ký kiểm tra.",
       tableHeaderTime: "Thời gian",
       tableHeaderUser: "Người dùng",
@@ -5575,7 +5640,10 @@ export const vi: TranslationKeys = {
       scopedPrefix: "Phạm vi:",
       expiresPrefix: "Hết hạn {date}",
       deleteKeyTitle: "Xóa khóa",
-      deleteConfirm: "Xóa khóa API này? Mọi tích hợp sử dụng khóa này sẽ ngừng hoạt động.",
+      deleteTitle: "Xóa khóa API",
+      deleteBody:
+        'Xóa "{name}" sẽ dừng mọi tích hợp sử dụng khóa này. Thao tác này không thể hoàn tác.',
+      deleteConfirmLabel: "Xóa khóa",
       emptyState: "Chưa có khóa API. Tạo một khóa để bắt đầu.",
       loadFailed: "Không thể tải khóa API.",
     },
@@ -5619,6 +5687,7 @@ export const vi: TranslationKeys = {
       description: "Quản lý các gói mô hình AI cho xử lý tệp nâng cao.",
       installAll: "Cài đặt tất cả",
       diskUsage: "Dung lượng đĩa: {size}",
+      readyTools: "Sẵn sàng dùng thử:",
       statusStale: "Không thể làm mới trạng thái gói. Danh sách bên dưới có thể đã cũ.",
       sizeOnDisk: "{size} trên ổ đĩa",
       installed: "Đã cài đặt",
@@ -5643,9 +5712,13 @@ export const vi: TranslationKeys = {
       resetTitle: "Đặt lại môi trường AI",
       resetDescription:
         "Xóa mọi tính năng AI đã cài đặt và các mô hình đã tải xuống, sau đó bắt đầu lại từ đầu. Hãy dùng tùy chọn này nếu công cụ AI hoạt động bất thường sau khi cập nhật và việc cài đặt lại gói không khắc phục được sự cố.",
+      resetDescriptionPartial:
+        "Xóa mọi tính năng AI đã cài đặt và các mô hình đã tải xuống, sau đó bắt đầu lại từ đầu. Bản cài đặt này không có nền tảng Python đi kèm, nên môi trường Python dùng chung được giữ lại và mọi gói cũ bên trong vẫn tồn tại. Hãy tự tạo lại môi trường đó nếu nó là nguyên nhân.",
       resetButton: "Đặt lại",
       resetConfirmMessage:
         "Thao tác này sẽ xóa mọi tính năng và mô hình AI đã cài đặt. Bạn sẽ cần cài đặt lại chúng từ Hugging Face. Hành động này không thể hoàn tác.",
+      resetConfirmMessagePartial:
+        "Thao tác này sẽ xóa mọi tính năng và mô hình AI đã cài đặt. Bạn sẽ cần cài đặt lại chúng từ Hugging Face. Môi trường Python dùng chung được giữ lại, nên một gói cũ bên trong vẫn tồn tại. Hành động này không thể hoàn tác.",
       resetFailed: "Đặt lại thất bại: {error}",
       resetVenvKept:
         "Môi trường Python dùng chung được giữ nguyên: bản cài đặt này không có nền tảng đi kèm để dựng lại nó. Các mô hình, bộ nhớ đệm tải xuống và bản ghi cài đặt đã được xóa. Hãy tự tạo lại môi trường đó nếu một gói cũ bên trong là nguyên nhân.",
@@ -5677,6 +5750,10 @@ export const vi: TranslationKeys = {
     password: "Mật khẩu",
     loginButton: "Đăng nhập",
     loggingIn: "Đang đăng nhập...",
+    forgotPassword: "Quên mật khẩu?",
+    forgotPasswordHelp:
+      "Hãy nhờ quản trị viên đặt lại trong Cài đặt > Thành viên. Nếu bạn là quản trị viên duy nhất, hãy chạy lệnh này trên máy chủ:",
+    forgotPasswordGuide: "Hướng dẫn khôi phục tài khoản",
     invalidCredentials: "Tên đăng nhập hoặc mật khẩu không đúng",
     connectionError: "Lỗi kết nối",
     signInWith: "Đăng nhập với {provider}",
@@ -5767,6 +5844,13 @@ export const vi: TranslationKeys = {
     currentPasswordPlaceholder: "Nhập mật khẩu hiện tại",
     newPasswordLabel: "Mật khẩu mới",
     generateButton: "Tạo mật khẩu mạnh",
+    generateForMeButton: "Tạo giúp tôi một mật khẩu mạnh",
+    generateHint: "Khuyên dùng. Trình duyệt có thể lưu giúp bạn.",
+    generatedTitle: "Mật khẩu mạnh đã sẵn sàng",
+    regenerateButton: "Tạo mật khẩu khác",
+    generatedHint:
+      "Mật khẩu đã được điền bên dưới. Hãy sao chép vào nơi an toàn hoặc để trình duyệt lưu lại.",
+    savedConfirm: "Tôi đã lưu mật khẩu này ở nơi an toàn",
     newPasswordPlaceholder: "Nhập mật khẩu mới",
     confirmPasswordLabel: "Xác nhận mật khẩu mới",
     confirmPasswordPlaceholder: "Nhập lại mật khẩu mới",
@@ -5815,6 +5899,7 @@ export const vi: TranslationKeys = {
     templatesLabel: "Mẫu",
     importButton: "Nhập",
     noSavedPipelines: "Không có Pipeline đã lưu",
+    browseTemplates: "Duyệt mẫu",
     stepCount: "({count} bước)",
     stepCountPlural: "({count} bước)",
     exportPipeline: "Xuất Pipeline",
@@ -5881,6 +5966,8 @@ export const vi: TranslationKeys = {
     fileCount: "{count} tệp",
     fileCountSingular: "{count} tệp",
     noFilesFound: "Không tìm thấy tệp",
+    noMatchingFiles: "Không có tệp nào khớp",
+    clearSearch: "Xóa tìm kiếm",
     loadFailed: "Không thể tải tệp của bạn.",
     selectFilePrompt: "Chọn tệp để xem chi tiết",
     openFile: "Mở tệp",
@@ -5905,6 +5992,7 @@ export const vi: TranslationKeys = {
     },
   },
   dropzone: {
+    unsupportedFileNamed: "Tệp {ext} không được công cụ này hỗ trợ",
     unsupportedFileType: "Loại tệp này không được công cụ này hỗ trợ",
     urlFetchFailed: "Không thể tải tệp từ URL",
     ariaLabel: "Vùng thả tệp",
@@ -5919,6 +6007,8 @@ export const vi: TranslationKeys = {
     addUrlButton: "Thêm",
     importMultipleUrls: "Nhập nhiều URL...",
     filesSelected: "Đã chọn {count} tệp",
+    maxFileSize: "Tối đa {limit} mỗi tệp",
+    fileTooLarge: "{file} lớn hơn giới hạn tải lên {limit}.",
     dropToAdd: "Thả để thêm tệp",
     dropToReplace: "Thả để thay thế tệp",
     ignoredWhileRunning: "Đang xử lý. Hãy đợi hoàn tất trước khi thêm tệp.",
@@ -5937,12 +6027,22 @@ export const vi: TranslationKeys = {
     downloadAllZipSize: "Tải tất cả (ZIP, {size})",
     downloadFilesZipSize: "Tải xuống {count} tệp (ZIP, {size})",
     downloadTypeSize: "Tải xuống {type} ({size})",
+    copyImage: "Sao chép ảnh",
+    nextSteps: "Tiếp theo",
+    nextStepsHint: "Tiếp tục với tệp này",
+    automationPromptTitle: "Lưu chuỗi này?",
+    automationPromptBody:
+      "Bạn đã nối {count} bước trong phiên này. Lưu thành quy trình tự động để chạy lại.",
+    automationPromptAccept: "Lưu thành quy trình tự động",
+    automationPromptDismiss: "Để sau",
+    warningsTitle: "Hoàn tất với cảnh báo",
   },
   features: {
-    notEnabledTitle: "Tính năng chưa được bật",
     notEnabledDescription:
       "Tính năng này chưa được bật. Hãy yêu cầu quản trị viên bật trong Cài đặt.",
     requiresDownload: "Tính năng này cần tải thêm (~{size})",
+    notInstalledTitle: "{name} chưa được cài đặt",
+    adminCanInstall: "Quản trị viên có thể cài đặt tại Cài đặt > Tính năng AI.",
     retryButton: "Thử lại",
     queued: "Đang xếp hàng để cài đặt...",
     enableButton: "Bật {name}",
@@ -6021,38 +6121,44 @@ export const vi: TranslationKeys = {
     versionLabel: "SnapOtter v{version}",
   },
   errors: {
-    networkFailed: "Lỗi mạng",
+    networkFailed: "Không thể kết nối đến máy chủ. Kiểm tra kết nối của bạn và thử lại.",
     loadTemplatesFailed: "Không thể tải mẫu",
     memeGenerationFailed: "Tạo meme thất bại",
     loadFilesFailed: "Không thể tải tệp",
-    deleteFailed: "Xóa thất bại",
+    deleteFailed: "Không thể xóa. Làm mới danh sách và thử lại.",
     readPdfFailed: "Không thể đọc PDF",
     conversionFailed: "Chuyển đổi thất bại",
     installFailed: "Không thể bắt đầu cài đặt",
     uninstallFailed: "Gỡ cài đặt thất bại",
     cancelInstallFailed: "Không thể hủy cài đặt",
-    resetFailed: "Đặt lại thất bại",
+    resetFailed:
+      "Không thể đặt lại. Hãy thử lại, và nếu vẫn thất bại, hãy nhờ quản trị viên máy chủ kiểm tra nhật ký.",
     codes: {
       MFA_ENROLLMENT_REQUIRED: "Quản trị viên yêu cầu đăng nhập hai bước. Thiết lập để tiếp tục.",
       ANALYSIS_EXPIRED: "Bản phân tích này đã hết hạn. Hãy bắt đầu lại.",
       BACKGROUND_REMOVAL_EXPIRED: "Kết quả xóa nền này đã hết hạn. Hãy bắt đầu lại.",
       BROWSER_CRASHED: "Trình duyệt đã gặp sự cố khi kết xuất. Hãy thử lại.",
-      BROWSER_NOT_AVAILABLE: "Trình duyệt mà công cụ này cần hiện không khả dụng.",
+      BROWSER_NOT_AVAILABLE:
+        "Trình duyệt mà công cụ này cần hiện không khả dụng. Hãy thử lại sau giây lát hoặc nhờ quản trị viên máy chủ kiểm tra bản cài trình duyệt.",
       DECODED_DATA_NOT_TEXT:
-        "Base64 này giải mã ra dữ liệu nhị phân, không phải văn bản, nên không thể hiển thị ở đây.",
-      DEPENDENCY_VALIDATION_FAILED: "Cài đặt này phụ thuộc vào một cài đặt khác không hợp lệ.",
+        "Base64 này giải mã ra dữ liệu nhị phân, không phải văn bản, nên không thể hiển thị ở đây. Hãy kiểm tra xem bạn đã dán Base64 của một giá trị văn bản chưa, rồi thử lại.",
+      DEPENDENCY_VALIDATION_FAILED:
+        "Cài đặt này phụ thuộc vào một cài đặt khác không hợp lệ. Hãy sửa cài đặt mà nó phụ thuộc vào, rồi thử lại.",
       ENCODED_TEXT_INVALID:
         "Đây không phải Base64 hợp lệ. Hãy kiểm tra ký tự thừa hoặc phần cuối bị cắt.",
       FEATURE_CPU_UNSUPPORTED:
-        "Tính năng này cần CPU hỗ trợ AVX, nhưng CPU của máy chủ này không hỗ trợ.",
+        "Tính năng này cần CPU hỗ trợ AVX, nhưng CPU của máy chủ này không hỗ trợ. Hãy dùng máy chủ có CPU mới hơn hoặc chọn công cụ khác.",
       FEATURE_INCOMPATIBLE: "Tính năng này không thể chạy với các cài đặt hiện tại.",
-      FST_REQ_FILE_TOO_LARGE: "Tệp này quá lớn để tải lên.",
+      FST_REQ_FILE_TOO_LARGE:
+        "Tệp này quá lớn để tải lên. Hãy thử tệp nhỏ hơn hoặc nhờ quản trị viên máy chủ tăng giới hạn tải lên.",
       IDLE_TIMEOUT: "Bạn đã bị đăng xuất do không hoạt động. Hãy đăng nhập lại.",
-      INPUT_MISSING: "Thiếu một tệp hoặc cài đặt mà bước này cần.",
-      INVALID_CIDR: "Dải địa chỉ IP đó không hợp lệ.",
+      INPUT_MISSING:
+        "Thiếu một tệp hoặc cài đặt mà bước này cần. Hãy thêm tệp hoặc cài đặt còn thiếu, rồi thử lại.",
+      INVALID_CIDR: "Dải địa chỉ IP đó không hợp lệ. Hãy nhập ở dạng CIDR, ví dụ 10.0.0.0/8.",
       INVALID_CODE: "Mã đó không hợp lệ. Hãy thử lại.",
       INVALID_PASSWORD: "Mật khẩu đó không đúng.",
-      INVALID_STORED_NAME: "Tên tệp đã lưu đó không hợp lệ.",
+      INVALID_STORED_NAME:
+        "Tên tệp đã lưu đó không hợp lệ. Hãy làm mới danh sách tệp, rồi thử lại.",
       LOGIN_THROTTLED: "Quá nhiều lần đăng nhập. Hãy đợi vài phút rồi thử lại.",
       MFA_ALREADY_ENABLED: "Đăng nhập hai lớp đã được bật cho tài khoản này.",
       MFA_ATTEMPTS_EXHAUSTED: "Nhập sai mã quá nhiều lần. Hãy đăng nhập lại từ đầu.",
@@ -6060,7 +6166,7 @@ export const vi: TranslationKeys = {
       MFA_NOT_ENABLED: "Đăng nhập hai lớp chưa được bật cho tài khoản này.",
       MFA_POLICY_UNAVAILABLE: "Không thể kiểm tra chính sách hai lớp. Hãy thử lại.",
       MUST_CHANGE_PASSWORD: "Bạn phải đổi mật khẩu trước khi tiếp tục.",
-      NOT_ANIMATED: "Tệp này không phải ảnh GIF động.",
+      NOT_ANIMATED: "Tệp này không phải ảnh GIF động. Hãy chọn một ảnh GIF động, rồi thử lại.",
       NO_PENDING_ENROLLMENT: "Không có thiết lập hai lớp nào đang diễn ra. Hãy bắt đầu lại.",
       OIDC_DISCOVERY_FAILED: "Không thể kết nối tới nhà cung cấp đăng nhập một lần.",
       OIDC_DISCOVERY_TIMEOUT: "Nhà cung cấp đăng nhập một lần không phản hồi kịp thời.",
@@ -6070,34 +6176,53 @@ export const vi: TranslationKeys = {
         "Địa chỉ nhà phát hành của đăng nhập một lần không khớp với giao thức của nó.",
       OIDC_NO_PASSWORD: "Tài khoản này đăng nhập bằng đăng nhập một lần nên không có mật khẩu.",
       PASSWORD_CHANGED: "Mật khẩu của bạn đã được đổi. Hãy đăng nhập lại.",
-      READONLY_SETTING: "Cài đặt này chỉ có thể đọc.",
+      READONLY_SETTING:
+        "Cài đặt này do máy chủ quản lý nên không thể thay đổi tại đây. Hãy nhờ quản trị viên máy chủ thay đổi nếu bạn cần.",
       SELF_DELETE: "Bạn không thể xóa tài khoản của chính mình.",
       SELF_DEMOTE: "Bạn không thể gỡ vai trò quản trị viên của chính mình.",
       SELF_LOCKOUT: "Thay đổi này sẽ khiến bạn bị khóa quyền truy cập.",
       SETTING_DECRYPTION_FAILED: "Không thể đọc cài đặt này. Hãy nhập lại.",
-      STAGED_DISCARD_FAILED: "Không thể loại bỏ tệp tạm.",
-      UNKNOWN_ROLE: "Vai trò đó không tồn tại.",
-      UNKNOWN_SETTING: "Cài đặt đó không tồn tại.",
-      UNKNOWN_TEAM: "Nhóm đó không tồn tại.",
+      STAGED_DISCARD_FAILED:
+        "Không thể loại bỏ tệp tạm. Hãy làm mới trang và thử lại; nếu vẫn lỗi, nhờ quản trị viên máy chủ kiểm tra nhật ký.",
+      UNKNOWN_ROLE: "Vai trò đó không tồn tại. Hãy chọn một vai trò trong danh sách.",
+      UNKNOWN_SETTING: "Cài đặt đó không tồn tại. Hãy làm mới trang, rồi thử lại.",
+      UNKNOWN_TEAM: "Nhóm đó không tồn tại. Hãy chọn một nhóm trong danh sách.",
       USERNAME_RACE_EXHAUSTED: "Tên người dùng đó đã được sử dụng. Hãy chọn tên khác.",
-      USER_LIMIT_REACHED: "Phiên bản này đã đạt giới hạn người dùng.",
+      USER_LIMIT_REACHED:
+        "Phiên bản này đã đạt giới hạn người dùng. Hãy nhờ quản trị viên máy chủ nâng giới hạn.",
       WEBHOOK_DECRYPTION_FAILED: "Không thể đọc khóa bí mật của webhook. Hãy nhập lại.",
-      FEATURE_NOT_INSTALLED: "Tính năng này chưa được cài đặt.",
-      FEATURE_NOT_LICENSED: "Tính năng này cần có giấy phép.",
-      ESCALATION_DENIED: "Bạn không thể cấp nhiều quyền truy cập hơn quyền bạn có.",
-      LAST_ADMIN: "Phải còn lại ít nhất một quản trị viên.",
-      USER_DISABLED: "Tài khoản này đã bị vô hiệu hóa.",
+      FEATURE_NOT_INSTALLED:
+        "Tính năng này chưa được cài đặt. Hãy cài đặt trong Cài đặt > Tính năng AI, hoặc nhờ quản trị viên máy chủ cài đặt.",
+      FEATURE_NOT_LICENSED:
+        "Tính năng này cần có giấy phép. Hãy nhờ quản trị viên máy chủ thêm giấy phép, rồi thử lại.",
+      ESCALATION_DENIED:
+        "Bạn không thể cấp nhiều quyền truy cập hơn quyền bạn có. Hãy nhờ quản trị viên thực hiện thay đổi này cho bạn.",
+      LAST_ADMIN:
+        "Phải còn lại ít nhất một quản trị viên. Trước tiên hãy cấp quyền quản trị cho người dùng khác, rồi thử lại.",
+      USER_DISABLED:
+        "Tài khoản này đã bị vô hiệu hóa. Hãy nhờ quản trị viên máy chủ bật lại tài khoản.",
       MFA_EXPIRED: "Phiên xác minh của bạn đã hết hạn. Hãy bắt đầu lại.",
-      ENGINE_UNAVAILABLE: "Bộ xử lý này hiện không khả dụng.",
-      STORAGE_QUOTA_EXCEEDED: "Đã vượt quá hạn mức lưu trữ.",
-      TARGET_SIZE_EXCEEDED: "Kết quả không thể đạt kích thước mục tiêu.",
-      TOO_MANY_FRAMES: "Tệp này có quá nhiều khung hình để xử lý.",
+      ENGINE_UNAVAILABLE:
+        "Bộ xử lý này hiện không khả dụng. Hãy thử lại sau giây lát hoặc chọn công cụ khác.",
+      OCR_RUNTIME_UNAVAILABLE:
+        "Môi trường chạy OCR không khả dụng. Hãy cài đặt hoặc cập nhật gói OCR Accurate trong Cài đặt > Tính năng AI, rồi thử lại.",
+      STORAGE_QUOTA_EXCEEDED:
+        "Bạn đã hết dung lượng lưu trữ. Hãy xóa một số tệp đã lưu hoặc nhờ quản trị viên tăng hạn mức của bạn.",
+      TARGET_SIZE_EXCEEDED:
+        "Kết quả không thể đạt kích thước mục tiêu. Hãy chọn mục tiêu lớn hơn hoặc chất lượng thấp hơn.",
+      TOO_MANY_FRAMES:
+        "Tệp này có quá nhiều khung hình để xử lý. Hãy dùng ít khung hình hơn hoặc ảnh động ngắn hơn, rồi thử lại.",
       FEATURE_INSTALL_BUSY:
         "Quá trình cài đặt đang cập nhật môi trường AI và không thể dừng lúc này. Sẽ sớm hoàn tất.",
       MULTI_FRAME_UNSUPPORTED:
         "Công cụ này chỉ chỉnh sửa từng ảnh một. Hãy tách các trang hoặc khung hình thành các ảnh riêng trước.",
+      SVG_TOO_LARGE:
+        "SVG này quá lớn hoặc quá phức tạp để xử lý. Hãy đơn giản hóa SVG hoặc dùng tệp nhỏ hơn, rồi thử lại.",
+      SVG_ENCODING_UNSUPPORTED:
+        "SVG này phải được mã hóa UTF-8. Hãy lưu dưới dạng UTF-8 rồi thử lại.",
       CANCELED: "Thao tác đã bị hủy.",
-      PAGE_OUT_OF_RANGE: "Phạm vi trang đó có một trang mà PDF này không có.",
+      PAGE_OUT_OF_RANGE:
+        "Phạm vi trang đó có một trang mà PDF này không có. Hãy kiểm tra số trang và nhập một phạm vi nằm trong đó.",
       INVALID_PAGE_RANGE: "Phạm vi trang đó không hợp lệ. Hãy dùng số trang như 1-3,5.",
       CANNOT_REMOVE_ALL_PAGES: "Bạn không thể xóa tất cả các trang. Hãy giữ lại ít nhất một trang.",
       NESTING_TOO_DEEP: "Tệp này lồng nhau quá sâu để chuyển đổi.",
@@ -6106,6 +6231,8 @@ export const vi: TranslationKeys = {
       PDF_DAMAGED: "PDF này bị hỏng. Hãy xử lý nó bằng công cụ Sửa chữa PDF rồi thử lại.",
       PDF_PASSWORD_PROTECTED:
         "PDF này được bảo vệ bằng mật khẩu. Hãy mở khóa bằng công cụ Mở khóa PDF rồi thử lại.",
+      SVG_TOO_COMPLEX:
+        "SVG này mất quá nhiều thời gian để kết xuất. Hãy đơn giản hóa bộ lọc hoặc các hình lặp lại rồi thử lại.",
       IMAGE_TOO_LARGE: "Hình ảnh này quá lớn để xử lý. Hãy giảm kích thước rồi thử lại.",
       RESULT_TOO_LARGE:
         "Kết quả từ các cài đặt này sẽ quá lớn. Hãy dùng hình ảnh nhỏ hơn hoặc cài đặt cho kết quả nhỏ hơn.",
@@ -6115,7 +6242,7 @@ export const vi: TranslationKeys = {
       INVALID_SETTINGS:
         "Các cài đặt này không dùng được với tệp này. Hãy kiểm tra các giá trị rồi thử lại.",
       CHART_DATA_INVALID:
-        "Công cụ Tạo biểu đồ không đọc được dữ liệu biểu đồ từ tệp này. Hãy dùng CSV hoặc JSON có tối đa 100 hàng, mỗi hàng gồm một nhãn và một số từ 0 trở lên.",
+        "Công cụ Tạo biểu đồ không đọc được dữ liệu biểu đồ từ tệp này. Hãy dùng CSV hoặc JSON trong đó mỗi hàng gồm một nhãn và một số từ 0 trở lên, và dùng ít hàng hơn nếu tập dữ liệu quá lớn.",
       NO_FACE_DETECTED:
         "Không tìm thấy khuôn mặt. Hãy tải lên ảnh chụp chính diện, rõ nét và đủ sáng.",
       TARGET_SIZE_UNREACHABLE:
@@ -6123,7 +6250,7 @@ export const vi: TranslationKeys = {
       TOO_MANY_PAGES:
         "Tệp PDF này có quá nhiều trang để xử lý cùng lúc. Hãy chọn ít trang hơn rồi thử lại.",
       METADATA_DAMAGED:
-        "Siêu dữ liệu hiện có của hình ảnh này bị hỏng nên không thể chỉnh sửa an toàn.",
+        "Siêu dữ liệu hiện có của hình ảnh này bị hỏng nên không thể chỉnh sửa an toàn. Trước tiên hãy xóa siêu dữ liệu, rồi thử lại.",
       REMOTE_RESOURCES_DISABLED:
         "Tệp này tải hình ảnh hoặc kiểu dáng từ internet, điều mà máy chủ này không cho phép. Hãy nhúng chúng vào tệp rồi thử lại.",
       TOO_MANY_PIXELS:
@@ -6133,7 +6260,8 @@ export const vi: TranslationKeys = {
       FONT_UNSUPPORTED:
         "Không thể chuyển đổi phông chữ này. Phông chữ có thể bị hỏng, quá lớn, là bộ sưu tập phông chữ (.ttc) hoặc phông chữ biến thiên mà định dạng này không hỗ trợ.",
     },
-    generic: "Đã xảy ra lỗi",
+    generic:
+      "Đã xảy ra sự cố. Hãy thử lại, và nếu vẫn tiếp diễn, hãy nhờ quản trị viên máy chủ kiểm tra nhật ký.",
     offline: "Bạn đang ngoại tuyến",
     reconnecting: "Đang kết nối lại với máy chủ...",
     connected: "Đã kết nối",
@@ -6144,6 +6272,8 @@ export const vi: TranslationKeys = {
     connectionError: "Lỗi kết nối",
     fileTooLarge:
       "Tệp này quá lớn để tải lên. Hãy thử tệp nhỏ hơn hoặc nhờ quản trị viên máy chủ tăng giới hạn tải lên.",
+    fileTooLargeWithLimit:
+      "Tệp này lớn hơn giới hạn tải lên {limit}. Hãy thử tệp nhỏ hơn hoặc nhờ quản trị viên máy chủ tăng giới hạn tải lên.",
     featureNotInstalledForTool:
       '{tool} cần tính năng "{feature}". Hãy bật trong Cài đặt → Tính năng AI.',
     featureNotInstalled:
@@ -6193,6 +6323,12 @@ export const vi: TranslationKeys = {
     fileNotFoundInBatch: "Không tìm thấy tệp trong kết quả hàng loạt",
     noFilesSelected: "Chưa chọn tệp nào",
   },
+  commandPalette: {
+    placeholder: "Tìm kiếm công cụ...",
+    empty: "Không tìm thấy công cụ",
+    hint: "Nhập công cụ hoặc tác vụ để tìm kiếm",
+  },
+
   sidebar: {
     sponsor: "Ủng hộ chúng tôi",
     tools: "Công cụ",
@@ -6207,6 +6343,10 @@ export const vi: TranslationKeys = {
   toolCard: {
     pin: "Ghim",
     unpin: "Bỏ ghim",
+    aiStatusNotInstalled: "Tính năng AI chưa được cài đặt",
+    aiStatusQueued: "Tính năng AI đang chờ cài đặt",
+    aiStatusInstalling: "Đang cài đặt tính năng AI",
+    needsAdmin: "Cần quản trị viên",
   },
   appLayout: {
     mobileNavTools: "Công cụ",
@@ -6293,8 +6433,14 @@ export const vi: TranslationKeys = {
     notInstalled: "Chưa cài đặt",
     queued: "Đang chờ cài đặt",
     installing: "Đang cài đặt",
-    imageNOfTotal: "Ảnh {n} / {total}",
-    processingComplete: "Xử lý ảnh thành công",
+    fileNOfTotal: "Tệp {n} / {total}",
+    processingComplete: "Xử lý hoàn tất",
+    fileStatusCompleted: "Hoàn tất",
+    fileStatusFailed: "Thất bại",
+    fileStatusProcessing: "Đang xử lý",
+    fileStatusWaiting: "Đang chờ",
+    batchRunComplete: "Đã xong {completed}/{total}",
+    batchRunCompleteWithFailures: "Đã xong {completed}/{total}, {failed} thất bại",
     processingFailed: "Xử lý thất bại",
     settingsDialog: "Cài đặt",
     helpDialog: "Trợ giúp",

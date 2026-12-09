@@ -58,13 +58,13 @@ Most AI tools require one or more feature bundles before they can run. The admin
 | Bundle | Size | CPU memory floor | Shared dependency group | Tools that use it |
 |--------|------|------------------|-------------------------|-------------------|
 | `background-removal` | 4-5 GB | 4 GB RAM (~2.5 GB free) | rembg / BiRefNet background matting | remove-background, passport-photo, transparency-fixer, background-replace, blur-background |
-| `face-detection` | 200-300 MB | 2 GB RAM (~0.5 GB free) | MediaPipe face detection and landmarks | blur-faces, red-eye-removal, smart-crop |
+| `face-detection` | 30-60 MB | 2 GB RAM (~0.5 GB free) | MediaPipe face detection and landmarks | blur-faces, red-eye-removal, smart-crop |
 | `object-eraser-colorize` | 1-2 GB | 4 GB RAM (~2 GB free) | LaMa inpainting/outpainting and DDColor | erase-object, colorize, ai-canvas-expand |
 | `inpaint-hq` | 5-7 GB | 8 GB RAM (~6 GB free) | Stable Diffusion 1.5 high-quality inpainting | erase-object (`qualityMode: "hq"`) |
 | `upscale-enhance` | 5-6 GB | 4 GB RAM (~2.5 GB free) | RealESRGAN, GFPGAN / CodeFormer, denoising | upscale, enhance-faces, noise-removal |
 | `photo-restoration` | 4-5 GB | 4 GB RAM (~3 GB free) | scratch repair and restoration pipeline | restore-photo |
 | `ocr` | ~208-234 MiB download / ~409-488 MiB installed | 4 GiB configured effective memory (`fast` runs on 2 GB) | Optional RapidOCR 3.9.1, ONNX Runtime 1.20.1, and pinned PP-OCR models | ocr, ocr-pdf (`balanced` and `best` only) |
-| `transcription` | ~600 MB | 4 GB RAM (~2 GB free) | faster-whisper speech-to-text models | transcribe-audio, auto-subtitles |
+| `transcription` | 800-900 MB | 4 GB RAM (~2 GB free) | faster-whisper speech-to-text models | transcribe-audio, auto-subtitles |
 
 Tools with cross-bundle dependencies:
 
@@ -73,7 +73,7 @@ Tools with cross-bundle dependencies:
 | `passport-photo` | `background-removal`, `face-detection` | Removes the background, then uses face landmarks to frame the crop to passport and ID photo rules. |
 | `enhance-faces` | `upscale-enhance`, `face-detection` | Detects faces before running GFPGAN or CodeFormer enhancement on the selected face regions. |
 
-A tool is available only when all of its required bundles are installed, except OCR: its built-in `fast` tier remains available without the optional OCR pack. Partial installs are valid and are handled incrementally: installed bundles are reused, missing bundles are shown as downloads, and queued installs run one at a time so the shared Python environment is not modified concurrently.
+A tool is available only when all of its required bundles are installed. Two bundles are optional rather than required: OCR's built-in `fast` tier remains available without the OCR pack, and `erase-object` runs on the LaMa model in `object-eraser-colorize` whether or not `inpaint-hq` is installed; the optional `inpaint-hq` pack only upgrades it to the diffusion-based High Quality mode. Partial installs are valid and are handled incrementally: installed bundles are reused, missing bundles are shown as downloads, and queued installs run one at a time so the shared Python environment is not modified concurrently.
 
 ### Downloading through a mirror {#downloading-through-a-mirror}
 
@@ -102,7 +102,7 @@ Two things to expect. The `ocr` bundle runs a host-compatibility preflight and r
 
 ### Accurate OCR runtime installation {#accurate-ocr-runtime-installation}
 
-The accurate OCR pack is a platform-specific runtime for the official Linux amd64 or Linux arm64 container. The amd64 build uses Python 3.12; the arm64 build uses Python 3.11. Both builds run RapidOCR through ONNX Runtime's `CPUExecutionProvider`, so the same pack works on CPU-only and NVIDIA Docker hosts. The accurate runtime requires at least 4 GiB of effective memory: the configured container cgroup limit, otherwise host memory. A system below that signed compatibility minimum is rejected before download. This requirement does not apply to built-in Fast OCR. Bare-metal builds are rejected because their libc and Python ABI cannot be inferred safely; Fast OCR remains available when the host provides Tesseract and Ghostscript. Fast supports `auto`, `en`, `de`, `es`, `fr`, `zh`, and `ja`, but not Korean (`ko`). Korean therefore requires a supported accurate runtime and a `balanced` or `best` tier; unsupported hosts receive an explicit incompatibility response rather than a silent Fast fallback.
+The accurate OCR pack is a platform-specific runtime for the official Linux amd64 or Linux arm64 container. Both builds use Python 3.12. Both builds run RapidOCR through ONNX Runtime's `CPUExecutionProvider`, so the same pack works on CPU-only and NVIDIA Docker hosts. The accurate runtime requires at least 4 GiB of effective memory: the configured container cgroup limit, otherwise host memory. A system below that signed compatibility minimum is rejected before download. This requirement does not apply to built-in Fast OCR. Bare-metal builds are rejected because their libc and Python ABI cannot be inferred safely; Fast OCR remains available when the host provides Tesseract and Ghostscript. Fast supports `auto`, `en`, `de`, `es`, `fr`, `zh`, and `ja`, but not Korean (`ko`) or Arabic (`ar`). Korean and Arabic therefore require a supported accurate runtime and a `balanced` or `best` tier; unsupported hosts receive an explicit incompatibility response rather than a silent Fast fallback.
 
 The optional artifact is about 208-234 MiB compressed and 409-488 MiB extracted, depending on architecture. The signed index binds the exact compressed and extracted byte counts enforced by the installer. Built-in Tesseract adds about 25 MiB to the official image and needs no files in `/data/ai`.
 
@@ -189,7 +189,7 @@ Blurs the background while keeping the subject sharp.
 | `enhance` | boolean | Tier-dependent | Improve local contrast. Fast applies it directly; accurate tiers keep the variant only when calibrated scoring improves OCR. Defaults on for Best |
 | `engine` | string | - | Deprecated compatibility alias. Maps `tesseract` to `fast` and the legacy `paddleocr` value to `balanced`; it does not load PaddlePaddle |
 
-Returns extracted text plus provenance metadata: engine, requested and actual quality, device, provider, degradation state, warnings, and accurate-runtime/model versions when applicable. Explicit quality requests never fall back to another tier. If `balanced` or `best` is unavailable, the API returns `FEATURE_NOT_INSTALLED` or `FEATURE_INCOMPATIBLE` instead of silently running `fast`. Explicit Fast or legacy `tesseract` with Korean returns `FEATURE_INCOMPATIBLE`, `compatibilityReason: "fast-korean-unsupported"`, and accurate-pack guidance before a job is queued.
+Returns extracted text plus provenance metadata: engine, requested and actual quality, device, provider, degradation state, warnings, and accurate-runtime/model versions when applicable. Explicit quality requests never fall back to another tier. If `balanced` or `best` is unavailable, the API returns `FEATURE_NOT_INSTALLED` or `FEATURE_INCOMPATIBLE` instead of silently running `fast`. Explicit Fast or legacy `tesseract` with Korean or Arabic returns `FEATURE_INCOMPATIBLE`, `compatibilityReason`: `fast-korean-unsupported` or `fast-arabic-unsupported`, and accurate-pack guidance before a job is queued.
 
 ## PDF OCR {#pdf-ocr}
 
@@ -206,7 +206,7 @@ Extracts text from scanned PDF documents using AI-powered OCR, page by page.
 | `enhance` | boolean | Tier-dependent | Improve local contrast. Fast applies it directly; accurate tiers keep the variant only when calibrated scoring improves OCR. Defaults on for Best |
 | `engine` | string | - | Deprecated compatibility alias. Maps `tesseract` to `fast` and the legacy `paddleocr` value to `balanced`; it does not load PaddlePaddle |
 
-The same no-downgrade and Korean and Arabic compatibility rules apply to PDF OCR. PDF pages are rasterized before recognition, and one request can select at most 50 pages.
+The same no-downgrade and Korean and Arabic compatibility rules apply to PDF OCR. PDF pages are rasterized before recognition, and one request can select at most `MAX_OCR_PDF_PAGES` pages (50 by default; 0 means unlimited).
 
 ## Face / PII Blur {#face-pii-blur}
 

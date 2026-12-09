@@ -39,13 +39,6 @@ vi.mock("@/lib/analytics", async (importOriginal) => {
   return { ...actual, captureHandledError };
 });
 
-vi.mock("qr-code-styling", () => ({
-  default: class {
-    append() {}
-    update() {}
-  },
-}));
-
 import {
   AdminSecuritySettings,
   GeneralSection,
@@ -54,7 +47,7 @@ import {
   SystemSection,
   TeamsSection,
 } from "@/components/settings/settings-dialog";
-import { I18nProvider } from "@/contexts/i18n-context";
+import { I18nProvider, localeLoaders } from "@/contexts/i18n-context";
 import { format } from "@/lib/format";
 import { useAnalyticsStore } from "@/stores/analytics-store";
 
@@ -88,10 +81,20 @@ function renderDe(ui: ReactElement) {
   return render(<I18nProvider>{ui}</I18nProvider>);
 }
 
+function confirmDeletion(username?: string) {
+  const dialog = screen.getByTestId("confirm-dialog");
+  if (username !== undefined) {
+    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: username } });
+  }
+  fireEvent.click(within(dialog).getByRole("button", { name: /löschen/i }));
+}
+
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
   storage.clear();
   storage.set("snapotter-locale", "de");
+  // The real de chunk import can outlast findBy's 1 s budget on a slow host (#5202).
+  vi.spyOn(localeLoaders, "de").mockResolvedValue({ de });
   useAuth.mockReturnValue({
     loading: false,
     permissions: ["security:manage", "users:manage", "roles:manage", "teams:manage"],
@@ -125,7 +128,6 @@ beforeEach(() => {
     if (path.startsWith("/v1/settings")) return { settings: {} };
     throw new Error(`unexpected GET ${path}`);
   });
-  vi.stubGlobal("confirm", () => true);
   vi.spyOn(console, "warn").mockImplementation(() => {});
 });
 
@@ -161,7 +163,7 @@ describe("Settings error messages persistence and accessibility (#1583)", () => 
       expect(screen.queryByRole("alert")).toBeNull();
     });
 
-    it("success message has role='status' and clears after 3s", async () => {
+    it("success message has role='status' and stays until the next edit (#5440)", async () => {
       apiPut.mockResolvedValueOnce({});
       renderDe(<GeneralSection />);
       fireEvent.click(await screen.findByRole("button", { name: s.general.saveButton }));
@@ -171,6 +173,9 @@ describe("Settings error messages persistence and accessibility (#1583)", () => 
       await act(async () => {
         vi.advanceTimersByTime(3000);
       });
+      expect(screen.getByRole("status")).toHaveTextContent(s.general.saveSuccess);
+
+      fireEvent.change(screen.getAllByRole("combobox")[0], { target: { value: "fullscreen" } });
       expect(screen.queryByRole("status")).toBeNull();
     });
   });
@@ -195,7 +200,7 @@ describe("Settings error messages persistence and accessibility (#1583)", () => 
       expect(screen.queryByRole("alert")).toBeNull();
     });
 
-    it("success message has role='status' and clears after 3s", async () => {
+    it("success message has role='status' and stays until the next edit (#5440)", async () => {
       apiPut.mockResolvedValueOnce({});
       renderDe(<SystemSection />);
       fireEvent.click(await screen.findByRole("button", { name: s.system.saveButton }));
@@ -205,6 +210,9 @@ describe("Settings error messages persistence and accessibility (#1583)", () => 
       await act(async () => {
         vi.advanceTimersByTime(3000);
       });
+      expect(screen.getByRole("status")).toHaveTextContent(s.system.saveSuccess);
+
+      fireEvent.change(screen.getAllByRole("spinbutton")[0], { target: { value: "101" } });
       expect(screen.queryByRole("status")).toBeNull();
     });
 
@@ -249,7 +257,7 @@ describe("Settings error messages persistence and accessibility (#1583)", () => 
       expect(screen.queryByRole("alert")).toBeNull();
     });
 
-    it("success message has role='status' and clears after 3s", async () => {
+    it("success message has role='status' and stays until the next edit (#5440)", async () => {
       apiPut.mockResolvedValueOnce({});
       renderDe(<AdminSecuritySettings />);
       fireEvent.click(await screen.findByRole("button", { name: s.system.saveButton }));
@@ -259,6 +267,9 @@ describe("Settings error messages persistence and accessibility (#1583)", () => 
       await act(async () => {
         vi.advanceTimersByTime(3000);
       });
+      expect(screen.getByRole("status")).toHaveTextContent(s.security.securitySettingsSaved);
+
+      fireEvent.click(screen.getAllByRole("switch")[0]);
       expect(screen.queryByRole("status")).toBeNull();
     });
   });
@@ -269,6 +280,7 @@ describe("Settings error messages persistence and accessibility (#1583)", () => 
       renderDe(<PeopleSection />);
       fireEvent.click(await screen.findByRole("button", { name: de.common.actions }));
       fireEvent.click(screen.getByText(s.people.deleteUserAction));
+      confirmDeletion("ada");
       const alert = await screen.findByRole("alert");
       expect(alert).toHaveTextContent(s.people.deleteFailed);
 
@@ -289,6 +301,7 @@ describe("Settings error messages persistence and accessibility (#1583)", () => 
       renderDe(<PeopleSection />);
       fireEvent.click(await screen.findByRole("button", { name: de.common.actions }));
       fireEvent.click(screen.getByText(s.people.deleteUserAction));
+      confirmDeletion("ada");
       const status = await screen.findByRole("status");
       expect(status).toHaveTextContent(format(s.people.deleteSuccess, { username: "ada" }));
 
@@ -305,6 +318,7 @@ describe("Settings error messages persistence and accessibility (#1583)", () => 
       renderDe(<TeamsSection />);
       fireEvent.click(await screen.findByRole("button", { name: de.common.actions }));
       fireEvent.click(within(screen.getByRole("menu")).getByText(s.teams.deleteAction));
+      confirmDeletion();
       const alert = await screen.findByRole("alert");
       expect(alert).toHaveTextContent(s.teams.deleteFailed);
 
@@ -325,6 +339,7 @@ describe("Settings error messages persistence and accessibility (#1583)", () => 
       renderDe(<TeamsSection />);
       fireEvent.click(await screen.findByRole("button", { name: de.common.actions }));
       fireEvent.click(within(screen.getByRole("menu")).getByText(s.teams.deleteAction));
+      confirmDeletion();
       const status = await screen.findByRole("status");
       expect(status).toHaveTextContent(format(s.teams.deleteSuccess, { name: "Design" }));
 
@@ -363,6 +378,7 @@ describe("Settings error messages persistence and accessibility (#1583)", () => 
       apiDelete.mockRejectedValueOnce(new Error("Network error"));
       renderDe(<RolesSection />);
       fireEvent.click(await screen.findByRole("button", { name: de.a11y.deleteRole }));
+      confirmDeletion();
       const alert = await screen.findByRole("alert");
       expect(alert).toHaveTextContent(s.roles.deleteFailed);
 
@@ -382,6 +398,7 @@ describe("Settings error messages persistence and accessibility (#1583)", () => 
       apiDelete.mockResolvedValueOnce({});
       renderDe(<RolesSection />);
       fireEvent.click(await screen.findByRole("button", { name: de.a11y.deleteRole }));
+      confirmDeletion();
       const status = await screen.findByRole("status");
       expect(status).toHaveTextContent(format(s.roles.deleteSuccess, { name: "auditor" }));
 

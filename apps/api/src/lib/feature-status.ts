@@ -37,7 +37,7 @@ import {
   resolveAiVenvPath,
   selectOcrRuntimeTarget,
 } from "@snapotter/ai";
-import type { FeatureBundleState, FeatureStatus } from "@snapotter/shared";
+import type { FeatureBundleState, FeatureInstallProgress, FeatureStatus } from "@snapotter/shared";
 import {
   FEATURE_BUNDLES,
   getRequiredBundlesForTool,
@@ -207,7 +207,7 @@ export function isManagedAiEnvironment(): boolean {
  * too, because /opt/venv is also where a native install puts its own venv when
  * PYTHON_VENV_PATH is unset (see resolveAiVenvPath in @snapotter/ai).
  */
-function canReseedFromBakedBase(): boolean {
+export function canReseedFromBakedBase(): boolean {
   return existsSync(RESEED_SCRIPT) && existsSync(BAKED_BASE_VENV);
 }
 
@@ -980,7 +980,7 @@ export function resetAiEnvironment(
 
 let currentProgress: {
   bundleId: string;
-  progress: { percent: number; stage: string } | null;
+  progress: FeatureInstallProgress | null;
 } | null = null;
 
 /**
@@ -995,7 +995,7 @@ const installErrors = new Map<string, string>();
 
 export function setInstallProgress(
   bundleId: string | null,
-  progress: { percent: number; stage: string } | null,
+  progress: FeatureInstallProgress | null,
   error: string | null,
 ): void {
   if (!bundleId) {
@@ -1272,37 +1272,83 @@ function recoverInterruptedInstallsWithResult(): InterruptedInstallRecoveryResul
     // lease. A failed cleanup keeps startup recovery pending for a later retry.
     if (!cleanupInterruptedFeatureImports()) recoveryIncomplete = true;
 
-    // 7. Delete staging-{bundleId}/ directories (incomplete extraction)
+    // 7. Delete staging-{bundleId}/ directories (incomplete extraction). A
+    // failed removal keeps startup recovery pending and, like step 6, retries
+    // on the next sweep rather than leaving the directory behind silently.
+    let aiEntries: Dirent[] = [];
     try {
-      const aiEntries = readdirSync(AI_DIR, { withFileTypes: true });
-      for (const entry of aiEntries) {
-        if (entry.isDirectory() && entry.name.startsWith("staging-")) {
-          const stagingPath = join(AI_DIR, entry.name);
-          rmSync(stagingPath, { recursive: true, force: true });
-          logger.info(`[feature-status] Deleted orphaned ${entry.name}/`);
+      aiEntries = readdirSync(AI_DIR, { withFileTypes: true });
+    } catch (error) {
+      // AI_DIR may be removed between the existence check and this read.
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+        recoveryIncomplete = true;
+        warnImportSweepFailure(
+          AI_DIR,
+          `[feature-status] Cannot list ${AI_DIR} to sweep incomplete extractions`,
+          error,
+        );
+      }
+    }
+    for (const entry of aiEntries) {
+      if (!entry.isDirectory() || !entry.name.startsWith("staging-")) continue;
+      const stagingPath = join(AI_DIR, entry.name);
+      try {
+        rmSync(stagingPath, { recursive: true, force: true });
+        logger.info(`[feature-status] Deleted orphaned ${entry.name}/`);
+        importSweepWarnings.delete(stagingPath);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+          recoveryIncomplete = true;
+          warnImportSweepFailure(
+            stagingPath,
+            `[feature-status] Cannot remove orphaned ${entry.name}/`,
+            error,
+          );
         }
       }
-    } catch {
-      // AI_DIR may not exist yet
     }
 
-    // 8. Clean up staging/ download directory (partial downloads, orphaned tars)
+    // 8. Clean up staging/ download directory (partial downloads, orphaned
+    // tars). Each file gets its own try so one stuck unlink does not skip the
+    // rest, and a failure keeps recovery pending for a later retry.
     const downloadStaging = join(AI_DIR, "staging");
     if (existsSync(downloadStaging)) {
+      let files: string[] = [];
       try {
-        const files = readdirSync(downloadStaging);
-        for (const file of files) {
-          const filePath = join(downloadStaging, file);
-          if (file.endsWith(".partial") || file.endsWith(".meta")) {
-            unlinkSync(filePath);
-            logger.info(`[feature-status] Deleted stale download file: ${file}`);
-          } else if (file.endsWith(".tar.gz")) {
-            unlinkSync(filePath);
-            logger.info(`[feature-status] Deleted orphaned archive: ${file}`);
+        files = readdirSync(downloadStaging);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+          recoveryIncomplete = true;
+          warnImportSweepFailure(
+            downloadStaging,
+            `[feature-status] Cannot list ${downloadStaging} to sweep stale downloads`,
+            error,
+          );
+        }
+      }
+      for (const file of files) {
+        if (!file.endsWith(".partial") && !file.endsWith(".meta") && !file.endsWith(".tar.gz")) {
+          continue;
+        }
+        const filePath = join(downloadStaging, file);
+        try {
+          unlinkSync(filePath);
+          logger.info(
+            file.endsWith(".tar.gz")
+              ? `[feature-status] Deleted orphaned archive: ${file}`
+              : `[feature-status] Deleted stale download file: ${file}`,
+          );
+          importSweepWarnings.delete(filePath);
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+            recoveryIncomplete = true;
+            warnImportSweepFailure(
+              filePath,
+              `[feature-status] Cannot remove stale download file: ${file}`,
+              error,
+            );
           }
         }
-      } catch {
-        // best-effort
       }
     }
 
@@ -1543,7 +1589,7 @@ export function getFeatureStates(): FeatureBundleState[] {
     const installedBundle = bundle.id === "ocr" ? undefined : installed.bundles[bundle.id];
     let status: FeatureStatus = "not_installed";
     let error: string | null = null;
-    let progress: { percent: number; stage: string } | null = null;
+    let progress: FeatureInstallProgress | null = null;
 
     const installError = installErrors.get(bundle.id) ?? null;
     if (lock && lock.bundleId === bundle.id) {
@@ -1744,61 +1790,55 @@ export async function importBundleArchive(
     let cumulativeBytes = 0;
     let entryCount = 0;
 
-    await new Promise<void>((res, rej) => {
-      const extractor = tar.extract({
+    // tar 8 reads a Readable as an async iterable. A filter that throws
+    // rejects extract() and stops the archive at the first bad entry.
+    await tar
+      .extract({
+        input: stream,
         cwd: stagingDir,
         strip: 0,
         filter: (entryPath, entry) => {
           // Reject non-file entry types (symlinks, hardlinks, devices, FIFOs, etc.)
           if ("type" in entry && entry.type !== "File" && entry.type !== "Directory") {
-            rej(new ImportValidationError(`Unsupported entry type ${entry.type}: ${entryPath}`));
-            return false;
+            throw new ImportValidationError(`Unsupported entry type ${entry.type}: ${entryPath}`);
           }
           // Reject absolute paths and path traversal
           if (entryPath.startsWith("/") || entryPath.split("/").includes("..")) {
-            rej(new ImportValidationError(`Blocked unsafe archive entry: ${entryPath}`));
-            return false;
+            throw new ImportValidationError(`Blocked unsafe archive entry: ${entryPath}`);
           }
           entryCount++;
           if (entryCount > IMPORT_MAX_ENTRIES) {
-            rej(new ImportValidationError(`Archive exceeds ${IMPORT_MAX_ENTRIES} entry limit`));
-            return false;
+            throw new ImportValidationError(`Archive exceeds ${IMPORT_MAX_ENTRIES} entry limit`);
           }
           // Track cumulative size from tar headers (avoids consuming
           // entry data which would prevent extraction to disk)
           const entrySize = "size" in entry ? (entry.size as number) : 0;
           cumulativeBytes += entrySize;
           if (cumulativeBytes > IMPORT_MAX_BYTES) {
-            rej(new ImportValidationError("Archive exceeds 20 GB cumulative size limit"));
-            return false;
+            throw new ImportValidationError("Archive exceeds 20 GB cumulative size limit");
           }
           return true;
         },
+      })
+      .catch((err: unknown) => {
+        // Malformed uploads (non-gzip data, corrupt/truncated gzip, garbage
+        // tar) surface as ZlibError or tar parse errors here. Map them to a
+        // 400-able validation error instead of letting them escape as a 500
+        // (Sentry NODE-1Z). Fatal node-tar parse errors always carry tarCode
+        // (TAR_ABORT, TAR_BAD_ARCHIVE); recoverable ones stay warnings.
+        if (err instanceof ImportValidationError) throw err;
+        const name = (err as Error | null)?.name ?? "";
+        const msg = String((err as Error | null)?.message ?? "");
+        const tarCode = (err as { tarCode?: unknown } | null)?.tarCode;
+        if (
+          name === "ZlibError" ||
+          typeof tarCode === "string" ||
+          /unexpected end of (file|data)|invalid tar|incorrect header check|zlib/i.test(msg)
+        ) {
+          throw new ImportValidationError("Not a valid bundle archive");
+        }
+        throw err;
       });
-
-      stream.pipe(extractor);
-      extractor.on("finish", () => res());
-      extractor.on("error", rej);
-      stream.on("error", rej);
-    }).catch((err: unknown) => {
-      // Malformed uploads (non-gzip data, corrupt/truncated gzip, garbage
-      // tar) surface as ZlibError or tar parse errors here. Map them to a
-      // 400-able validation error instead of letting them escape as a 500
-      // (Sentry NODE-1Z). Fatal node-tar parse errors always carry tarCode
-      // (TAR_ABORT, TAR_BAD_ARCHIVE); recoverable ones never reach "error".
-      if (err instanceof ImportValidationError) throw err;
-      const name = (err as Error | null)?.name ?? "";
-      const msg = String((err as Error | null)?.message ?? "");
-      const tarCode = (err as { tarCode?: unknown } | null)?.tarCode;
-      if (
-        name === "ZlibError" ||
-        typeof tarCode === "string" ||
-        /unexpected end of (file|data)|invalid tar|incorrect header check|zlib/i.test(msg)
-      ) {
-        throw new ImportValidationError("Not a valid bundle archive");
-      }
-      throw err;
-    });
 
     // Read and validate bundle.json
     const bundlePath = join(stagingDir, "bundle.json");
@@ -1999,7 +2039,7 @@ export async function importBundleArchive(
               uninst.stderr?.trim() ||
               uninst.stdout?.trim() ||
               uninst.error?.message ||
-              `pip uninstall exited with status ${String(uninst.status)}`;
+              describeSpawnExit("pip uninstall", uninst);
             logger.error(
               {
                 err: uninst.error,
@@ -2089,6 +2129,24 @@ export async function importBundleArchive(
 }
 
 /**
+ * Last-resort text for a spawnSync child that failed without printing
+ * anything. A killed child reports `status: null` with the signal set, and an
+ * OOM kill arrives as SIGKILL, so name the signal instead of "status null"
+ * (#4975). Returns a clause with no final period because callers embed it in
+ * parentheses. Timeouts set `result.error`, which callers check first.
+ */
+function describeSpawnExit(
+  label: string,
+  result: { status: number | null; signal: NodeJS.Signals | null },
+): string {
+  if (result.signal === "SIGKILL") {
+    return `${label} was killed by SIGKILL, most likely out of memory; raise the container's memory limit (mem_limit in docker-compose.yml)`;
+  }
+  if (result.signal) return `${label} was stopped by signal ${result.signal}`;
+  return `${label} exited with status ${String(result.status)}`;
+}
+
+/**
  * Resolve a venv's site-packages directory through its own interpreter
  * (mirrors the `sysconfig.get_paths()["purelib"]` resolution docker/Dockerfile
  * uses to build the base venv), rather than guessing from directory layout.
@@ -2117,9 +2175,7 @@ function resolveVenvSitePackages(venvPath: string): string {
   );
   if (result.error || result.status !== 0 || !result.stdout?.trim()) {
     const detail =
-      result.error?.message ||
-      result.stderr?.trim() ||
-      `python3 exited with status ${String(result.status)}`;
+      result.error?.message || result.stderr?.trim() || describeSpawnExit("python3", result);
     throw new ImportValidationError(
       `The AI environment's Python interpreter at ${venvPath} could not be queried (${detail}). Recreate the AI environment and retry.`,
     );
@@ -2225,7 +2281,7 @@ function installFixupWheel(
       result.stderr?.trim() ||
       result.stdout?.trim() ||
       result.error?.message ||
-      `pip exited with status ${String(result.status)}`;
+      describeSpawnExit("pip", result);
     const message = timedOut
       ? `Timed out while installing fixup wheel "${wheel}" (${pkgName}): ${detail}`
       : `Failed to install fixup wheel "${wheel}" (${pkgName}): ${detail}`;
@@ -2268,7 +2324,7 @@ function verifyBundleSmokeImports(
         result.stderr?.trim() ||
         result.stdout?.trim() ||
         result.error?.message ||
-        `python3 exited with status ${String(result.status)}`;
+        describeSpawnExit("python3", result);
       const message = timedOut
         ? `Bundle "${bundleId}" timed out during post-import verification while importing "${mod}" (${detail}).`
         : `Bundle "${bundleId}" failed post-import verification while importing "${mod}" (${detail}).`;

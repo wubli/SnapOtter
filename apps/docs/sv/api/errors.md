@@ -1,9 +1,9 @@
 ---
 title: "Felkoder"
 description: "Felsvarets form, de stabila koderna och vad du ska göra åt var och en."
-i18n_source_hash: dd2420de1d32
+i18n_source_hash: fc63c2358d4c
 i18n_provenance: machine
-i18n_output_hash: 402d4a09306e
+i18n_output_hash: e8e1acdd6717
 i18n_hash_version: 2
 ---
 
@@ -69,7 +69,11 @@ Administratörskontot vid första körningen är `admin` med lösenordet `admin`
 
 Ett jobb som misslyckas rapporterar orsaken på själva jobbet, inte i HTTP-felet. Läs `error.code` och `error.message` från `GET /api/v1/jobs/{jobId}`. Se [Förloppsspårning](/sv/api/rest#progress-tracking).
 
-Ett misslyckat jobb behåller `error.code` endast när felet är ett indatafel eller ett serverfel. Andra fel innehåller bara meddelandet.
+Ett misslyckat jobb behåller `error.code` och `error.httpStatus` när workern skapade felet: ett verktygsindatafel (400), en indata som försvunnit (`INPUT_MISSING`, 410), en bearbetningstimeout (`PROCESSING_TIMEOUT`, 422), ett avvisat sparat filnamn (`INVALID_STORED_NAME`, 400) eller ett serverfel (5xx). Rutten som väntar på jobbet svarar också med den statusen och koden. Andra fel innehåller bara meddelandet, och rutten svarar `422 Processing failed`.
+
+::: info Uppgraderingsnotis
+Före den här ändringen behöll en worker som misslyckades med ett 4xx-fel bara meddelandet, så `INPUT_MISSING`, `PROCESSING_TIMEOUT` och `INVALID_STORED_NAME` kom alla tillbaka som `422 Processing failed` utan `code`. Förgrena på `code`, inte på statusen: den angivna statusen förs nu vidare, och koden med den.
+:::
 
 | `code` | Betydelse | Vad du ska göra |
 |--------|--------|------------|
@@ -116,7 +120,7 @@ SAML-fel anger ingen `code`. En misslyckad assertion omdirigerar till inloggning
 
 ## SCIM {#scim-codes}
 
-SCIM-routes svarar med felkuvertet enligt RFC 7644 (`schemas`, `detail`, `status` och ibland `scimType`). De anger ingen `code`. Grena på HTTP-statusen.
+SCIM-rutter svarar med RFC 7644-felkuvertet (`schemas`, `detail`, `status` och ibland `scimType`). De flesta fel sätter ingen `code`; en licensvägran lägger till `ENTERPRISE_REQUIRED`. Förgrena på HTTP-statusen och, när den finns, på `code`.
 
 ## Team, roller och användare {#team-role-codes}
 
@@ -138,8 +142,9 @@ Verktyg, batchkörningar och pipelines som behöver ett valfritt AI-paket använ
 
 | `code` | Status | Betydelse | Vad du ska göra |
 |--------|--------|---------|------------|
-| `FEATURE_NOT_INSTALLED` | 501, eller 400 från Smart Crops ansiktsläge | Verktyget, eller ett steg i en pipeline eller batch, behöver ett paket som inte är installerat. Svaret innehåller `feature` (paketets ID) och `featureName`. | Installera paketet i Inställningar och försök sedan igen. |
+| `FEATURE_NOT_INSTALLED` | 409, eller 400 från Smart Crops ansiktsläge | Verktyget, eller ett steg i en pipeline eller batch, behöver ett paket som inte är installerat. Svaret innehåller `feature` (paketets ID) och `featureName`. | Installera paketet i Inställningar och försök sedan igen. |
 | `FEATURE_CPU_UNSUPPORTED` | 409 | En installation eller offline-import nekades eftersom paketets x86-64-bibliotek kräver AVX och den här serverns CPU saknar det. Inget laddades ned eller installerades. Svaret innehåller `feature` (paketets ID) och `reason` (`cpu-no-avx`). `GET /api/v1/features` rapporterar samma paket med `compatibility: "incompatible"` och `compatibilityReason: "cpu-no-avx"`. | Kör SnapOtter på en CPU med AVX, eller på arm64. Andra paket kan fortfarande installeras. |
+| `FEATURE_INSTALL_BUSY` | 409 | Ett avbrott nekades eftersom installationsprogrammet skriver till den delade AI-miljön, och att stoppa det där skulle förstöra varje installerat AI-verktyg. | Vänta tills installationen är klar och avinstallera sedan paketet om du inte vill ha det. |
 | `FEATURE_INCOMPATIBLE` | 501, eller 400 när Fast OCR får ett språk den inte kan läsa | Den installerade funktionen kan inte hantera den begärda kvaliteten eller det begärda språket. | Ändra inställningen eller installera ett paket som stöder den. |
 | `ENGINE_UNAVAILABLE` | 503 | En nödvändig motor kunde inte starta, eller en OCR-körmiljö togs bort efter att begäran validerats. | Försök igen efter att en administratör har reparerat eller installerat om funktionen. |
 | `BROWSER_NOT_AVAILABLE` | 503 | Chromium är inte installerat, så HTML till bild kan inte köras. | Be en administratör installera webbläsaren. |
@@ -155,23 +160,29 @@ Verktyg, batchkörningar och pipelines som behöver ett valfritt AI-paket använ
 | `NOT_ANIMATED` | 400 | Remove GIF Background fick en stillbild. | Använd Remove Background för stillbilder. |
 | `TOO_MANY_FRAMES` | 400 | Animeringen har fler bildrutor än servern tillåter (`GIF_BG_MAX_FRAMES`). | Skicka en kortare animering, eller be en administratör höja gränsen. |
 | `TOO_MANY_PIXELS` | 400 | Animeringens canvas gånger antalet bildrutor överskrider serverns gräns: 268 402 689 pixlar (16383 x 16383) för Remove GIF Background, eller GIF-arbetsbelastningsgränsen för andra animerade verktyg. | Skicka färre bildrutor eller en mindre animering. |
+| `MULTI_FRAME_UNSUPPORTED` | 400 | Ett AI-bildverktyg fick en TIFF med flera sidor eller en animerad GIF eller WebP, och utdataformatet skulle behålla varje bildruta. Dessa verktyg kör sin modell på en bild i taget. | Dela upp filen i separata bilder. Om verktyget har en inställning för utdataformat bearbetar ett stillbildsformat som PNG bara den första bildrutan. |
 | `IMAGE_TOO_LARGE` | 400 | Bilden har fler pixlar än avkodaren accepterar. | Skicka en mindre bild. |
+| `SVG_TOO_COMPLEX` | 400 | SVG-filen blev inte färdigrastrerad inom `JOB_TIMEOUT_FAST_S`. Filter på former som `<use>` upprepar är den vanliga orsaken, eftersom varje kopia ritar om filtret. | Förenkla filtren eller de upprepade formerna, eller be en administratör höja gränsen. |
 | `RESULT_TOO_LARGE` | 400 | Inställningarna skulle ge en bild som är större än kodaren eller pixelgränsen tillåter. | Använd en mindre bild eller inställningar som ger ett mindre resultat. |
+| `PROCESSING_TIMEOUT` | 422 | Content-aware resize överskred motorns tidsgräns för den här bilden. | Prova en mindre bild eller en större målstorlek. |
 | `DOCUMENT_UNREADABLE` | 400 | LibreOffice eller pandoc kunde inte öppna dokumentet. Det kan vara skadat, lösenordsskyddat eller inte ha det format som filändelsen anger. | Kontrollera att filen öppnas i ett kontorsprogram och skicka den sedan igen. |
 | `PDF_DAMAGED` | 400 | PDF-motorn hittade trasig dokumentstruktur. | Kör filen genom Repair PDF och försök sedan igen. |
 | `PDF_PASSWORD_PROTECTED` | 400 | PDF-filen är krypterad och det här verktyget kan inte öppna den. | Lås upp den med Unlock PDF först. |
 | `NO_AUDIO_TRACK` | 400 | Filen har ingen ljudström som ett ljudverktyg kan använda. | Skicka en fil som har ljud. |
 | `MEDIA_UNDECODABLE` | 400 | ffmpeg kunde inte läsa ljudet eller videon: den hittade inga paket, inga kodekparametrar, ingen `moov`-atom eller data som den inte kan tolka. | Kontrollera att filen spelas upp i en mediespelare, eller exportera den på nytt, och försök sedan igen. |
+| `ENCODED_TEXT_INVALID` | 400 | Base64 Encode / Decode fick indata som inte är Base64. Blanksteg ignoreras och både standardalfabetet och det URL-säkra alfabetet accepteras. | Kontrollera texten efter överflödiga tecken eller ett avklippt slut. |
+| `DECODED_DATA_NOT_TEXT` | 400 | Base64-datan är giltig men avkodas till binärdata, inte UTF-8-text. | Avkoda den med ett verktyg som sparar en fil i stället för att visa text. |
 | `PAGE_OUT_OF_RANGE` | 400 | Sidintervallet anger en sida som PDF-filen inte har. | Kontrollera sidantalet och skicka ett intervall inom det. |
 | `INVALID_PAGE_RANGE` | 400 | Sidintervallet har ogiltig syntax. | Använd sidnummer som `1-3,5`. |
 | `CANNOT_REMOVE_ALL_PAGES` | 400 | Remove Pages ombads ta bort alla sidor. | Behåll minst en sida. |
 | `NESTING_TOO_DEEP` | 400 | JSON- eller XML-data är nästlad mer än 100 nivåer djupt. | Platta ut dokumentet och konvertera det sedan. |
 | `IMAGE_UNDECODABLE` | 400 | Bilden kan inte avkodas, eller dess dimensioner kan inte läsas. Filen kan vara skadad eller använda en kodning som avkodaren inte stöder. | Exportera bilden på nytt från ett annat program, eller konvertera den till PNG eller JPEG först. |
 | `INVALID_SETTINGS` | 400 | En inställning ligger utanför intervallet eller passar inte den här filen: ett utsnitt utanför bilden, en storleksändring till noll, en GIF-bildruta som animeringen inte har, en passfotospecifikation som inte finns. Texten i `error` anger inställningen. | Rätta inställningen som anges i `error` och försök sedan igen. |
-| `CHART_DATA_INVALID` | 400 | Chart Maker kunde inte läsa diagramdata från filen: CSV- eller JSON-data kan inte tolkas, saknar numerisk kolumn, har fler än 100 rader eller har ett negativt värde. Texten i `error` anger vilket. | Skicka CSV eller JSON med upp till 100 rader, var och en med en etikett och ett tal som är noll eller större. |
+| `CHART_DATA_INVALID` | 400 | Chart Maker kunde inte läsa diagramdata från filen: CSV- eller JSON-data kan inte tolkas, saknar numerisk kolumn, har fler rader än serverns gräns för datapunkter eller har ett negativt värde. Texten i `error` anger vilket. | Skicka CSV eller JSON med rader inom gränsen, var och en med en etikett och ett tal som är noll eller större. |
 | `NO_FACE_DETECTED` | 400 | Passport Photo hittade inget ansikte i bilden. | Skicka ett tydligt foto framifrån med bra belysning. |
 | `TARGET_SIZE_UNREACHABLE` | 400 | Komprimering, eller ett passfotos storleksgräns, kan inte få filen under den begärda storleken, inte ens efter att ha skalat ned den. | Be om en större målstorlek eller beskär bilden först. |
 | `TOO_MANY_PAGES` | 400 | OCR ombads behandla fler sidor än den hanterar i ett jobb. | Välj färre sidor med sidintervallet. |
+| `OCR_OUTPUT_TOO_LARGE` | 500 | OCR på en TIFF med flera sidor läste mer än 1 000 000 byte text över sidorna, vilket är mer än ett resultat kan lagra. | Dela upp TIFF-filen i mindre filer och kör OCR på var och en. |
 | `METADATA_DAMAGED` | 400 | Edit Metadata fann att bildens befintliga EXIF-data är skadade, så den kan inte skriva om dem på ett säkert sätt. | Ta bort metadata med Remove Image Metadata först och redigera sedan. |
 | `REMOTE_RESOURCES_DISABLED` | 400 | HTML eller Markdown till PDF hittade en referens till en bild, formatmall eller typsnitt på nätverket, vilket servern inte hämtar. | Bädda in resursen i filen (till exempel som en `data:`-URI) och försök sedan igen. |
 
@@ -202,6 +213,7 @@ För `VALIDATION_ERROR` på en inställning innehåller `details` schemaprobleme
 | `code` | Status | Betydelse | Vad du ska göra |
 |--------|--------|---------|------------|
 | `FEATURE_NOT_LICENSED` | 403 | Inställningen eller policyn kräver en företagslicens, till exempel SSO-tvång eller MFA-policyn. | Använd en licensierad instans, eller låt inställningen vara avstängd. |
+| `ENTERPRISE_REQUIRED` | 403 | Slutpunkten kräver en enterprise-licensfunktion som den här instansen inte är licensierad för. Meddelandet i `error` anger vilken. | Aktivera funktionen på en licensierad instans, eller använd en slutpunkt som din licens täcker. |
 | `IP_NOT_ALLOWED` | 403 | Begärans IP-adress finns inte i tillåtelselistan. | Anslut från ett tillåtet nätverk. |
 | `INVALID_CIDR` | 400 | En post i tillåtelselistan är inte en giltig CIDR. Meddelandet listar de felaktiga posterna. | Rätta posterna och spara igen. |
 | `SELF_LOCKOUT` | 400 | Att spara tillåtelselistan skulle blockera anroparens aktuella IP. | Lägg först till din aktuella IP i listan. |
@@ -218,10 +230,11 @@ Dessa koder finns i serverns källkod för loggar, telemetri eller Fastifys egna
 | `SIEM_DECRYPTION_FAILED` | Rapporteras till felspårning av SIEM-vidarebefordran. SIEM-autentiseringshuvudet kan inte dekrypteras. |
 | `WEBHOOK_DECRYPTION_FAILED` | Rapporteras till felspårning. Begäran som drabbades av samma fel svarar med `DECRYPTION_FAILED`. |
 | `STAGED_DISCARD_FAILED` | Rapporteras till felspårning när en mellanlagrad uppladdning inte kan tas bort. |
+| `RETENTION_DEADLINE_BACKFILLED` | Rapporteras till felspårning av lagringens TTL-svep när det fyller i en färdig jobbs saknade tidsfrist för teamets lagring. Jobbets filer följer då teamets lagring. |
 | `USERNAME_RACE_EXHAUSTED` | Utlöses när SSO-autoskapande förlorar kapplöpningen om användarnamnet vid varje nytt försök. Inloggningssidan visar ett fel i stället. |
 | `ERR_OUT_OF_RANGE` | Kastas av objektlagringsläsaren för ett ogiltigt byteintervall. |
 | `ETIMEDOUT` | Sätts på timeoutfelet för en GDPR-export. Exporten misslyckas och kan begäras igen. |
 | `FST_REQ_FILE_TOO_LARGE` | Fastifys kod för en uppladdning över gränsen. Klienter får en 413 med `PAYLOAD_TOO_LARGE`, eller routens egna 413-meddelande. |
 | `TARGET_SIZE_EXCEEDED` | Kastas när en komprimering till målstorlek missar sitt mål. Felet har ingen status eller kod, så klienter får ett generellt fel. |
 | `OCR_CACHE_PERMISSIONS` | Rapporteras till felspårning som ett driftfel när AI-datavolymen lämnar OCR-körmiljöns cache skrivbar för alla. Installationsjobbet misslyckas med ett meddelande som nämner lagringsproblemet. |
-| `OCR_RUNTIME_UNREACHABLE` | Rapporteras till felspårning som ett driftfel när servern aldrig nådde huggingface.co för att ladda ned OCR-körmiljön. Installationsjobbet misslyckas med ett meddelande om nätverksåtkomst, `HTTPS_PROXY` och offline-import. |
+| `OCR_RUNTIME_UNREACHABLE` | Rapporteras till felspårning som ett driftfel när servern aldrig nådde huggingface.co för att ladda ned OCR-körmiljön. Installationsjobbet misslyckas med ett meddelande om nätverksåtkomst, `HTTPS_PROXY`, `HF_ENDPOINT` och offline-import. |

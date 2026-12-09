@@ -1,6 +1,7 @@
+import { TOOL_SETTING_LIMITS } from "@snapotter/shared";
 import { Check, Copy, X } from "lucide-react";
 import { useState } from "react";
-import { CopyFeedback } from "@/components/common/copy-feedback";
+import { CopyFeedback, useCopyNonce } from "@/components/common/copy-feedback";
 import { ProgressCard } from "@/components/common/progress-card";
 import { ResultDownloadLink } from "@/components/common/result-download-link";
 import { useTranslation } from "@/contexts/i18n-context";
@@ -25,6 +26,7 @@ export function LqipPlaceholderSettings() {
   const [format, setFormat] = useState<Format>("webp");
   const [quality, setQuality] = useState(50);
   const [copyResult, setCopyResult] = useState<{ label: string; ok: boolean } | null>(null);
+  const [copyNonce, bumpCopyNonce] = useCopyNonce();
   const later = useTimeouts();
 
   const handleProcess = () => {
@@ -47,6 +49,7 @@ export function LqipPlaceholderSettings() {
   const handleCopy = async (text: string, label: string) => {
     const ok = await copyToClipboard(text);
     setCopyResult({ label, ok });
+    bumpCopyNonce();
     later(() => setCopyResult(null), 1500, "copyResult");
   };
 
@@ -99,7 +102,7 @@ export function LqipPlaceholderSettings() {
           id="lqip-width"
           type="range"
           min={4}
-          max={64}
+          max={TOOL_SETTING_LIMITS["lqip-placeholder"].width}
           value={width}
           onChange={(e) => setWidth(Number(e.target.value))}
           className="w-full mt-1"
@@ -223,6 +226,7 @@ export function LqipPlaceholderSettings() {
             label="Data URI"
             value={dataUri}
             status={statusOf("dataUri")}
+            nonce={copyNonce}
             onCopy={() => handleCopy(dataUri, "dataUri")}
           />
 
@@ -232,6 +236,7 @@ export function LqipPlaceholderSettings() {
               label="HTML"
               value={resultHtml}
               status={statusOf("html")}
+              nonce={copyNonce}
               onCopy={() => handleCopy(resultHtml, "html")}
             />
           )}
@@ -242,6 +247,7 @@ export function LqipPlaceholderSettings() {
               label="CSS"
               value={resultCss}
               status={statusOf("css")}
+              nonce={copyNonce}
               onCopy={() => handleCopy(resultCss, "css")}
             />
           )}
@@ -255,11 +261,13 @@ function CopyBlock({
   label,
   value,
   status,
+  nonce,
   onCopy,
 }: {
   label: string;
   value: string;
   status: CopyStatus;
+  nonce: number;
   onCopy: () => void;
 }) {
   const { t } = useTranslation();
@@ -282,7 +290,7 @@ function CopyBlock({
           )}
           {t.common.copy}
         </button>
-        <CopyFeedback status={status} />
+        <CopyFeedback status={status} nonce={nonce} />
       </div>
       <div className="p-2 rounded bg-muted text-xs font-mono text-foreground overflow-hidden text-ellipsis whitespace-nowrap">
         {value}

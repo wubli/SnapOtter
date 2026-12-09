@@ -103,8 +103,22 @@
     {
       "idx": 14,
       "version": "7",
-      "when": 1795562644174,
-      "tag": "0014_users_google_wake_approval",
+      "when": 1795157887376,
+      "tag": "0014_settings_password_policy_relaxed",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796525475517,
+      "tag": "0015_jobs_purged_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796824769596,
+      "tag": "0016_users_google_wake_approval",
       "breakpoints": true
     }
   ]

@@ -27,6 +27,12 @@ On first startup SnapOtter creates a default admin account. The credentials come
 
 The default admin is required to change their password on first login.
 
+### Password rules {#password-rules}
+
+A new install accepts any non-empty password, up to 1024 characters. An admin can add rules under Settings > Security: a minimum length, and whether a password needs an uppercase letter, a lowercase letter, a digit or a special character. The rules apply whenever a local password is set or changed.
+
+Installs that already had users before 2.4.0 keep the rules they enforced (at least 8 characters, with an uppercase letter, a lowercase letter and a digit), and any rule an admin saved stays as it was.
+
 ### Authentication providers {#authentication-providers}
 
 Users can authenticate through several methods:
@@ -233,7 +239,7 @@ When enabled, each audit log entry is signed with an HMAC derived from `DATA_ENC
 
 ### Retention {#retention}
 
-Set `AUDIT_RETENTION_DAYS` to automatically purge old entries. The default is `0`, which means entries are kept indefinitely.
+Set [`AUDIT_RETENTION_DAYS`](/guide/configuration#env-audit-retention-days) to automatically purge old entries. The default is `0`, which means entries are kept indefinitely.
 
 ### Event reference {#event-reference}
 

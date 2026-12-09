@@ -1,8 +1,8 @@
 ---
 description: "Guida all'hardening della sicurezza di SnapOtter. Sicurezza dei container, isolamento di rete, Docker secrets, distribuzione su Kubernetes e artefatti di conformità."
-i18n_source_hash: 630381c08cde
+i18n_source_hash: 713345eed317
 i18n_provenance: machine
-i18n_output_hash: 9bdf09a80d40
+i18n_output_hash: c6243a90179c
 i18n_hash_version: 2
 ---
 
@@ -14,7 +14,7 @@ Il container viene eseguito come utente dedicato non root (`snapotter`) con tutt
 
 ## Hardening del container {#container-hardening}
 
-I file Compose canonici per [CPU](https://github.com/snapotter-hq/SnapOtter/blob/v2.3.0/docker/docker-compose.yml) e [GPU](https://github.com/snapotter-hq/SnapOtter/blob/v2.3.0/docker/docker-compose-gpu.yml) sono la fonte di verità. Non copi in produzione un esempio abbreviato; distribuisca il file dal tag di rilascio che ha verificato.
+I file Compose canonici per [CPU](https://github.com/snapotter-hq/SnapOtter/blob/v2.4.0/docker/docker-compose.yml) e [GPU](https://github.com/snapotter-hq/SnapOtter/blob/v2.4.0/docker/docker-compose-gpu.yml) sono la fonte di verità. Non copi in produzione un esempio abbreviato; distribuisca il file dal tag di rilascio che ha verificato.
 
 Entrambi gli stack applicano i seguenti controlli:
 
@@ -28,7 +28,7 @@ Per una distribuzione esposta a Internet, associ la porta 1349 al loopback e ter
 
 ### Perché `read_only` non è impostato {#why-read-only-is-not-set}
 
-`read_only: true` non è impostato perché la rimappatura di PUID/PGID scrive in `/etc/passwd` e `/etc/group` all'avvio. Se usa il flag `--user` di Docker o `runAsUser` di Kubernetes al posto di PUID/PGID, può abilitare in sicurezza un filesystem root di sola lettura.
+`read_only: true` non è impostato perché la rimappatura di [PUID](/it/guide/configuration#env-puid)/[PGID](/it/guide/configuration#env-pgid) scrive in `/etc/passwd` e `/etc/group` all'avvio. Se usa il flag `--user` di Docker o `runAsUser` di Kubernetes al posto di PUID/PGID, può abilitare in sicurezza un filesystem root di sola lettura. Se imposta PUID o PGID su un valore diverso da 999 con un root di sola lettura, il container si arresta all'avvio con un messaggio che lo segnala, prima di cambiare il proprietario di qualsiasi cosa già presente in /data. Anche l'immagine all-in-one funziona con un root di sola lettura quando PUID e PGID non sono impostati, purché /run e /tmp siano montaggi tmpfs e /run consenta l'esecuzione, perché s6-overlay avvia da lì il proprio supervisore.
 
 ## Isolamento di rete {#network-isolation}
 
@@ -62,7 +62,7 @@ Per le distribuzioni di produzione, eviti di passare i segreti come variabili d'
 | `OIDC_CLIENT_SECRET` | `OIDC_CLIENT_SECRET_FILE` |
 | `S3_ACCESS_KEY_ID` | `S3_ACCESS_KEY_ID_FILE` |
 | `S3_SECRET_ACCESS_KEY` | `S3_SECRET_ACCESS_KEY_FILE` |
-| `SNAPOTTER_LICENSE_KEY` | `SNAPOTTER_LICENSE_KEY_FILE` |
+| [`SNAPOTTER_LICENSE_KEY`](/it/guide/configuration#env-snapotter-license-key) | `SNAPOTTER_LICENSE_KEY_FILE` |
 
 **Esempio con i segreti di Docker Compose:**
 
@@ -242,7 +242,7 @@ Ogni rilascio di SnapOtter include i seguenti artefatti di sicurezza:
 Scarichi il manifest del soggetto della release e verifichi che sia stato attestato dal workflow di rilascio:
 
 ```bash
-gh attestation verify snapotter-v2.3.0-release-subjects.json \
+gh attestation verify snapotter-v2.4.0-release-subjects.json \
   --repo snapotter-hq/SnapOtter \
   --signer-workflow snapotter-hq/SnapOtter/.github/workflows/release.yml
 ```
@@ -253,13 +253,13 @@ Può anche analizzare un SBOM scaricato o direttamente l'immagine:
 
 ```bash
 # Scan with Grype using the CycloneDX SBOM
-grype sbom:snapotter-v2.3.0-image-linux-amd64-sbom.cdx.json
+grype sbom:snapotter-v2.4.0-image-linux-amd64-sbom.cdx.json
 
 # Scan with Trivy using the SPDX SBOM
-trivy sbom snapotter-v2.3.0-image-linux-amd64-sbom.spdx.json
+trivy sbom snapotter-v2.4.0-image-linux-amd64-sbom.spdx.json
 
 # Scan the Docker image directly
-trivy image snapotter/snapotter:2.3.0
+trivy image snapotter/snapotter:2.4.0
 ```
 
 ::: info 

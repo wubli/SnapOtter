@@ -1,8 +1,9 @@
 ---
 description: "مرجع REST API الكامل. نقاط نهاية الأدوات، والمعالجة الدفعية، وخطوط المعالجة، ومكتبة الملفات، والمصادقة، والفرق، وعمليات الإدارة."
-i18n_output_hash: f164d86ea413
-i18n_source_hash: 73d17e904bb2
+i18n_source_hash: aaf2dd713e34
 i18n_provenance: human
+i18n_output_hash: 35ade082a388
+i18n_hash_version: 2
 ---
 
 # مرجع REST API {#rest-api-reference}
@@ -13,6 +14,10 @@ i18n_provenance: human
 - `/api/v1/openapi.yaml` - مواصفات OpenAPI 3.1
 - `/llms.txt` - ملخص ملائم لنماذج اللغة الكبيرة
 - `/llms-full.txt` - وثائق كاملة ملائمة لنماذج اللغة الكبيرة
+
+## حدود المعدل {#rate-limits}
+
+كل عملية تخضع لمحدد المعدل العام، لذا يمكن لأي نقطة نهاية أن تعيد `429` عندما يتجاوز العميل نافذته، حتى إذا لم تحدد العملية حدًا خاصًا بها. العمليات التي لها حد خاص تسرد أيضًا `429` في استجاباتها. يخبر رأس `Retry-After` بموعد إعادة المحاولة.
 
 ## المصادقة {#authentication}
 
@@ -83,7 +88,7 @@ curl -X POST http://localhost:1349/api/v1/tools/image/resize \
 | `PUT` | `/api/auth/users/:id` | مسؤول (`users:manage`؛ صلاحية الهدف) | تحديث دور المستخدم أو فريقه |
 | `POST` | `/api/auth/users/:id/reset-password` | مسؤول (`users:manage`؛ صلاحية الهدف) | إعادة تعيين كلمة مرور المستخدم |
 | `DELETE` | `/api/auth/users/:id` | مسؤول (`users:manage`؛ صلاحية الهدف) | حذف مستخدم |
-| `GET` | `/api/v1/config/auth` | عام | التحقق مما إذا كانت المصادقة مُفعَّلة (`{ authEnabled: bool }`) |
+| `GET` | `/api/v1/config/auth` | عام | التحقق مما إذا كانت المصادقة مُفعَّلة وأي طرق SSO متاحة |
 | `POST` | `/api/auth/mfa/enroll` | مصادَق | بدء تسجيل المصادقة متعددة العوامل TOTP MFA. يتطلب ميزة `mfa` للمؤسسات |
 | `POST` | `/api/auth/mfa/verify` | مصادَق | تأكيد تسجيل MFA باستخدام رمز TOTP |
 | `POST` | `/api/auth/mfa/complete` | عام | إكمال تحدي تسجيل دخول MFA معلّق |
@@ -96,6 +101,8 @@ curl -X POST http://localhost:1349/api/v1/tools/image/resize \
 | `POST` | `/api/auth/saml/callback` | عام | خدمة استهلاك تأكيدات SAML |
 
 عند تفعيل MFA لمستخدم، يُرجع `POST /api/auth/login` القيمة `{"requiresMfa":true,"mfaToken":"..."}` بدلًا من رمز الجلسة. أرسل ذلك `mfaToken` إضافةً إلى رمز TOTP أو رمز استرداد إلى `/api/auth/mfa/complete`.
+
+يعيد `GET /api/v1/config/auth` القيمتين `authEnabled` و`ssoEnforced` على كل مثيل. تضيف OIDC المفاتيح `oidcEnabled` و`oidcProviderName` (بقيمة null عند عدم التعيين) و`oidcLoginUrl` فقط عند تفعيل OIDC. تضيف SAML المفاتيح `samlEnabled` و`samlProviderName` و`samlLoginUrl` فقط عند تفعيل SAML وترخيصه. يكون `defaultCredentialsActive` موجودًا فقط عند تفعيل المصادقة. تبقى قيمة `ssoEnforced` هي false ما لم يكن المثيل مرخّصًا لفرض SSO.
 
 ### الأذونات {#permissions}
 
@@ -120,19 +127,19 @@ curl -X POST http://localhost:1349/api/v1/tools/image/resize \
 
 تتبع كل أداة النمط نفسه:
 
-```bash
+```bash example
 # Single file
-curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId> \
+curl -X POST http://localhost:1349/api/v1/tools/image/resize \
   -H "Authorization: Bearer <token>" \
   -F "file=@input.jpg" \
   -F 'settings={"width":800,"height":600}'
 
 # Batch (returns ZIP)
-curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
+curl -X POST http://localhost:1349/api/v1/tools/image/resize/batch \
   -H "Authorization: Bearer <token>" \
   -F "files=@a.jpg" \
   -F "files=@b.jpg" \
-  -F 'settings={...}'
+  -F 'settings={"width":800}'
 ```
 
 يكون `<section>` واحدًا من `image` أو `video` أو `audio` أو `pdf` أو `files`.
@@ -142,7 +149,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 - `clientJobId` حقل نموذج اختياري لربط التقدم المُقدَّم من المستدعي.
 - `fileId` حقل نموذج اختياري يشير إلى عنصر موجود في مكتبة الملفات. عند وجوده، يُحفظ الناتج المُعالَج كإصدار جديد وتتضمن الاستجابة `savedFileId`.
 - **الأدوات السريعة** تُرجع عادةً JSON بحالة 200: `{"jobId":"...","downloadUrl":"/api/v1/download/<jobId>/<filename>","originalSize":1234,"processedSize":567}`. اجلب الملف المُعالَج من `downloadUrl`.
-- **أي أداة مُدرجة في طابور** يمكن أن تُرجع JSON بحالة 202 إذا كانت طويلة التشغيل أو تجاوزت نافذة الانتظار المتزامن: `{"jobId":"...","async":true}`. اتصل بـ SSE لمتابعة التقدم، ثم نزّل عند الاكتمال (راجع [تتبع التقدم](#progress-tracking)).
+- **أي أداة مُدرجة في طابور** يمكن أن تُرجع JSON بحالة 202 إذا كانت طويلة التشغيل أو تجاوزت نافذة الانتظار المتزامن: `{"jobId":"...","async":true,"statusUrl":"/api/v1/jobs/<jobId>","progressUrl":"/api/v1/jobs/<jobId>/progress"}`. يحمل الترويس `Location` قيمة `statusUrl` نفسها. اتصل بـ SSE لمتابعة التقدم، أو استعلم عن [حالة المهمة](#job-status)، ثم نزّل عند الاكتمال (راجع [تتبع التقدم](#progress-tracking)).
 - **المسارات الدفعية** تُرجع أرشيف ZIP يُبَث مباشرةً (مع ترويسة `X-Job-Id`) للأدوات المُسجَّلة في سجل الدفعات العام.
 
 ## مرجع الأدوات {#tools-reference}
@@ -155,7 +162,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 
 يقفل كل إعداد جاهز صيغة الإخراج ويفوّض إلى أداة أساسية مثل `convert` أو `convert-video` أو `extract-audio` أو `convert-audio` أو `image-to-pdf` أو `pdf-to-image` أو `svg-to-raster` أو `convert-spreadsheet`. راجع [إعدادات التحويل الجاهزة](/ar/tools/conversion-presets) للاطلاع على جدول المسارات الكامل والإعدادات الاختيارية.
 
-تعمل الإعدادات الجاهزة للضغط بالطريقة نفسها. تشغّل `compress-image-to-20kb` و`compress-image-to-50kb` و`compress-image-to-100kb` و`compress-image-to-200kb` و`compress-image-to-500kb` الأداة `compress`؛ وتشغّل `compress-pdf-to-100kb` و`compress-pdf-to-200kb` و`compress-pdf-to-500kb` و`compress-pdf-to-1mb` و`compress-pdf-to-2mb` الأداة `compress-pdf`. يثبّت كل واحد منها `mode` على `targetSize` و`targetSizeKb` على الحجم المذكور في اسمه.
+تعمل الإعدادات الجاهزة للضغط بالطريقة نفسها. تشغّل `compress-image-to-20kb` و`compress-image-to-50kb` و`compress-image-to-100kb` و`compress-image-to-200kb` و`compress-image-to-500kb` الأداة `compress`؛ وتشغّل `compress-pdf-to-100kb` و`compress-pdf-to-200kb` و`compress-pdf-to-500kb` و`compress-pdf-to-1mb` و`compress-pdf-to-2mb` الأداة `compress-pdf`. يثبّت كل واحد منها `mode` على `targetSize` و`targetSizeKb` على الحجم المذكور في اسمه. مسارات `compress-image-to-*kb` الخمسة مهجورة لكنها لا تزال تعمل. استدعِ `compress` مع `{"mode":"targetSize","targetSizeKb":N}` بدلًا منها.
 
 ### الأساسيات {#essentials}
 
@@ -163,7 +170,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 |---------|------|-------------|
 | `resize` | تغيير الحجم | `width`، `height`، `fit` (cover/contain/fill/inside/outside)، `percentage`، `withoutEnlargement`، إضافةً إلى 23 إعدادًا جاهزًا لوسائل التواصل الاجتماعي |
 | `crop` | قص | `left`، `top`، `width`، `height`، `unit` (px/percent) |
-| `rotate` | تدوير وقلب | `angle`، `horizontal` (منطقي)، `vertical` (منطقي) |
+| `rotate` | تدوير وقلب | `angle`، `horizontal` (منطقي)، `vertical` (منطقي)، `transparent` (منطقي؛ PNG/WebP/AVIF/TIFF/JXL فقط، وتبقى JPEG/GIF سوداء) |
 | `convert` | تحويل | `format` (jpg/png/webp/avif/tiff/gif/heic/heif)، `quality` |
 | `compress` | ضغط | `mode` (quality/targetSize)، `quality` (1–100)، `targetSizeKb` |
 
@@ -172,6 +179,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 | معرّف الأداة | الاسم | الإعدادات الرئيسية |
 |---------|------|-------------|
 | `optimize-for-web` | التحسين للويب | `format` (webp/jpeg/avif/png)، `quality`، `maxWidth`، `maxHeight`، `progressive`، `stripMetadata` |
+| `optimize-svg` | تحسين SVG | `precision` (0-8)، `multipass` (منطقي)، `removeMetadata` (منطقي)، `pretty` (منطقي) |
 | `strip-metadata` | إزالة البيانات الوصفية | - |
 | `edit-metadata` | تحرير البيانات الوصفية | `title`، `description`، `author`، `copyright`، `keywords`، `gps` (خط العرض/خط الطول)، `dateTime` |
 | `bulk-rename` | إعادة التسمية الجماعية | `pattern` (يدعم `{n}` و`{date}` و`{original}`)، `startIndex`، `padding` |
@@ -247,7 +255,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 
 | معرّف الأداة | الاسم | الإعدادات الرئيسية |
 |---------|------|-------------|
-| `collage` | كولاج / شبكة | `template` (أكثر من 25 تخطيطًا)، `gap`، `backgroundColor`، `borderRadius` - متعدد الملفات |
+| `collage` | كولاج / شبكة | `template`، `gap`، `backgroundColor`، `borderRadius` - متعدد الملفات |
 | `stitch` | خياطة / دمج | `direction` (horizontal/vertical/grid)، `gap`، `backgroundColor`، `alignment` - متعدد الملفات |
 | `split` | تقسيم الصورة | `mode` (grid/rows/cols)، `rows`، `cols`، `tileWidth`، `tileHeight` |
 | `border` | حدود وإطار | `width`، `color`، `style` (solid/gradient/pattern)، `borderRadius`، `padding`، `shadow` |
@@ -281,7 +289,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 | `change-fps` | تغيير FPS | `fps` (1-120) |
 | `video-color` | لون الفيديو | `brightness`، `contrast`، `saturation`، `gamma` |
 | `video-speed` | سرعة الفيديو | `factor` (0.25-4)، `keepPitch` (منطقي) |
-| `reverse-video` | عكس الفيديو | - (بحد أقصى 5 دقائق) |
+| `reverse-video` | عكس الفيديو | - (بحد أقصى 5 دقائق افتراضيًا؛ `REVERSE_VIDEO_MAX_DURATION_S`) |
 | `video-loudnorm` | تسوية الصوت | - (EBU R128) |
 | `aspect-pad` | تبطين النسبة | `target` (16:9/9:16/1:1/4:3/3:4)، `color` (hex) |
 | `blur-pad` | تبطين بالتمويه | `target` (16:9/9:16/1:1/4:3/3:4)، `blur` (2-50) |
@@ -310,7 +318,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 | `trim-audio` | قص الصوت | `mode` (range/ends)، `startS`، `endS`، `cutStartS`، `cutEndS` |
 | `volume-adjust` | ضبط مستوى الصوت | `gainDb` (-30 إلى 30) |
 | `normalize-audio` | تسوية الصوت | - (EBU R128، -16 LUFS) |
-| `fade-audio` | تلاشي الصوت | `fadeInS` (0-30)، `fadeOutS` (0-30) |
+| `fade-audio` | تلاشي الصوت | `fadeInS` (0-30)، `fadeOutS` (0-30)؛ يجب أن تكون إحداهما على الأقل أكبر من 0 |
 | `reverse-audio` | عكس الصوت | - |
 | `audio-speed` | سرعة الصوت | `factor` (0.25-4) |
 | `pitch-shift` | إزاحة النغمة | `semitones` (-12 إلى 12) |
@@ -342,7 +350,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 | `linearize-pdf` | تحسين PDF للويب | - (تحسين خطي للعرض السريع على الويب) |
 | `grayscale-pdf` | PDF بتدرج رمادي | - |
 | `pdfa-convert` | التحويل إلى PDF/A | - (PDF/A-2 للأرشفة) |
-| `crop-pdf` | قص PDF | `margin` (0-2000 نقطة) |
+| `crop-pdf` | قص PDF | `mode` (uniform/sides/region), `margin` (0-2000 نقطة), `top`/`right`/`bottom`/`left`, `x`/`y`/`width`/`height` |
 | `resize-pdf-pages` | تغيير حجم صفحات PDF | `pageSize` (`4x6in`, `100x150mm`, `a4`, `a5`, `a6`, `letter`, `legal`, `custom`), `width`, `height`, `unit` (`in`, `mm`), `keepOrientation` |
 | `nup-pdf` | PDF N-up | `perSheet` (2/3/4/8/9/12/16) |
 | `booklet-pdf` | كتيّب PDF | `perSheet` (2/4/6/8) |
@@ -470,7 +478,7 @@ curl -X POST http://localhost:1349/api/v1/tools/image/html-to-image \
 
 تدعم أداة `ocr-pdf` مسار `/batch` العام هذا.
 
-```bash
+```bash example
 curl -X POST http://localhost:1349/api/v1/tools/image/compress/batch \
   -H "Authorization: Bearer <token>" \
   -F "files=@a.jpg" \
@@ -485,7 +493,7 @@ curl -X POST http://localhost:1349/api/v1/tools/image/compress/batch \
 
 ### تنفيذ خط معالجة {#execute-a-pipeline}
 
-```bash
+```bash example
 # Single file
 curl -X POST http://localhost:1349/api/v1/pipeline/execute \
   -H "Authorization: Bearer <token>" \
@@ -512,8 +520,10 @@ curl -X POST http://localhost:1349/api/v1/pipeline/batch \
 |--------|------|-------------|
 | `POST` | `/api/v1/pipeline/save` | حفظ خط معالجة مُسمّى (`name`، `description`، `steps[]`) |
 | `GET` | `/api/v1/pipeline/list` | سرد خطوط المعالجة المحفوظة (يرى المسؤولون الكل؛ ويرى المستخدمون ما يخصهم) |
+| `GET` | `/api/v1/pipeline/:id` | قراءة خط معالجة محفوظ (المالك أو المسؤول أو خط معالجة قديم بلا مالك) |
+| `PUT` | `/api/v1/pipeline/:id` | تحديث اسم خط معالجة ووصفه وخطواته (المالك أو المسؤول) |
 | `DELETE` | `/api/v1/pipeline/:id` | حذف (المالك أو المسؤول) |
-| `GET` | `/api/v1/pipeline/tools` | سرد معرّفات الأدوات الصالحة لخطوات خط المعالجة |
+| `GET` | `/api/v1/pipeline/tools` | سرد معرّفات الأدوات الصالحة لخطوات خط المعالجة، مع الاسم والوسائط والمدخلات المقبولة عندما تمتلك الأداة بيانات وصفية من الكتالوج |
 
 ## تتبع التقدم {#progress-tracking}
 
@@ -530,6 +540,8 @@ curl -N http://localhost:1349/api/v1/jobs/<jobId>/progress \
 data: {"jobId":"...","type":"single","phase":"processing","stage":"Upscaling","percent":42}
 data: {"jobId":"...","type":"single","phase":"complete","percent":100,"result":{"downloadUrl":"/api/v1/download/..."}}
 data: {"jobId":"...","type":"batch","status":"processing","completedFiles":2,"totalFiles":5,"failedFiles":0,"errors":[]}
+data: {"jobId":"...","type":"batch","status":"failed","completedFiles":0,"totalFiles":5,"failedFiles":5,"errors":[{"filename":"","error":"FFmpeg is not available: Check FFMPEG_PATH"}],"code":"ENGINE_UNAVAILABLE","details":"Check FFMPEG_PATH"}
+data: {"jobId":"...","type":"batch","status":"completed","completedFiles":5,"totalFiles":5,"failedFiles":0,"errors":[],"result":{"downloadUrl":"/api/v1/download/...","fileResults":{}}}
 ```
 
 يمكنك طلب إلغاء مهمة مُدرجة في طابور أو قيد التشغيل باستخدام `POST /api/v1/jobs/:jobId/cancel`. الاستجابة هي `{"canceled":true|false}`.
@@ -673,7 +685,7 @@ curl -X POST http://localhost:1349/api/v1/admin/features/import \
   -F "archive=@ocr-linux-amd64-cpu-py312.tar.gz"
 ```
 
-استخدم أرشيف `linux-arm64-cpu-py311` على arm64. يتم رفض قطعة أثرية موقعة لهدف آخر بدلاً من تثبيتها.
+استخدم أرشيف `linux-arm64-cpu-py312` على arm64. يتم رفض قطعة أثرية موقعة لهدف آخر بدلاً من تثبيتها.
 
 ## عمليات الإدارة {#admin-operations}
 
@@ -772,5 +784,5 @@ curl -X POST http://localhost:1349/api/v1/admin/features/import \
 | 413 | الملف كبير جدًا (راجع `MAX_UPLOAD_SIZE_MB`) |
 | 422 | فشلت المعالجة بعد التحقق |
 | 429 | تم تحديد المعدل (راجع `RATE_LIMIT_PER_MIN`) |
-| 501 | حزمة ميزة الذكاء الاصطناعي المطلوبة غير مثبَّتة (`FEATURE_NOT_INSTALLED`) |
+| 409 | حزمة ميزة الذكاء الاصطناعي المطلوبة غير مثبَّتة (`FEATURE_NOT_INSTALLED`) |
 | 500 | خطأ داخلي في الخادم |

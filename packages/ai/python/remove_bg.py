@@ -4,6 +4,8 @@ import sys
 import json
 import os
 
+from venv_state import broken_install_remedy
+
 
 _OOM_MARKERS = (
     "out of memory",
@@ -49,12 +51,13 @@ def background_removal_import_message(detail):
 
     The dispatcher only runs this script once the bundle is recorded as
     installed, so a failed import means the install is partial or broken, not
-    missing (NODE-4W). Reinstalling is the fix the user can act on.
+    missing (NODE-4W). Reinstalling is the fix the user can act on, and
+    venv_state says what to try when that does not help on this install.
     """
     return (
         f"Background removal is installed but its libraries did not load ({detail}). "
-        "Reinstall Background Removal from Settings > AI Features, or use Reset AI "
-        "Environment if that does not help."
+        + broken_install_remedy("Reinstall Background Removal from Settings > AI Features")
+        + "."
     )
 
 
@@ -389,6 +392,19 @@ def main():
                     device = "cpu"
             else:
                 raise
+
+        # Runs after a cache hit too: onnxruntime may have dropped CUDA when the
+        # session was built, and the cached object is that same session.
+        if device == "cuda":
+            from gpu import session_device
+
+            device = session_device(session, providers)
+            if device == "cpu":
+                # Cached under the CUDA key it would spend VRAM budget and serve
+                # every later request on the CPU (#5376).
+                from session_cache import forget
+
+                forget(model, providers, "onnxruntime dropped CUDA")
 
         emit_progress(25, "Model loaded")
 

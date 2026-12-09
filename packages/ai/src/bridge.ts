@@ -5,6 +5,7 @@ import { dirname, posix, resolve, win32 } from "node:path";
 import { fileURLToPath } from "node:url";
 import { context, propagation, ROOT_CONTEXT, SpanStatusCode, trace } from "@opentelemetry/api";
 import {
+  gpuDisabledByEnv,
   isSafeMessageError,
   isToolInputError,
   nvidiaDeviceVisible,
@@ -74,6 +75,14 @@ export function buildMinimalEnv(): Record<string, string> {
     "AI_SESSION_IDLE_TIMEOUT",
     "PYTHON_VENV_PATH",
     "SNAPOTTER_GPU",
+    // HQ erase tuning, read by inpaint_hq.py
+    "SD15_INPAINT_DIR",
+    "SD15_INPAINT_STEPS",
+    "SD15_INPAINT_STRENGTH",
+    "SD15_INPAINT_GUIDANCE",
+    "SD15_INPAINT_PROMPT",
+    "SD15_INPAINT_NEGATIVE",
+    "SD15_INPAINT_SEED",
     "OTEL_EXPORTER_OTLP_ENDPOINT",
     "OTEL_EXPORTER_OTLP_PROTOCOL",
     "OTEL_EXPORTER_OTLP_HEADERS",
@@ -86,6 +95,13 @@ export function buildMinimalEnv(): Record<string, string> {
 
   env.DATA_DIR ??= "./data";
   env.MODELS_PATH ??= appendEnvPath(env.DATA_DIR, "ai/models");
+
+  // Hand the sidecar a canonical value. Its own parser trims too, but a
+  // canonical "0" keeps every Python reader in agreement even if one is
+  // stricter (issue #4501).
+  if (env.SNAPOTTER_GPU !== undefined && gpuDisabledByEnv({ SNAPOTTER_GPU: env.SNAPOTTER_GPU })) {
+    env.SNAPOTTER_GPU = "0";
+  }
 
   // Runtime downloads require an explicit opt-in. Feature bundle installs are
   // unaffected: install_feature.py intentionally lifts Hugging Face's offline
@@ -526,10 +542,7 @@ function parseGpuFrameworks(raw: unknown): GpuFrameworks | undefined {
 export function isNvidiaDevicePresent(
   deviceExists: (path: string) => boolean = existsSync,
 ): boolean {
-  const gpuEnv = process.env.SNAPOTTER_GPU?.trim().toLowerCase();
-  if (gpuEnv === "0" || gpuEnv === "false" || gpuEnv === "no") return false;
-  const visible = process.env.CUDA_VISIBLE_DEVICES?.trim();
-  if (visible === "" || visible === "-1" || visible?.toLowerCase() === "none") return false;
+  if (gpuDisabledByEnv(process.env)) return false;
   return nvidiaDeviceVisible(deviceExists);
 }
 
@@ -1602,13 +1615,12 @@ export class PythonDispatcher {
         return this.runPerRequest(scriptName, args, options, budgetMs);
       };
 
-      // The AI dispatcher starts on first use and exits when idle, so a request
+      // A lazy dispatcher starts on first use and exits when idle, so a request
       // usually finds no ready child. Wait for the shared start instead of
       // spawning a one-shot interpreter that would load the same libraries
       // again. A failed or backing-off child still falls through to per-request.
       if (
         this.exitWhenIdle &&
-        this.profile === "ai" &&
         !this.childReady &&
         !this.childFailed &&
         Date.now() >= this.backoffEnd
@@ -1795,11 +1807,43 @@ export function getDocsDispatcher(): PythonDispatcher {
   return docsDispatcher;
 }
 
-export async function runDocsScript(
+/**
+ * Switch the docs dispatcher to start on first use and exit when idle (see
+ * AI_SIDECAR_IDLE_TIMEOUT), the same lifecycle as enableLazyAiDispatcher.
+ */
+export function enableLazyDocsDispatcher(): void {
+  getDocsDispatcher().enableLazyLifecycle();
+}
+
+/**
+ * Diagnostic notices a docs script forwarded as `{"warning": ...}` lines on
+ * stderr during one request, in arrival order. The sidecar that emits them
+ * already dedupes and caps its notice (#1203), so this keeps one entry per
+ * line and never splits a notice into its URLs. Every other stderr line
+ * (progress, `[python]` diagnostics, tracebacks) is ignored.
+ */
+export function extractSidecarWarnings(stderr: string): string[] {
+  const warnings: string[] = [];
+  for (const line of stderr.split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith("{")) continue;
+    try {
+      const parsed: unknown = JSON.parse(trimmed);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) continue;
+      const warning = (parsed as { warning?: unknown }).warning;
+      if (typeof warning === "string" && warning.trim()) warnings.push(warning);
+    } catch {
+      // Not a standalone JSON object line.
+    }
+  }
+  return warnings;
+}
+
+async function runDocsScriptRaw(
   script: string,
   args: Record<string, unknown>,
   opts?: { timeoutMs?: number; signal?: AbortSignal },
-): Promise<string> {
+): Promise<{ stdout: string; stderr: string }> {
   // Ensure .py extension: the dispatcher protocol strips it for the
   // in-process path, while the per-request fallback needs it for the
   // file path on disk.
@@ -1807,12 +1851,40 @@ export async function runDocsScript(
   const runOpts: PythonRunOptions = {};
   if (opts?.timeoutMs !== undefined) runOpts.timeout = opts.timeoutMs;
   if (opts?.signal !== undefined) runOpts.signal = opts.signal;
-  const result = await getDocsDispatcher().run(
+  return getDocsDispatcher().run(
     scriptFile,
     [JSON.stringify(args)],
     Object.keys(runOpts).length > 0 ? runOpts : undefined,
   );
+}
+
+export async function runDocsScript(
+  script: string,
+  args: Record<string, unknown>,
+  opts?: { timeoutMs?: number; signal?: AbortSignal },
+): Promise<string> {
+  const result = await runDocsScriptRaw(script, args, opts);
   return result.stdout;
+}
+
+/**
+ * What a docs script produced for one run: its JSON stdout line plus any
+ * warnings the sidecar forwarded on stderr. Callers that have somewhere to
+ * show a notice (a job result, a tool route) use this instead of
+ * runDocsScript, which drops stderr.
+ */
+export interface DocsScriptOutput {
+  stdout: string;
+  warnings: string[];
+}
+
+export async function runDocsScriptWithWarnings(
+  script: string,
+  args: Record<string, unknown>,
+  opts?: { timeoutMs?: number; signal?: AbortSignal },
+): Promise<DocsScriptOutput> {
+  const result = await runDocsScriptRaw(script, args, opts);
+  return { stdout: result.stdout, warnings: extractSidecarWarnings(result.stderr) };
 }
 
 export async function shutdownDocsDispatcher(): Promise<void> {

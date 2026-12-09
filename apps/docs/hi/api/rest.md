@@ -1,8 +1,9 @@
 ---
 description: "संपूर्ण REST API संदर्भ। टूल एंडपॉइंट, बैच प्रोसेसिंग, पाइपलाइन, फ़ाइल लाइब्रेरी, प्रमाणीकरण, टीमें और एडमिन संचालन।"
-i18n_output_hash: 9d996ff7366d
-i18n_source_hash: 73d17e904bb2
+i18n_source_hash: aaf2dd713e34
 i18n_provenance: human
+i18n_output_hash: 8df95a6a969c
+i18n_hash_version: 2
 ---
 
 # REST API संदर्भ {#rest-api-reference}
@@ -13,6 +14,10 @@ i18n_provenance: human
 - `/api/v1/openapi.yaml` - OpenAPI 3.1 विनिर्देश
 - `/llms.txt` - LLM-अनुकूल सारांश
 - `/llms-full.txt` - संपूर्ण LLM-अनुकूल डॉक्स
+
+## दर सीमाएँ {#rate-limits}
+
+हर ऑपरेशन वैश्विक दर सीमक के पीछे है, इसलिए कोई भी एंडपॉइंट `429` लौटा सकता है जब कोई क्लाइंट अपनी विंडो पार कर लेता है, भले ही ऑपरेशन अपनी सीमा निर्धारित न करे। अपनी सीमा वाले ऑपरेशन भी अपनी प्रतिक्रियाओं में `429` सूचीबद्ध करते हैं। `Retry-After` हेडर बताता है कि कब फिर से प्रयास करें।
 
 ## प्रमाणीकरण {#authentication}
 
@@ -83,7 +88,7 @@ curl -X POST http://localhost:1349/api/v1/tools/image/resize \
 | `PUT` | `/api/auth/users/:id` | एडमिन (`users:manage`; लक्ष्य प्राधिकार) | उपयोगकर्ता की भूमिका या टीम अपडेट करें |
 | `POST` | `/api/auth/users/:id/reset-password` | एडमिन (`users:manage`; लक्ष्य प्राधिकार) | उपयोगकर्ता का पासवर्ड रीसेट करें |
 | `DELETE` | `/api/auth/users/:id` | एडमिन (`users:manage`; लक्ष्य प्राधिकार) | एक उपयोगकर्ता हटाएँ |
-| `GET` | `/api/v1/config/auth` | सार्वजनिक | जाँचें कि प्रमाणीकरण सक्षम है या नहीं (`{ authEnabled: bool }`) |
+| `GET` | `/api/v1/config/auth` | सार्वजनिक | जाँचें कि प्रमाणीकरण सक्षम है या नहीं और कौन-सी SSO विधियाँ उपलब्ध हैं |
 | `POST` | `/api/auth/mfa/enroll` | प्रमाणित | TOTP MFA नामांकन शुरू करें। एंटरप्राइज़ `mfa` फ़ीचर आवश्यक है |
 | `POST` | `/api/auth/mfa/verify` | प्रमाणित | TOTP कोड के साथ MFA नामांकन की पुष्टि करें |
 | `POST` | `/api/auth/mfa/complete` | सार्वजनिक | एक लंबित MFA लॉगिन चुनौती पूरी करें |
@@ -96,6 +101,8 @@ curl -X POST http://localhost:1349/api/v1/tools/image/resize \
 | `POST` | `/api/auth/saml/callback` | सार्वजनिक | SAML असर्शन कंज़्यूमर सर्विस |
 
 जब किसी उपयोगकर्ता के लिए MFA सक्षम होता है, तो `POST /api/auth/login` सेशन टोकन के बजाय `{"requiresMfa":true,"mfaToken":"..."}` लौटाता है। उस `mfaToken` के साथ एक TOTP या रिकवरी कोड `/api/auth/mfa/complete` को भेजें।
+
+`GET /api/v1/config/auth` हर instance पर `authEnabled` और `ssoEnforced` लौटाता है। OIDC केवल तब `oidcEnabled`, `oidcProviderName` (सेट न होने पर null) और `oidcLoginUrl` जोड़ता है जब OIDC सक्षम हो। SAML केवल तब `samlEnabled`, `samlProviderName` और `samlLoginUrl` जोड़ता है जब SAML सक्षम और लाइसेंस प्राप्त हो। `defaultCredentialsActive` केवल तब मौजूद होता है जब authentication सक्षम हो। `ssoEnforced` तब तक false रहता है जब तक instance SSO प्रवर्तन के लिए लाइसेंस प्राप्त न हो।
 
 ### अनुमतियाँ {#permissions}
 
@@ -120,19 +127,19 @@ curl -X POST http://localhost:1349/api/v1/tools/image/resize \
 
 हर टूल एक ही पैटर्न का पालन करता है:
 
-```bash
+```bash example
 # Single file
-curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId> \
+curl -X POST http://localhost:1349/api/v1/tools/image/resize \
   -H "Authorization: Bearer <token>" \
   -F "file=@input.jpg" \
   -F 'settings={"width":800,"height":600}'
 
 # Batch (returns ZIP)
-curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
+curl -X POST http://localhost:1349/api/v1/tools/image/resize/batch \
   -H "Authorization: Bearer <token>" \
   -F "files=@a.jpg" \
   -F "files=@b.jpg" \
-  -F 'settings={...}'
+  -F 'settings={"width":800}'
 ```
 
 `<section>` इनमें से एक है: `image`, `video`, `audio`, `pdf`, या `files`।
@@ -142,7 +149,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 - `clientJobId` कॉलर-प्रदत्त प्रगति सहसंबंध के लिए एक वैकल्पिक फ़ॉर्म फ़ील्ड है।
 - `fileId` एक मौजूदा फ़ाइल लाइब्रेरी आइटम को संदर्भित करने वाला एक वैकल्पिक फ़ॉर्म फ़ील्ड है। मौजूद होने पर, संसाधित आउटपुट एक नए संस्करण के रूप में सहेजा जाता है और प्रतिक्रिया में `savedFileId` शामिल होता है।
 - **तेज़ टूल** आमतौर पर 200 JSON लौटाते हैं: `{"jobId":"...","downloadUrl":"/api/v1/download/<jobId>/<filename>","originalSize":1234,"processedSize":567}`। संसाधित फ़ाइल `downloadUrl` से प्राप्त करें।
-- **कोई भी क्यू किया गया टूल** 202 JSON लौटा सकता है यदि वह लंबे समय तक चलने वाला हो या समकालिक प्रतीक्षा विंडो से अधिक हो: `{"jobId":"...","async":true}`। प्रगति के लिए SSE से कनेक्ट करें, फिर पूरा होने पर डाउनलोड करें ([प्रगति ट्रैकिंग](#progress-tracking) देखें)।
+- **कोई भी क्यू किया गया टूल** 202 JSON लौटा सकता है यदि वह लंबे समय तक चलने वाला हो या समकालिक प्रतीक्षा विंडो से अधिक हो: `{"jobId":"...","async":true,"statusUrl":"/api/v1/jobs/<jobId>","progressUrl":"/api/v1/jobs/<jobId>/progress"}`। `Location` हेडर में यही `statusUrl` आता है। प्रगति के लिए SSE से कनेक्ट करें, या [जॉब स्थिति](#job-status) को पोल करें, फिर पूरा होने पर डाउनलोड करें ([प्रगति ट्रैकिंग](#progress-tracking) देखें)।
 - **बैच** रूट सामान्य बैच रजिस्ट्री में पंजीकृत टूल के लिए सीधे स्ट्रीम किया गया एक ZIP संग्रह (`X-Job-Id` हेडर के साथ) लौटाते हैं।
 
 ## टूल संदर्भ {#tools-reference}
@@ -155,7 +162,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 
 प्रत्येक प्रीसेट आउटपुट फ़ॉर्मेट को लॉक करता है और किसी बेस टूल को सौंपता है, जैसे `convert`, `convert-video`, `extract-audio`, `convert-audio`, `image-to-pdf`, `pdf-to-image`, `svg-to-raster`, या `convert-spreadsheet`। संपूर्ण रूट तालिका और वैकल्पिक सेटिंग्स के लिए [कन्वर्ज़न प्रीसेट](/hi/tools/conversion-presets) देखें।
 
-कम्प्रेशन प्रीसेट भी इसी तरह काम करते हैं। `compress-image-to-20kb`, `compress-image-to-50kb`, `compress-image-to-100kb`, `compress-image-to-200kb` और `compress-image-to-500kb` `compress` चलाते हैं; `compress-pdf-to-100kb`, `compress-pdf-to-200kb`, `compress-pdf-to-500kb`, `compress-pdf-to-1mb` और `compress-pdf-to-2mb` `compress-pdf` चलाते हैं। हर प्रीसेट `mode` को `targetSize` पर और `targetSizeKb` को अपने नाम में दिए साइज़ पर लॉक कर देता है।
+कम्प्रेशन प्रीसेट भी इसी तरह काम करते हैं। `compress-image-to-20kb`, `compress-image-to-50kb`, `compress-image-to-100kb`, `compress-image-to-200kb` और `compress-image-to-500kb` `compress` चलाते हैं; `compress-pdf-to-100kb`, `compress-pdf-to-200kb`, `compress-pdf-to-500kb`, `compress-pdf-to-1mb` और `compress-pdf-to-2mb` `compress-pdf` चलाते हैं। हर प्रीसेट `mode` को `targetSize` पर और `targetSizeKb` को अपने नाम में दिए साइज़ पर लॉक कर देता है। पाँचों `compress-image-to-*kb` पाथ अब पदावनत हैं, लेकिन अभी भी काम करते हैं। इनकी जगह `compress` को `{"mode":"targetSize","targetSizeKb":N}` के साथ कॉल करें।
 
 ### आवश्यक चीज़ें {#essentials}
 
@@ -163,7 +170,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 |---------|------|-------------|
 | `resize` | रीसाइज़ | `width`, `height`, `fit` (cover/contain/fill/inside/outside), `percentage`, `withoutEnlargement`, साथ ही 23 सोशल मीडिया प्रीसेट |
 | `crop` | क्रॉप | `left`, `top`, `width`, `height`, `unit` (px/percent) |
-| `rotate` | रोटेट और फ़्लिप | `angle`, `horizontal` (bool), `vertical` (bool) |
+| `rotate` | रोटेट और फ़्लिप | `angle`, `horizontal` (bool), `vertical` (bool), `transparent` (bool; केवल PNG/WebP/AVIF/TIFF/JXL, JPEG/GIF काले रहते हैं) |
 | `convert` | कन्वर्ट | `format` (jpg/png/webp/avif/tiff/gif/heic/heif), `quality` |
 | `compress` | कम्प्रेस | `mode` (quality/targetSize), `quality` (1–100), `targetSizeKb` |
 
@@ -172,6 +179,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 | टूल ID | नाम | मुख्य सेटिंग्स |
 |---------|------|-------------|
 | `optimize-for-web` | वेब के लिए ऑप्टिमाइज़ करें | `format` (webp/jpeg/avif/png), `quality`, `maxWidth`, `maxHeight`, `progressive`, `stripMetadata` |
+| `optimize-svg` | SVG ऑप्टिमाइज़ | `precision` (0-8), `multipass` (bool), `removeMetadata` (bool), `pretty` (bool) |
 | `strip-metadata` | मेटाडेटा हटाएँ | - |
 | `edit-metadata` | मेटाडेटा संपादित करें | `title`, `description`, `author`, `copyright`, `keywords`, `gps` (lat/lon), `dateTime` |
 | `bulk-rename` | बल्क रीनेम | `pattern` (`{n}`, `{date}`, `{original}` का समर्थन करता है), `startIndex`, `padding` |
@@ -247,7 +255,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 
 | टूल ID | नाम | मुख्य सेटिंग्स |
 |---------|------|-------------|
-| `collage` | कोलाज / ग्रिड | `template` (25+ लेआउट), `gap`, `backgroundColor`, `borderRadius` - मल्टी-फ़ाइल |
+| `collage` | कोलाज / ग्रिड | `template`, `gap`, `backgroundColor`, `borderRadius` - मल्टी-फ़ाइल |
 | `stitch` | स्टिच / कम्बाइन | `direction` (horizontal/vertical/grid), `gap`, `backgroundColor`, `alignment` - मल्टी-फ़ाइल |
 | `split` | इमेज स्प्लिटिंग | `mode` (grid/rows/cols), `rows`, `cols`, `tileWidth`, `tileHeight` |
 | `border` | बॉर्डर और फ़्रेम | `width`, `color`, `style` (solid/gradient/pattern), `borderRadius`, `padding`, `shadow` |
@@ -281,7 +289,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 | `change-fps` | FPS बदलें | `fps` (1-120) |
 | `video-color` | वीडियो रंग | `brightness`, `contrast`, `saturation`, `gamma` |
 | `video-speed` | वीडियो गति | `factor` (0.25-4), `keepPitch` (bool) |
-| `reverse-video` | वीडियो रिवर्स करें | - (अधिकतम 5 मिनट) |
+| `reverse-video` | वीडियो रिवर्स करें | - (डिफ़ॉल्ट रूप से अधिकतम 5 मिनट; `REVERSE_VIDEO_MAX_DURATION_S`) |
 | `video-loudnorm` | ऑडियो नॉर्मलाइज़ करें | - (EBU R128) |
 | `aspect-pad` | एस्पेक्ट पैड | `target` (16:9/9:16/1:1/4:3/3:4), `color` (hex) |
 | `blur-pad` | ब्लर पैड | `target` (16:9/9:16/1:1/4:3/3:4), `blur` (2-50) |
@@ -310,7 +318,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 | `trim-audio` | ऑडियो ट्रिम करें | `mode` (range/ends), `startS`, `endS`, `cutStartS`, `cutEndS` |
 | `volume-adjust` | वॉल्यूम समायोजित करें | `gainDb` (-30 से 30) |
 | `normalize-audio` | ऑडियो नॉर्मलाइज़ करें | - (EBU R128, -16 LUFS) |
-| `fade-audio` | ऑडियो फ़ेड करें | `fadeInS` (0-30), `fadeOutS` (0-30) |
+| `fade-audio` | ऑडियो फ़ेड करें | `fadeInS` (0-30), `fadeOutS` (0-30); कम से कम एक मान 0 से अधिक होना चाहिए |
 | `reverse-audio` | ऑडियो रिवर्स करें | - |
 | `audio-speed` | ऑडियो गति | `factor` (0.25-4) |
 | `pitch-shift` | पिच शिफ़्ट | `semitones` (-12 से 12) |
@@ -342,7 +350,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 | `linearize-pdf` | PDF वेब-ऑप्टिमाइज़ करें | - (तेज़ वेब देखने के लिए लीनियराइज़) |
 | `grayscale-pdf` | PDF ग्रेस्केल | - |
 | `pdfa-convert` | PDF/A कन्वर्ट | - (आर्काइवल PDF/A-2) |
-| `crop-pdf` | PDF क्रॉप करें | `margin` (0-2000 पॉइंट) |
+| `crop-pdf` | PDF क्रॉप करें | `mode` (uniform/sides/region), `margin` (0-2000 पॉइंट), `top`/`right`/`bottom`/`left`, `x`/`y`/`width`/`height` |
 | `resize-pdf-pages` | PDF पेज का आकार बदलें | `pageSize` (`4x6in`, `100x150mm`, `a4`, `a5`, `a6`, `letter`, `legal`, `custom`), `width`, `height`, `unit` (`in`, `mm`), `keepOrientation` |
 | `nup-pdf` | N-up PDF | `perSheet` (2/3/4/8/9/12/16) |
 | `booklet-pdf` | बुकलेट PDF | `perSheet` (2/4/6/8) |
@@ -470,7 +478,7 @@ curl -X POST http://localhost:1349/api/v1/tools/image/html-to-image \
 
 `ocr-pdf` टूल इस सामान्य `/batch` रूट का समर्थन करता है।
 
-```bash
+```bash example
 curl -X POST http://localhost:1349/api/v1/tools/image/compress/batch \
   -H "Authorization: Bearer <token>" \
   -F "files=@a.jpg" \
@@ -485,7 +493,7 @@ curl -X POST http://localhost:1349/api/v1/tools/image/compress/batch \
 
 ### एक पाइपलाइन निष्पादित करें {#execute-a-pipeline}
 
-```bash
+```bash example
 # Single file
 curl -X POST http://localhost:1349/api/v1/pipeline/execute \
   -H "Authorization: Bearer <token>" \
@@ -512,8 +520,10 @@ curl -X POST http://localhost:1349/api/v1/pipeline/batch \
 |--------|------|-------------|
 | `POST` | `/api/v1/pipeline/save` | एक नामित पाइपलाइन सहेजें (`name`, `description`, `steps[]`) |
 | `GET` | `/api/v1/pipeline/list` | सहेजी गई पाइपलाइन की सूची बनाएँ (एडमिन सभी देखते हैं; उपयोगकर्ता अपनी देखते हैं) |
+| `GET` | `/api/v1/pipeline/:id` | सहेजी गई पाइपलाइन पढ़ें (स्वामी, एडमिन या स्वामी रहित पुरानी पाइपलाइन) |
+| `PUT` | `/api/v1/pipeline/:id` | पाइपलाइन का नाम, विवरण और चरण अपडेट करें (स्वामी या एडमिन) |
 | `DELETE` | `/api/v1/pipeline/:id` | हटाएँ (मालिक या एडमिन) |
-| `GET` | `/api/v1/pipeline/tools` | पाइपलाइन चरणों के लिए मान्य टूल ID की सूची बनाएँ |
+| `GET` | `/api/v1/pipeline/tools` | पाइपलाइन चरणों के लिए मान्य टूल ID की सूची बनाएँ, साथ में नाम, मोडैलिटी और स्वीकृत इनपुट जब टूल में कैटलॉग मेटाडेटा हो |
 
 ## प्रगति ट्रैकिंग {#progress-tracking}
 
@@ -530,6 +540,8 @@ curl -N http://localhost:1349/api/v1/jobs/<jobId>/progress \
 data: {"jobId":"...","type":"single","phase":"processing","stage":"Upscaling","percent":42}
 data: {"jobId":"...","type":"single","phase":"complete","percent":100,"result":{"downloadUrl":"/api/v1/download/..."}}
 data: {"jobId":"...","type":"batch","status":"processing","completedFiles":2,"totalFiles":5,"failedFiles":0,"errors":[]}
+data: {"jobId":"...","type":"batch","status":"failed","completedFiles":0,"totalFiles":5,"failedFiles":5,"errors":[{"filename":"","error":"FFmpeg is not available: Check FFMPEG_PATH"}],"code":"ENGINE_UNAVAILABLE","details":"Check FFMPEG_PATH"}
+data: {"jobId":"...","type":"batch","status":"completed","completedFiles":5,"totalFiles":5,"failedFiles":0,"errors":[],"result":{"downloadUrl":"/api/v1/download/...","fileResults":{}}}
 ```
 
 आप `POST /api/v1/jobs/:jobId/cancel` के साथ किसी क्यू किए गए या चल रहे जॉब के लिए रद्दीकरण का अनुरोध कर सकते हैं। प्रतिक्रिया `{"canceled":true|false}` है।
@@ -673,7 +685,7 @@ curl -X POST http://localhost:1349/api/v1/admin/features/import \
   -F "archive=@ocr-linux-amd64-cpu-py312.tar.gz"
 ```
 
-arm64 पर `linux-arm64-cpu-py311` संग्रह का उपयोग करें। किसी अन्य लक्ष्य के लिए हस्ताक्षरित कलाकृति को स्थापित करने के बजाय अस्वीकार कर दिया जाता है।
+arm64 पर `linux-arm64-cpu-py312` संग्रह का उपयोग करें। किसी अन्य लक्ष्य के लिए हस्ताक्षरित कलाकृति को स्थापित करने के बजाय अस्वीकार कर दिया जाता है।
 
 ## एडमिन संचालन {#admin-operations}
 
@@ -772,5 +784,5 @@ SCIM डिस्कवरी एंडपॉइंट सार्वजनि�
 | 413 | फ़ाइल बहुत बड़ी (`MAX_UPLOAD_SIZE_MB` देखें) |
 | 422 | सत्यापन के बाद प्रोसेसिंग विफल |
 | 429 | रेट लिमिटेड (`RATE_LIMIT_PER_MIN` देखें) |
-| 501 | आवश्यक AI फ़ीचर बंडल इंस्टॉल नहीं है (`FEATURE_NOT_INSTALLED`) |
+| 409 | आवश्यक AI फ़ीचर बंडल इंस्टॉल नहीं है (`FEATURE_NOT_INSTALLED`) |
 | 500 | आंतरिक सर्वर त्रुटि |

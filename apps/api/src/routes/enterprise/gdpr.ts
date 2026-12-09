@@ -8,7 +8,7 @@ import { getQueue } from "../../jobs/queues.js";
 import { SYSTEM_JOBS } from "../../jobs/system-jobs.js";
 import { ANONYMOUS_USER_ID, isAnonymousUserId } from "../../lib/anonymous-user.js";
 import { auditFromRequest } from "../../lib/audit.js";
-import { isEnterpriseFeatureEnabled } from "../../lib/enterprise-feature.js";
+import { enterpriseRequired, isEnterpriseFeatureEnabled } from "../../lib/enterprise-feature.js";
 import { assertNotLastAdmin, LastAdminError } from "../../lib/last-admin.js";
 import { deleteLibraryFileStorage } from "../../lib/library-cleanup.js";
 import { logger } from "../../lib/logger.js";
@@ -132,9 +132,13 @@ export async function registerGdprRoutes(app: FastifyInstance): Promise<void> {
       // Enterprise feature gate
       const featureEnabled = await isEnterpriseFeatureEnabled("gdpr_lifecycle");
       if (!featureEnabled) {
-        return reply.status(403).send({
-          error: "GDPR data export requires an enterprise license with the gdpr_lifecycle feature",
-        });
+        return reply
+          .status(403)
+          .send(
+            enterpriseRequired(
+              "GDPR data export requires an enterprise license with the gdpr_lifecycle feature",
+            ),
+          );
       }
 
       const targetUserId = request.params.id;
@@ -204,12 +208,21 @@ export async function registerGdprRoutes(app: FastifyInstance): Promise<void> {
       // Enterprise feature gate
       const featureEnabled = await isEnterpriseFeatureEnabled("gdpr_lifecycle");
       if (!featureEnabled) {
-        return reply.status(403).send({
-          error: "GDPR data export requires an enterprise license with the gdpr_lifecycle feature",
-        });
+        return reply
+          .status(403)
+          .send(
+            enterpriseRequired(
+              "GDPR data export requires an enterprise license with the gdpr_lifecycle feature",
+            ),
+          );
       }
 
       const { id: targetUserId, jobId } = request.params;
+      // The synthetic anonymous row has no owner to export, so no job for it is
+      // ever reported, mirroring the POST that starts the export.
+      if (isAnonymousUserId(targetUserId)) {
+        return reply.status(404).send({ error: "User not found" });
+      }
 
       // Scoped to the user named in the path and to the export job type, so this
       // cannot be used to resolve an arbitrary job id into a download URL.
@@ -269,9 +282,13 @@ export async function registerGdprRoutes(app: FastifyInstance): Promise<void> {
       // Enterprise feature gate
       const featureEnabled = await isEnterpriseFeatureEnabled("gdpr_lifecycle");
       if (!featureEnabled) {
-        return reply.status(403).send({
-          error: "GDPR data purge requires an enterprise license with the gdpr_lifecycle feature",
-        });
+        return reply
+          .status(403)
+          .send(
+            enterpriseRequired(
+              "GDPR data purge requires an enterprise license with the gdpr_lifecycle feature",
+            ),
+          );
       }
 
       // Validate confirmation body
@@ -364,9 +381,13 @@ export async function registerGdprRoutes(app: FastifyInstance): Promise<void> {
       // Enterprise feature gate
       const featureEnabled = await isEnterpriseFeatureEnabled("gdpr_lifecycle");
       if (!featureEnabled) {
-        return reply.status(403).send({
-          error: "GDPR data purge requires an enterprise license with the gdpr_lifecycle feature",
-        });
+        return reply
+          .status(403)
+          .send(
+            enterpriseRequired(
+              "GDPR data purge requires an enterprise license with the gdpr_lifecycle feature",
+            ),
+          );
       }
 
       // Validate confirmation body

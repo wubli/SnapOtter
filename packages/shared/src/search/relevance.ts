@@ -1,4 +1,5 @@
-import { isFormatConverter, normalizeSearchQuery } from "./format-aliases.js";
+import { isCompressPresetId } from "../compress-presets.js";
+import { isBareModalityQuery, isFormatConverter, normalizeSearchQuery } from "./format-aliases.js";
 
 /** The tool fields search reads. Both the app's Tool and the landing's search item fit. */
 export interface SearchableTool {
@@ -16,10 +17,12 @@ export interface SearchableTool {
  * print"), plus the "to", "from" and "into" of our Latin-script locales, since
  * people type "png till ico" (sv) or "jpg naar png" (nl) into the English
  * catalog. Words of one or two letters are never required, so "zu", "en" or
- * "do" don't need listing.
+ * "do" don't need listing. "file" and "files" pad a query ("merge pdf files")
+ * without naming a task, and few tools spell them out (#5190).
  */
 const STOP_WORDS = new Set([
   ...["and", "or", "with", "for", "my", "of", "in", "on", "by", "at", "how"],
+  ...["file", "files"],
   ...[
     "nach",
     "von",
@@ -69,8 +72,8 @@ function toolWords(tool: SearchableTool): string[] {
 }
 
 /** Query words that must each find a match in a tool for it to stay in the results. */
-function requiredWords(query: string): string[] {
-  return requiredOf(splitWords(normalizeSearchQuery(query)));
+function requiredWords(query: string, locale: string): string[] {
+  return requiredOf(splitWords(normalizeSearchQuery(query, locale)));
 }
 
 function requiredOf(words: string[]): string[] {
@@ -130,11 +133,15 @@ export type SearchAliasGroups = readonly (readonly string[])[];
  * contains, the other phrases of that alias group, each as its required words.
  * "combine pdf" maps "combine" to [["merge"], ["combine"], ["join"]].
  */
-function aliasAlternatives(query: string, aliasGroups: SearchAliasGroups): Map<string, string[][]> {
+function aliasAlternatives(
+  query: string,
+  aliasGroups: SearchAliasGroups,
+  locale: string,
+): Map<string, string[][]> {
   const alternatives = new Map<string, string[][]>();
-  const queryText = ` ${splitWords(normalizeSearchQuery(query)).join(" ")} `;
+  const queryText = ` ${splitWords(normalizeSearchQuery(query, locale)).join(" ")} `;
   for (const group of aliasGroups) {
-    const phrases = group.map((alias) => splitWords(normalizeSearchQuery(alias)));
+    const phrases = group.map((alias) => splitWords(normalizeSearchQuery(alias, locale)));
     const others = phrases.map(requiredOf).filter((words) => words.length > 0);
     for (const phrase of phrases) {
       if (phrase.length === 0 || !queryText.includes(` ${phrase.join(" ")} `)) continue;
@@ -173,16 +180,19 @@ function matchesEveryWord(
  *
  * With `aliasGroups`, a query word inside one of the group's phrases also
  * matches a tool that has every word of another phrase in the group, so
- * "combine pdf" keeps merge-pdf (#4899).
+ * "combine pdf" keeps merge-pdf (#4899). `locale` canonicalizes a native task
+ * word before it is required, so a Japanese or German query demands the English
+ * word the tools actually carry (#5796).
  */
 export function filterRelevantTools<T extends SearchableTool>(
   query: string,
   results: T[],
   aliasGroups: SearchAliasGroups = [],
+  locale = "en",
 ): T[] {
-  const required = requiredWords(query);
+  const required = requiredWords(query, locale);
   if (required.length === 0) return results;
-  const alternatives = aliasAlternatives(query, aliasGroups);
+  const alternatives = aliasAlternatives(query, aliasGroups, locale);
   const exact = results.filter((tool) =>
     matchesEveryWord(required, tool, exactMatch, alternatives),
   );
@@ -195,6 +205,29 @@ export function filterRelevantTools<T extends SearchableTool>(
       alternatives,
     ),
   );
+}
+
+/**
+ * A bare modality query ("image", "photo") asks for the modality's general
+ * tools, not one narrow variant of them. The compress-image size presets repeat
+ * the word across name, keywords and description, so "Compress Image to 100 KB"
+ * scores level with "Convert Image" and the five presets fill the top of the
+ * list (#1365). Move locked size presets behind the general tools for a bare
+ * modality query only, so a sized query ("compress image to 50kb") keeps its
+ * preset first.
+ */
+export function preferGeneralToolsForBareModality<T>(
+  query: string,
+  results: T[],
+  toolOf: (result: T) => SearchableTool,
+): T[] {
+  if (!isBareModalityQuery(query)) return results;
+  const general: T[] = [];
+  const presets: T[] = [];
+  for (const result of results) {
+    (isCompressPresetId(toolOf(result).id) ? presets : general).push(result);
+  }
+  return presets.length === 0 ? results : [...general, ...presets];
 }
 
 /**

@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
 import {
   apiToolPath,
+  CONVERSION_PRESET_BY_ID,
   FEATURE_BUNDLES,
   isToolInputError,
   type Section,
@@ -12,7 +13,7 @@ import {
   toolInputErrorCode,
 } from "@snapotter/shared";
 import { and, eq, inArray, ne, sql } from "drizzle-orm";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyBaseLogger, FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { z } from "zod";
 import { env } from "../config.js";
 import { db, schema } from "../db/index.js";
@@ -54,6 +55,12 @@ export interface ToolProcessCtx {
   scratchDir: string;
   report: (percent: number, stage?: string) => void;
   /**
+   * Job-scoped logger, bound to the BullMQ job id in the worker. Handlers use it
+   * so validation warns join to the job instead of the process logger (#1621).
+   * Direct calls (tests) may leave it out.
+   */
+  log?: FastifyBaseLogger;
+  /**
    * Ask for at least `ms` more before the job deadline fires, once the handler
    * knows how much work its input needs. Never shortens the deadline, stops at
    * a fixed ceiling, and does nothing when the job has none (#4719).
@@ -80,6 +87,8 @@ export interface ToolProcessCtxV2 {
   scratchDir: string;
   signal: AbortSignal;
   report: (percent: number, stage?: string) => void;
+  /** Job-scoped logger; the legacy adapter forwards it to the process ctx (#1621). */
+  log?: FastifyBaseLogger;
 }
 
 export interface ToolProcessResultV2 {
@@ -88,6 +97,11 @@ export interface ToolProcessResultV2 {
   scratchPath?: string;
   filename: string;
   contentType: string;
+  /**
+   * Non-fatal notices to show beside the result; carried into the job result
+   * and the client's result payload without failing the job.
+   */
+  warnings?: string[];
   resultPayload?: Record<string, unknown>;
   extraOutputs?: Array<{
     name: string;
@@ -133,7 +147,7 @@ export interface ToolRouteConfig<T> {
    * statusCode (default 400) before any job is enqueued (vs a worker 422).
    */
   preValidate?: (ctx: {
-    inputs: { filename: string; buffer: Buffer }[];
+    inputs: { filename: string; buffer: Buffer; durationS?: number | null }[];
     settings: T;
   }) => Promise<void> | void;
   /**
@@ -145,11 +159,20 @@ export interface ToolRouteConfig<T> {
   /**
    * For a tool whose bundle is needed only by some settings (smart-crop's face
    * mode): the id of the bundle these settings need but that is not installed,
-   * or null. A bundle id answers with the standard 501 FEATURE_NOT_INSTALLED
+   * or null. A bundle id answers with the standard 409 FEATURE_NOT_INSTALLED
    * before any job is enqueued. Direct processV2 callers (batch, pipelines)
    * skip it, so the process function must refuse the same case itself.
    */
   missingBundle?: (settings: T) => string | null;
+  /**
+   * For a tool that keeps every page of a multi-page TIFF going back out as
+   * TIFF (#4850): the format it writes for this input and these settings. The
+   * orientation step asks it when a rotated page stack can't be turned as one,
+   * so that a TIFF output is refused the way the same file without its
+   * orientation tag is, rather than cut to page 1 (#5133). Tools that keep
+   * page 1 whatever the output leave it unset.
+   */
+  outputFormat?: (inputBuffer: Buffer, settings: T, filename: string) => Promise<string>;
   /** Zod schema that validates the settings JSON from the request. */
   settingsSchema: z.ZodType<T, z.ZodTypeDef, unknown>;
   /** The processing function: takes input buffer + validated settings, returns output. */
@@ -177,6 +200,16 @@ export interface ToolRouteConfig<T> {
    */
   allowPasswordProtectedPdf?: boolean;
   /**
+   * Pixels per inch to rasterize an SVG input at before the tool sees it.
+   * Every SVG becomes a PNG at intake (#5153); this defaults to sharp's 72.
+   */
+  svgDensity?: number;
+  /**
+   * Skip the intake rasterization and pass the sanitized SVG through. Only for
+   * tools that edit SVG source without rendering it (optimize-svg).
+   */
+  keepSvgVector?: boolean;
+  /**
    * When set, produces a redacted copy of settings for the durable DB
    * row. Passwords and other secrets are replaced so they do not persist
    * in the jobs table (retention keeps rows for days). The BullMQ job
@@ -191,10 +224,11 @@ export interface AnyToolRouteConfig {
   maxInputs?: number;
   minInputs?: number;
   preValidate?: (ctx: {
-    inputs: { filename: string; buffer: Buffer }[];
+    inputs: { filename: string; buffer: Buffer; durationS?: number | null }[];
     settings: unknown;
   }) => Promise<void> | void;
   inputKinds?: ("video" | "audio" | "image" | "subtitle")[];
+  outputFormat?: (inputBuffer: Buffer, settings: unknown, filename: string) => Promise<string>;
   settingsSchema: z.ZodType<unknown, z.ZodTypeDef, unknown>;
   process: (
     inputBuffer: Buffer,
@@ -203,7 +237,10 @@ export interface AnyToolRouteConfig {
     ctx?: ToolProcessCtx,
   ) => Promise<LegacyToolProcessResult>;
   processV2?: ToolProcessV2;
+  missingBundle?: (settings: unknown) => string | null;
   skipStructuralValidation?: boolean;
+  svgDensity?: number;
+  keepSvgVector?: boolean;
   redactSettingsForAudit?: (settings: unknown) => Record<string, unknown>;
 }
 
@@ -221,6 +258,7 @@ function adaptLegacyProcess(config: AnyToolRouteConfig): ToolProcessV2 {
       signal: ctx.signal,
       scratchDir: ctx.scratchDir,
       report: ctx.report,
+      log: ctx.log,
     });
     return {
       buffer: result.buffer,
@@ -242,6 +280,34 @@ const toolRegistry = new Map<string, AnyToolRouteConfig>();
  */
 export function getToolConfig(toolId: string): AnyToolRouteConfig | undefined {
   return isDeploymentToolDisabled(toolId) ? undefined : toolRegistry.get(toolId);
+}
+
+/**
+ * What autoOrient asks when a rotated multi-page TIFF can't be turned as one
+ * stack: the format this tool would write for these settings (#5133).
+ * Orientation runs before the settings are parsed, so they are parsed here, and
+ * only on that rare path. Settings that don't parse answer undefined (keep
+ * page 1); their own 400 follows. Undefined for a tool that declares no
+ * outputFormat, which keeps page 1 whatever it writes.
+ */
+export function orientOutputFormat(
+  toolId: string | undefined,
+  rawSettings: () => unknown,
+  filename: string,
+): ((input: Buffer) => Promise<string | undefined>) | undefined {
+  const config = toolId === undefined ? undefined : toolRegistry.get(toolId);
+  const outputFormat = config?.outputFormat;
+  if (!config || !outputFormat) return undefined;
+  return async (input) => {
+    let raw: unknown;
+    try {
+      raw = rawSettings();
+    } catch {
+      return undefined;
+    }
+    const parsed = config.settingsSchema.safeParse(raw);
+    return parsed.success ? await outputFormat(input, parsed.data, filename) : undefined;
+  };
 }
 
 /**
@@ -336,6 +402,7 @@ export function createToolRoute<T>(app: FastifyInstance, config: ToolRouteConfig
       let clientJobId: string | null = null;
       let clientJobIdRaw: string | null = null;
       let fileCount = 0;
+      let settingsSentAsFile = false;
       const received: ReceivedUpload[] = [];
       const uniqueInputName = createUniqueNamer();
       let enqueued = false;
@@ -357,6 +424,15 @@ export function createToolRoute<T>(app: FastifyInstance, config: ToolRouteConfig
 
         for await (const part of parts) {
           if (part.type === "file") {
+            // A file part named "settings" is the settings JSON sent the wrong
+            // way. Report that instead of counting it as an input (which would
+            // surface as "Too many files" and point at the wrong problem).
+            // Skipping it also keeps its bytes out of object storage; the
+            // parts iterator drains what the consumer leaves unread.
+            if (part.fieldname === "settings") {
+              settingsSentAsFile = true;
+              continue;
+            }
             fileCount++;
             if (fileCount > maxInputs) {
               // Drain remaining parts to avoid hanging the connection
@@ -407,6 +483,11 @@ export function createToolRoute<T>(app: FastifyInstance, config: ToolRouteConfig
       const scratchDir = join(tmpdir(), "snapotter-scratch", `${jobId}-prep`);
       try {
         await mkdir(scratchDir, { recursive: true });
+        if (settingsSentAsFile) {
+          return reply.status(400).send({
+            error: "The settings field must be a form value, not a file upload",
+          });
+        }
         if (fileCount > maxInputs) {
           return reply.status(400).send({
             error: `Too many files (max ${maxInputs})`,
@@ -488,9 +569,25 @@ export function createToolRoute<T>(app: FastifyInstance, config: ToolRouteConfig
           }
         }
 
+        // Image, video and audio presets skip the extension gate because the
+        // decoder is the authority on what the file is. Hand the preset's
+        // promise to the input handler so it can compare the decoded format
+        // (image) or probed container (media) against it (#4412, #5622).
+        // Generic converters (`convert`, `convert-audio`, ...) are not
+        // presets, so they keep accepting any decodable input.
+        const preset = CONVERSION_PRESET_BY_ID[config.toolId];
+        const acceptedSourceInputs =
+          preset && (modality === "image" || modality === "video" || modality === "audio")
+            ? preset.sourceInputs
+            : undefined;
+
         // Prepare all files through the modality input handler
         const inputRefs: string[] = [];
-        const preparedInputs: { filename: string; buffer: Buffer }[] = [];
+        const preparedInputs: {
+          filename: string;
+          buffer: Buffer;
+          durationS?: number | null;
+        }[] = [];
         for (let i = 0; i < received.length; i++) {
           const upload = received[i];
           let fileBuffer: Buffer;
@@ -502,6 +599,7 @@ export function createToolRoute<T>(app: FastifyInstance, config: ToolRouteConfig
           }
           const originalBuffer = fileBuffer;
           let fname = upload.filename;
+          let preparedDurationS: number | null | undefined;
 
           try {
             const prepared = await inputHandlerForInput(modality, config.inputKinds, i).prepare(
@@ -513,7 +611,15 @@ export function createToolRoute<T>(app: FastifyInstance, config: ToolRouteConfig
                 // normalization warn joinable to the job row, and filename says
                 // which of a multi-input upload it was (#1417).
                 log: request.log.child({ jobId, toolId: config.toolId, filename: fname }),
+                acceptedSourceInputs,
+                outputFormat: orientOutputFormat(
+                  config.toolId,
+                  () => (settingsRaw ? JSON.parse(settingsRaw) : {}),
+                  fname,
+                ),
                 lenient: config.skipStructuralValidation,
+                svgDensity: config.svgDensity,
+                keepSvgVector: config.keepSvgVector,
                 // Reject encrypted PDFs up front only for PDF-only tools (qpdf
                 // page ops etc.). Scoped to acceptedInputs === [".pdf"] so the
                 // flag never forces a %PDF- header on non-PDF document tools
@@ -527,6 +633,7 @@ export function createToolRoute<T>(app: FastifyInstance, config: ToolRouteConfig
             );
             fileBuffer = prepared.buffer;
             fname = prepared.filename;
+            preparedDurationS = prepared.durationS;
           } catch (err) {
             if (err instanceof InputValidationError) {
               reportEngineUnavailable(err, config.toolId, request.log);
@@ -561,7 +668,11 @@ export function createToolRoute<T>(app: FastifyInstance, config: ToolRouteConfig
           }
 
           if (config.preValidate) {
-            preparedInputs.push({ filename: fname, buffer: fileBuffer });
+            preparedInputs.push({
+              filename: fname,
+              buffer: fileBuffer,
+              durationS: preparedDurationS,
+            });
           }
         }
 
@@ -618,7 +729,7 @@ export function createToolRoute<T>(app: FastifyInstance, config: ToolRouteConfig
         const settingsBundleId = config.missingBundle?.(settings);
         if (settingsBundleId) {
           const bundle = FEATURE_BUNDLES[settingsBundleId];
-          return reply.status(501).send({
+          return reply.status(409).send({
             error: "Feature not installed",
             code: "FEATURE_NOT_INSTALLED",
             feature: settingsBundleId,
@@ -632,7 +743,7 @@ export function createToolRoute<T>(app: FastifyInstance, config: ToolRouteConfig
         if (bundleId && !isToolInstalled(config.toolId)) {
           const missingBundleId = getFirstMissingBundleForTool(config.toolId) ?? bundleId;
           const bundle = FEATURE_BUNDLES[missingBundleId];
-          return reply.status(501).send({
+          return reply.status(409).send({
             error: "Feature not installed",
             code: "FEATURE_NOT_INSTALLED",
             feature: missingBundleId,
@@ -803,6 +914,7 @@ export async function enqueueAndAwaitToolJob(
         processedSize: result.processedSize,
         savedFileId: result.savedFileId,
         autoSaveError: result.autoSaveError,
+        ...(result.warnings && result.warnings.length > 0 ? { warnings: result.warnings } : {}),
         ...result.resultPayload,
       });
     }

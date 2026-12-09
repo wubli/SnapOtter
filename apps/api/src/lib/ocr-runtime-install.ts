@@ -105,6 +105,8 @@ export interface DownloadOcrRuntimeReleaseOptions {
   memoryOptions?: OcrRuntimeMemoryOptions;
   /** Bounded transient-download retry policy and deterministic test seams. */
   retry?: OcrRuntimeDownloadRetryOptions;
+  /** Caller cancel. The download rejects with this signal's reason, not a timeout. */
+  signal?: AbortSignal;
   onProgress?: (percent: number, stage: string) => void;
 }
 
@@ -1903,9 +1905,14 @@ async function downloadVerifiedRuntimeReleaseUnderLease(
   const controller = new AbortController();
   const retryBudget: RetryBudget = { totalDelayMs: 0 };
   const timeout = timeoutMs > 0 ? setTimeout(() => controller.abort(), timeoutMs) : undefined;
+  const callerSignal = options.signal;
+  const abortForCaller = () => controller.abort(callerSignal?.reason);
+  callerSignal?.addEventListener("abort", abortForCaller, { once: true });
   let downloadCache: OpenDownloadCache | undefined;
   timeout?.unref();
   try {
+    if (callerSignal?.aborted) abortForCaller();
+    throwIfAborted(controller.signal);
     downloadCache = await ensureDownloadsDirectory(options.aiDataDir);
     throwIfAborted(controller.signal);
     options.onProgress?.(2, "Downloading signed OCR runtime index");
@@ -1979,12 +1986,14 @@ async function downloadVerifiedRuntimeReleaseUnderLease(
     await assertDownloadCacheAttached(downloadCache);
     return { ...verified, indexPath, archivePath };
   } catch (error) {
+    if (callerSignal?.aborted) throw abortReason(callerSignal);
     if (controller.signal.aborted) {
       throw new Error(`OCR runtime download timed out after ${timeoutMs}ms`, { cause: error });
     }
     throw error;
   } finally {
     if (timeout) clearTimeout(timeout);
+    callerSignal?.removeEventListener("abort", abortForCaller);
     await downloadCache?.trashHandle.close().catch(() => {});
     await downloadCache?.handle.close().catch(() => {});
   }
@@ -2500,6 +2509,7 @@ function runInheritedLockMaintenance(
         finish(
           Object.assign(new Error(`OCR runtime maintenance failed: ${detail}`), {
             code,
+            signal,
             stderr,
             stdout,
           }),
@@ -2560,10 +2570,33 @@ export async function runOcrRuntimeMaintenance(
     return parsed;
   } catch (error) {
     if (isRecord(error) && typeof error.stderr === "string") {
-      throw installerError(
-        error.stderr,
-        typeof error.stdout === "string" ? error.stdout : "",
-        null,
+      const stderr = error.stderr;
+      const stdout = typeof error.stdout === "string" ? error.stdout : "";
+      const code = typeof error.code === "number" ? error.code : null;
+      const signal = typeof error.signal === "string" ? error.signal : null;
+      if (stderr.trim()) {
+        throw Object.assign(installerError(stderr, stdout, code), {
+          cause: error,
+          code,
+          signal,
+          stderr,
+          stdout,
+        });
+      }
+      // Empty stderr is what a signal kill leaves, and with nothing there no
+      // structured {"error"} line can exist to unwrap. The inherited-lock
+      // runner already names the signal or exit code in its message, so keep
+      // it rather than masking the failure as an installer that "exited null".
+      if (error instanceof Error && error.message.startsWith("OCR runtime maintenance failed:")) {
+        throw error;
+      }
+      let detail: string;
+      if (signal) detail = `terminated by ${signal}`;
+      else if (code !== null) detail = `exited ${code}`;
+      else detail = error instanceof Error ? error.message : String(error);
+      throw Object.assign(
+        new Error(`OCR runtime maintenance failed: ${detail}`, { cause: error }),
+        { code, signal, stderr, stdout },
       );
     }
     throw error;

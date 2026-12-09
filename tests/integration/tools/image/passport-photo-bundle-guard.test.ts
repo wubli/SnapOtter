@@ -16,6 +16,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { expectOutcome } from "../../../helpers/response-oracle.js";
 
 // ── Isolated DATA_DIR (must be set before any feature-status import) ──
 const testRoot = join(tmpdir(), `snapotter-passport-guard-${randomUUID()}`);
@@ -30,7 +31,6 @@ writeFileSync(installedPath, JSON.stringify({ bundles: {} }), "utf-8");
 
 // ── Dynamic imports (after env is set) ───────────────────────────────
 const { initDispatcher, shutdownDispatcher } = await import("@snapotter/ai");
-const { routeAiLogsToPino } = await import("../../../../apps/api/src/lib/ai-log-sink.js");
 const { invalidateCache } = await import("../../../../apps/api/src/lib/feature-status.js");
 const { fixtures, readFixture } = await import("../../../fixtures/index.js");
 const { buildTestApp, createMultipartPayload, loginAsAdmin } = await import("../../test-server.js");
@@ -65,12 +65,6 @@ async function postAnalyze() {
   });
 }
 
-// The both-bundles case spawns the persistent Python dispatcher, which keeps
-// printing startup lines after the request has already failed. Through the
-// console those reach vitest's RPC channel, and one still in flight at worker
-// shutdown fails the shard with "Closing rpc while onUserConsoleLog was
-// pending" (#5093). Pino writes to stdout directly, as the real server does.
-routeAiLogsToPino();
 // A missing Python reports through console.error, a started one through
 // console.log, so the pin below watches every method aiLog's default uses.
 const consoleSpies = (["log", "warn", "error"] as const).map((method) => vi.spyOn(console, method));
@@ -88,34 +82,34 @@ afterAll(async () => {
 });
 
 describe("passport-photo feature guard (#327)", () => {
-  it("returns 501 naming the primary bundle when nothing is installed", async () => {
+  it("returns 409 naming the primary bundle when nothing is installed", async () => {
     setInstalled([]);
     const res = await postAnalyze();
-    expect(res.statusCode).toBe(501);
+    expect(res.statusCode).toBe(409);
     const json = JSON.parse(res.body);
     expect(json.code).toBe("FEATURE_NOT_INSTALLED");
     expect(json.feature).toBe("background-removal");
   });
 
-  it("returns 501 naming face-detection when only background-removal is installed", async () => {
+  it("returns 409 naming face-detection when only background-removal is installed", async () => {
     // The exact reporter scenario: Background Removal installed, the analyze
     // step still needs Face Detection for face landmarks.
     setInstalled(["background-removal"]);
     const res = await postAnalyze();
-    expect(res.statusCode).toBe(501);
+    expect(res.statusCode).toBe(409);
     const json = JSON.parse(res.body);
     expect(json.code).toBe("FEATURE_NOT_INSTALLED");
     expect(json.feature).toBe("face-detection");
     expect(json.featureName).toBe("Face Detection");
   });
 
-  it("does not 501 once both required bundles are installed", async () => {
+  it("does not 409 once both required bundles are installed", async () => {
     setInstalled(["background-removal", "face-detection"]);
     const res = await postAnalyze();
     // With both bundles marked installed the guard passes; the request then
-    // succeeds (200) or fails downstream in the sidecar (422), but never 501.
-    expect(res.statusCode).not.toBe(501);
-    expect([200, 422]).toContain(res.statusCode);
+    // succeeds (200) or fails downstream in the sidecar (422), but never 409.
+    expect(res.statusCode).not.toBe(409);
+    expectOutcome(res, [200, 422]);
 
     // Wait for the dispatcher to come up or fail so its startup lines have
     // been logged, then check none of them went through the console.
@@ -133,7 +127,7 @@ describe("passport-photo feature guard (#327)", () => {
       url: "/api/v1/tools/image/passport-photo",
       headers: { authorization: `Bearer ${adminToken}` },
     });
-    expect(res.statusCode).toBe(501);
+    expect(res.statusCode).toBe(409);
     const json = JSON.parse(res.body);
     expect(json.feature).toBe("face-detection");
   });

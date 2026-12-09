@@ -29,7 +29,7 @@ vi.mock("@/lib/image-preview", () => ({
 
 import { Dropzone } from "@/components/common/dropzone";
 import { PdfToImageSettings } from "@/components/tools/pdf-to-image-settings";
-import { I18nProvider, useTranslation } from "@/contexts/i18n-context";
+import { I18nProvider, localeLoaders, useTranslation } from "@/contexts/i18n-context";
 import { useUrlImport } from "@/hooks/use-url-import";
 import { format } from "@/lib/format";
 import { AutomatePage } from "@/pages/automate-page";
@@ -109,6 +109,8 @@ const localStorageMock = {
 };
 
 beforeEach(() => {
+  // The real de chunk import can outlast findBy's 1 s budget on a slow host (#5202).
+  vi.spyOn(localeLoaders, "de").mockResolvedValue({ de });
   storageMap.clear();
   vi.stubGlobal("localStorage", localStorageMock);
   vi.stubGlobal(
@@ -243,7 +245,7 @@ describe.each(
   STORES.filter((row) => row.site !== "url import" && row.site !== "url import download"),
 )("$site: FEATURE_NOT_INSTALLED", (row) => {
   it("ends on the install message in the locale it was given", async () => {
-    answer = { status: 501, body: FEATURE_NOT_INSTALLED };
+    answer = { status: 409, body: FEATURE_NOT_INSTALLED };
     expect(await row.run(de)).toBe(
       format(de.errors.featureNotInstalled, { feature: de.featureBundles.ocr.name }),
     );
@@ -262,7 +264,7 @@ function inGerman({ children }: { children: React.ReactNode }) {
 describe("url import: FEATURE_NOT_INSTALLED", () => {
   it("ends on the install message in the viewer's locale", async () => {
     storageMap.set("snapotter-locale", "de");
-    answer = { status: 501, body: FEATURE_NOT_INSTALLED };
+    answer = { status: 409, body: FEATURE_NOT_INSTALLED };
     const { result } = renderHook(() => ({ hook: useUrlImport(), t: useTranslation().t }), {
       wrapper: inGerman,
     });
@@ -274,7 +276,7 @@ describe("url import: FEATURE_NOT_INSTALLED", () => {
 
   it("ends on the install message in the viewer's locale when download fails", async () => {
     storageMap.set("snapotter-locale", "de");
-    answer = { status: 501, body: FEATURE_NOT_INSTALLED };
+    answer = { status: 409, body: FEATURE_NOT_INSTALLED };
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL) =>
@@ -308,7 +310,7 @@ describe("url import: FEATURE_NOT_INSTALLED", () => {
 
   it("shows the install message in the viewer's locale on Dropzone single-URL submit (#3703)", async () => {
     storageMap.set("snapotter-locale", "de");
-    answer = { status: 501, body: FEATURE_NOT_INSTALLED };
+    answer = { status: 409, body: FEATURE_NOT_INSTALLED };
     render(<Dropzone onUrlImport={vi.fn()} />, { wrapper: inGerman });
 
     const input = await screen.findByPlaceholderText(de.dropzone.urlPlaceholder);
@@ -322,7 +324,7 @@ describe("url import: FEATURE_NOT_INSTALLED", () => {
 
   it("shows the install message in the viewer's locale on Dropzone single-URL download failure (#3703)", async () => {
     storageMap.set("snapotter-locale", "de");
-    answer = { status: 501, body: FEATURE_NOT_INSTALLED };
+    answer = { status: 409, body: FEATURE_NOT_INSTALLED };
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL) =>
@@ -361,7 +363,7 @@ describe("pdf-to-image panel: FEATURE_NOT_INSTALLED", () => {
   // preview has its own test in pdf-to-image-preview-failure.test.tsx (#1954).
   it("hands the store the viewer's locale", async () => {
     storageMap.set("snapotter-locale", "de");
-    answer = { status: 501, body: FEATURE_NOT_INSTALLED };
+    answer = { status: 409, body: FEATURE_NOT_INSTALLED };
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL) =>
@@ -455,7 +457,7 @@ describe("automate pipeline import: a failed answer", () => {
 
   it("shows FEATURE_NOT_INSTALLED in the viewer's locale", async () => {
     storageMap.set("snapotter-locale", "de");
-    answer = { status: 501, body: FEATURE_NOT_INSTALLED };
+    answer = { status: 409, body: FEATURE_NOT_INSTALLED };
     await importPipeline(de);
     await waitFor(() => expect(screen.getByText(GERMAN_INSTALL_MESSAGE)).toBeInTheDocument());
   });

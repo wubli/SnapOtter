@@ -1,8 +1,8 @@
 ---
 description: "Quản lý người dùng, vai trò tích hợp sẵn và tùy chỉnh, quyền, khóa API, nhóm, phiên và nhật ký kiểm toán trong SnapOtter."
-i18n_source_hash: bea8955f3aff
-i18n_provenance: human
-i18n_output_hash: efe6a520c09f
+i18n_source_hash: 2fb6adf1146e
+i18n_provenance: machine
+i18n_output_hash: 7b0304fe928a
 i18n_hash_version: 2
 ---
 
@@ -30,6 +30,12 @@ Quản trị viên có thể tạo người dùng qua bảng điều khiển qu�
 | `DEFAULT_PASSWORD` | `admin` | Mật khẩu cho tài khoản admin ban đầu |
 
 Admin mặc định buộc phải đổi mật khẩu ở lần đăng nhập đầu tiên.
+
+### Quy tắc mật khẩu {#password-rules}
+
+Một bản cài đặt mới chấp nhận mọi mật khẩu không rỗng, tối đa 1024 ký tự. Quản trị viên có thể thêm quy tắc trong Settings > Security: độ dài tối thiểu, và việc mật khẩu có cần chữ hoa, chữ thường, chữ số hoặc ký tự đặc biệt hay không. Các quy tắc áp dụng mỗi khi đặt hoặc đổi mật khẩu cục bộ.
+
+Các bản cài đặt đã có người dùng trước 2.4.0 giữ nguyên các quy tắc đã áp dụng (ít nhất 8 ký tự, kèm một chữ hoa, một chữ thường và một chữ số), và mọi quy tắc quản trị viên đã lưu vẫn giữ nguyên.
 
 ### Nhà cung cấp xác thực {#authentication-providers}
 
@@ -119,7 +125,7 @@ Tất cả 17 quyền có thể được ủy quyền thông qua các vai trò t
 - Các quyền của mục tiêu phải được bao gồm bởi các quyền **có hiệu lực** của tác nhân. Do đó, khóa API có phạm vi không thể thực hiện các quyền bị bỏ qua trong phạm vi của nó.
 - Quyền truy cập công cụ của vai trò mục tiêu phải được bao hàm bởi quyền truy cập công cụ của chính tác nhân.
 - Tài khoản bị vô hiệu hóa được kiểm tra dựa trên vai trò ban đầu khi vai trò đó được ghi là `disabled:<original-role>`.
-- Việc xóa vai trò tùy chỉnh cũng yêu cầu có quyền chỉ định dự phòng `user` tích hợp sẵn; thành viên bị khuyết tật vẫn bị vô hiệu hóa dưới dạng `disabled:user`.
+- Việc xóa vai trò tùy chỉnh cũng yêu cầu có quyền chỉ định dự phòng `user` tích hợp sẵn; thành viên bị vô hiệu hóa vẫn bị vô hiệu hóa dưới dạng `disabled:user`.
 
 Thông tin xác thực và cấu hình toàn cầu chặt chẽ hơn: việc phát hành hoặc thu hồi mã thông báo SCIM và nhập cấu hình phiên bản yêu cầu vai trò `admin` tích hợp sẵn với toàn quyền quản trị hiệu quả.
 
@@ -147,7 +153,16 @@ Khi chế độ `tool` được đặt nhưng tính năng doanh nghiệp không 
 
 ### Xóa một vai trò tùy chỉnh {#deleting-a-custom-role}
 
-Khi một vai trò tùy chỉnh bị xóa, mọi người dùng được gán vai trò đó tự động được gán lại về vai trò `user`.
+Khi một vai trò tùy chỉnh bị xóa, mọi người dùng được gán vai trò đó tự động được gán lại về vai trò `user` tích hợp sẵn. Các thành viên bị vô hiệu hóa vẫn bị vô hiệu hóa dưới dạng `disabled:user`. Hộp thoại cài đặt nêu rõ điều này trong phần xác nhận xóa, cùng với số người dùng sẽ được chuyển.
+
+Phản hồi `DELETE /api/v1/roles/{id}` liệt kê những người dùng đã được chuyển, và mục nhật ký kiểm toán `ROLE_DELETED` ghi lại cùng danh sách đó trong `details.reassignedUsers`:
+
+```json
+{
+  "ok": true,
+  "reassignedUsers": [{ "id": "8b1d4f2a-3c5e-4a7b-9d1f-6e2c8a4b7d3e", "username": "jane" }]
+}
+```
 
 ## Nhóm {#teams}
 
@@ -228,7 +243,7 @@ Khi được bật, mỗi mục nhật ký kiểm toán được ký bằng mộ
 
 ### Lưu giữ {#retention}
 
-Đặt `AUDIT_RETENTION_DAYS` để tự động dọn sạch các mục cũ. Mặc định là `0`, nghĩa là các mục được giữ vô thời hạn.
+Đặt [`AUDIT_RETENTION_DAYS`](/vi/guide/configuration#env-audit-retention-days) để tự động dọn sạch các mục cũ. Mặc định là `0`, nghĩa là các mục được giữ vô thời hạn.
 
 ### Tham chiếu sự kiện {#event-reference}
 

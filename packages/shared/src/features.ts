@@ -2,7 +2,7 @@ export interface FeatureBundleInfo {
   id: string;
   name: string;
   description: string;
-  /** Bare download size ("4-5 GB", "600 MB"). Callers add their own "~" and wording. */
+  /** Bare download size ("4-5 GB", "800-900 MB"). Callers add their own "~" and wording. */
   estimatedSize: string;
   enablesTools: string[];
   smokeImports: string[];
@@ -13,6 +13,21 @@ export type FeatureStatus = "not_installed" | "queued" | "installing" | "install
 export type FeatureCompatibility = "compatible" | "incompatible" | "invalid";
 
 export type OcrQualityTier = "fast" | "balanced" | "best";
+
+/**
+ * A bundle install's current progress frame. `bytes` and `total` are present
+ * only while a download is in flight; verify, extract and install frames carry
+ * a parked percent instead, so a client must not extrapolate time from them
+ * (#1050).
+ */
+export interface FeatureInstallProgress {
+  percent: number;
+  stage: string;
+  /** Bytes downloaded so far. */
+  bytes?: number;
+  /** Expected download size in bytes. */
+  total?: number;
+}
 
 export interface FeatureBundleState {
   id: string;
@@ -38,7 +53,7 @@ export interface FeatureBundleState {
   requiredMemoryBytes?: number | null;
   effectiveMemoryBytes?: number | null;
   enablesTools: string[];
-  progress: { percent: number; stage: string } | null;
+  progress: FeatureInstallProgress | null;
   error: string | null;
 }
 
@@ -62,7 +77,7 @@ export const FEATURE_BUNDLES: Record<string, FeatureBundleInfo> = {
     id: "face-detection",
     name: "Face Detection",
     description: "Detect and blur faces, fix red-eye, smart crop",
-    estimatedSize: "200-300 MB",
+    estimatedSize: "30-60 MB",
     enablesTools: ["blur-faces", "red-eye-removal", "smart-crop"],
     smokeImports: ["mediapipe"],
   },
@@ -111,7 +126,7 @@ export const FEATURE_BUNDLES: Record<string, FeatureBundleInfo> = {
     id: "transcription",
     name: "Transcription",
     description: "Speech to text for audio and video (subtitles)",
-    estimatedSize: "600 MB",
+    estimatedSize: "800-900 MB",
     enablesTools: ["transcribe-audio", "auto-subtitles"],
     smokeImports: ["faster_whisper", "ctranslate2"],
   },

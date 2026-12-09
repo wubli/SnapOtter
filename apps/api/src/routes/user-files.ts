@@ -17,6 +17,7 @@ import {
   hasServerErrorStatus,
   IMAGE_EXT_TO_MIME,
   isSafeMessageError,
+  mimeForExt,
   SafeError,
 } from "@snapotter/shared";
 import archiver from "archiver";
@@ -38,6 +39,7 @@ import {
   streamStoredFile,
 } from "../lib/file-storage.js";
 import {
+  imageDecodes,
   type ValidationResult,
   validatedImageMime,
   validateImageBuffer,
@@ -49,8 +51,10 @@ import {
   decodeToSharpCompat,
   isDecoderUnavailable,
   needsCliDecode,
+  noteDecoderFallback,
 } from "../lib/format-decoders.js";
 import { decodeHeic } from "../lib/heic-converter.js";
+import { rasterizeSanitizedSvg } from "../lib/image-input-prep.js";
 import { deleteLibraryFileStorage } from "../lib/library-cleanup.js";
 import { readFilePart } from "../lib/multipart-parts.js";
 import {
@@ -65,6 +69,7 @@ import {
   isSvgClientError,
   isSvgzClientError,
   sanitizeSvg,
+  svgClientErrorFields,
 } from "../lib/svg-sanitize.js";
 import { engineUnavailable } from "../modality/image-input.js";
 import {
@@ -86,58 +91,7 @@ export const downloadFilesSchema = z.object({
 
 export function extToMime(ext: string): string {
   const clean = ext.toLowerCase().replace(/^\./, "");
-  const map: Record<string, string> = {
-    pdf: "application/pdf",
-    epub: "application/epub+zip",
-    docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    odt: "application/vnd.oasis.opendocument.text",
-    rtf: "application/rtf",
-    pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-    odp: "application/vnd.oasis.opendocument.presentation",
-    xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    ods: "application/vnd.oasis.opendocument.spreadsheet",
-    html: "text/html",
-    htm: "text/html",
-    md: "text/markdown",
-    markdown: "text/markdown",
-    txt: "text/plain",
-    csv: "text/csv",
-    tsv: "text/tab-separated-values",
-    json: "application/json",
-    xml: "application/xml",
-    yaml: "application/yaml",
-    yml: "application/yaml",
-    zip: "application/zip",
-    srt: "application/x-subrip",
-    vtt: "text/vtt",
-    mp4: "video/mp4",
-    m4v: "video/mp4",
-    webm: "video/webm",
-    mov: "video/quicktime",
-    mkv: "video/x-matroska",
-    avi: "video/x-msvideo",
-    "3gp": "video/3gpp",
-    flv: "video/x-flv",
-    wmv: "video/x-ms-wmv",
-    mpg: "video/mpeg",
-    mpeg: "video/mpeg",
-    ts: "video/mp2t",
-    mts: "video/mp2t",
-    m2ts: "video/mp2t",
-    ogv: "video/ogg",
-    mp3: "audio/mpeg",
-    wav: "audio/wav",
-    ogg: "audio/ogg",
-    flac: "audio/flac",
-    m4a: "audio/mp4",
-    aac: "audio/aac",
-    opus: "audio/opus",
-    wma: "audio/x-ms-wma",
-    aiff: "audio/aiff",
-    amr: "audio/amr",
-    ac3: "audio/ac3",
-  };
-  return map[clean] ?? IMAGE_EXT_TO_MIME[clean] ?? "application/octet-stream";
+  return mimeForExt(clean);
 }
 
 /**
@@ -147,10 +101,24 @@ export function extToMime(ext: string): string {
  * Only validateImageBuffer() can vouch for an image type, so an image/* claim
  * for bytes that failed it becomes application/octet-stream (#1349). Any other
  * claim is kept: video, audio, PDF and Office files have no sniff here, and
- * their previews branch on that type.
+ * their previews branch on that type. The upload route refuses an image claim
+ * outright (#4352); save-result still stores tool output of any modality, and
+ * this keeps an unverified image/* name there from claiming a type.
  */
 export function unverifiedMime(claimedMime: string): string {
   return claimedMime.startsWith("image/") ? "application/octet-stream" : claimedMime;
+}
+
+/**
+ * Whether a multipart part claims to be an image, by the type it declares or
+ * the extension it carries. The library keeps images, so such a part must
+ * validate and decode as one or it is refused (#4352). Non-image types
+ * (video, audio, PDF, Office) are still accepted with the type they claim.
+ */
+export function claimsImage(mimetype: string | undefined, filename: string): boolean {
+  if (mimetype?.toLowerCase().startsWith("image/")) return true;
+  const ext = extname(filename).toLowerCase().replace(/^\./, "");
+  return ext !== "" && Object.hasOwn(IMAGE_EXT_TO_MIME, ext);
 }
 
 export function thumbnailContentType(mimeType: string): "image/webp" | "image/png" | "image/jpeg" {
@@ -164,7 +132,7 @@ export function thumbnailContentType(mimeType: string): "image/webp" | "image/pn
  * actually measured.
  *
  * validateImageBuffer() reports {width: 0, height: 0} by design for
- * CLI_DECODED_FORMATS members (HEIC, RAW, PSD, TGA, ...): it intentionally
+ * SKIPS_SHARP_METADATA members (HEIC, RAW, PSD, TGA, ...): it intentionally
  * skips decoding on upload, so 0 there means "unknown", not a real size.
  * 0x0 is never a genuine image dimension, so treat it the same as an
  * invalid/failed validation and store null instead of the literal 0.
@@ -253,10 +221,13 @@ export async function userFileRoutes(app: FastifyInstance): Promise<void> {
    *   search: filter on originalName (SQL LIKE)
    *   limit: default 50
    *   offset: default 0
+   *
+   * Library reads use the global RATE_LIMIT_PER_MIN limiter. A route limit
+   * here would replace it and pin a fixed cap regardless of the operator
+   * setting (#5623). Writes keep their own tighter limits.
    */
   app.get(
     "/api/v1/files",
-    { config: { rateLimit: { max: 300, timeWindow: "1 minute" } } },
     async (
       request: FastifyRequest<{
         Querystring: { search?: string; limit?: string; offset?: string };
@@ -315,10 +286,12 @@ export async function userFileRoutes(app: FastifyInstance): Promise<void> {
   /**
    * POST /api/v1/files/upload
    *
-   * Multipart form with one or more file parts. Each is checked as an image
-   * (magic bytes + dimensions); one that passes is stored with its sniffed
-   * type, one that doesn't is still kept, under a type from
-   * unverifiedMime(). Stores to disk, creates DB record.
+   * Multipart form with one or more file parts. A part that claims to be an
+   * image, by its declared type or filename, is validated (magic bytes,
+   * dimensions, and a one-pixel decode) and refused with 400 if it isn't one
+   * (#4352). Non-image media (video, audio, PDF, Office) is still kept under
+   * the type it claims, which is what its previews branch on. Stores to disk,
+   * creates DB record.
    */
   app.post(
     "/api/v1/files/upload",
@@ -402,7 +375,9 @@ export async function userFileRoutes(app: FastifyInstance): Promise<void> {
               } else if (isSvgzClientError(err)) {
                 request.log.warn({ err, filename: part.filename }, "SVGZ decompression failed");
                 await discardStaged();
-                return reply.status(400).send({ error: (err as Error).message });
+                return reply
+                  .status(400)
+                  .send({ error: (err as Error).message, ...svgClientErrorFields(err) });
               } else {
                 const oom = asDecoderOutOfMemory(err);
                 if (oom instanceof DecoderOutOfMemoryError) throw oom;
@@ -434,8 +409,8 @@ export async function userFileRoutes(app: FastifyInstance): Promise<void> {
 
           // Validated after sanitizing, so the type describes the bytes that
           // are stored: a hostile SVG that only decodes once it's clean is an
-          // SVG (#1550). Non-images fail here and keep a type from
-          // unverifiedMime().
+          // SVG (#1550). A non-image claim keeps a type from unverifiedMime();
+          // image claims are refused below (#4352).
           const validation = await validateImageBuffer(safeBuffer, safeName).catch((err) => {
             if (err instanceof DecoderOutOfMemoryError || hasServerErrorStatus(err)) throw err;
             request.log.warn({ err, filename: safeName }, "Image validation threw unexpectedly");
@@ -451,7 +426,9 @@ export async function userFileRoutes(app: FastifyInstance): Promise<void> {
               if (isSvgClientError(err)) {
                 request.log.warn({ err, filename: part.filename }, "SVGZ decompression failed");
                 await discardStaged();
-                return reply.status(400).send({ error: (err as Error).message });
+                return reply
+                  .status(400)
+                  .send({ error: (err as Error).message, ...svgClientErrorFields(err) });
               }
               const oom = asDecoderOutOfMemory(err);
               if (oom instanceof DecoderOutOfMemoryError) throw oom;
@@ -477,10 +454,33 @@ export async function userFileRoutes(app: FastifyInstance): Promise<void> {
               }
             }
           }
+          const accepted = isValidImage ? (validation as ValidationResult) : null;
+          // A header can pass while the pixels can't decode (a truncated JPEG,
+          // say), which is the failure a tool answers (#949). The library
+          // refuses it rather than filing it as an image (#4352).
+          const decodeFailed =
+            accepted !== null && !(await imageDecodes(safeBuffer, accepted.format));
+          if (decodeFailed) {
+            request.log.warn(
+              { filename: safeName, format: accepted?.format },
+              "Uploaded image did not decode",
+            );
+          }
+          const storedAsImage = accepted !== null && !decodeFailed;
+          if (!storedAsImage && claimsImage(part.mimetype, safeName)) {
+            const reason =
+              validation?.valid === false
+                ? validation.reason
+                : decodeFailed
+                  ? "the file is corrupt or its image data can't be decoded"
+                  : "Unrecognized image format";
+            await discardStaged();
+            return reply.status(400).send({ error: `Not a supported image: ${reason}` });
+          }
           const mimeType =
-            (isValidImage && validatedImageMime(validation, safeName)) ||
+            (storedAsImage && accepted && validatedImageMime(accepted, safeName)) ||
             unverifiedMime(part.mimetype || "application/octet-stream");
-          const dimensions = measuredDimensions(isValidImage ? validation : null);
+          const dimensions = measuredDimensions(storedAsImage ? accepted : null);
 
           const storedName = await saveFile(safeBuffer, safeName);
           stagedBytes += safeBuffer.length;
@@ -580,7 +580,6 @@ export async function userFileRoutes(app: FastifyInstance): Promise<void> {
    */
   app.get(
     "/api/v1/files/:id",
-    { config: { rateLimit: { max: 300, timeWindow: "1 minute" } } },
     async (request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
       const user = await requireFileAccess(request, reply);
       if (!user) return reply;
@@ -672,7 +671,6 @@ export async function userFileRoutes(app: FastifyInstance): Promise<void> {
    */
   app.get(
     "/api/v1/files/:id/download",
-    { config: { rateLimit: { max: 300, timeWindow: "1 minute" } } },
     async (request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
       const user = await requireFileAccess(request, reply);
       if (!user) return reply;
@@ -863,10 +861,15 @@ export async function userFileRoutes(app: FastifyInstance): Promise<void> {
    * GET /api/v1/files/:id/thumbnail
    *
    * Generate and return a 300px-wide JPEG thumbnail on the fly via Sharp.
+   *
+   * No route-level limit. It would replace the global RATE_LIMIT_PER_MIN
+   * limiter and pin 300/min regardless of the operator setting (#5623).
+   * Thumbnails are cached on disk and served with immutable headers, so only
+   * the first request for a file pays for the resize; the global limiter still
+   * caps a genuinely abusive rate.
    */
   app.get(
     "/api/v1/files/:id/thumbnail",
-    { config: { rateLimit: { max: 300, timeWindow: "1 minute" } } },
     async (request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
       const user = await requireFileAccess(request, reply);
       if (!user) return reply;
@@ -990,6 +993,7 @@ export async function userFileRoutes(app: FastifyInstance): Promise<void> {
               if (fallbackFormat !== "svg") {
                 await sharp(rawBuffer).resize(1).raw().toBuffer();
               }
+              noteDecoderFallback(decodeErr, validation.format, request.log);
             } catch (err) {
               const probeErr = asDecoderOutOfMemory(err);
               if (probeErr instanceof DecoderOutOfMemoryError) {
@@ -1000,7 +1004,10 @@ export async function userFileRoutes(app: FastifyInstance): Promise<void> {
           }
         }
         if (validation.format === "svg" || fallbackFormat === "svg") {
-          decoded = Buffer.from(sanitizeSvg(decompressSvgz(decoded)));
+          // The deadline-bound render; a too-slow SVG lands in the 422 below.
+          decoded = Buffer.from(
+            await rasterizeSanitizedSvg(Buffer.from(sanitizeSvg(decompressSvgz(decoded)))),
+          );
         }
         const fileBuffer = decoded;
 
@@ -1249,7 +1256,9 @@ export async function userFileRoutes(app: FastifyInstance): Promise<void> {
           safeResultBuffer = fileBuffer;
         } else if (isSvgzClientError(err)) {
           request.log.warn({ err, filename }, "SVGZ decompression failed");
-          return reply.status(400).send({ error: (err as Error).message });
+          return reply
+            .status(400)
+            .send({ error: (err as Error).message, ...svgClientErrorFields(err) });
         } else {
           const oom = asDecoderOutOfMemory(err);
           if (oom instanceof DecoderOutOfMemoryError) throw oom;
@@ -1287,7 +1296,9 @@ export async function userFileRoutes(app: FastifyInstance): Promise<void> {
       } catch (err) {
         if (isSvgClientError(err)) {
           request.log.warn({ err, filename }, "SVGZ decompression failed");
-          return reply.status(400).send({ error: (err as Error).message });
+          return reply
+            .status(400)
+            .send({ error: (err as Error).message, ...svgClientErrorFields(err) });
         }
         const oom = asDecoderOutOfMemory(err);
         if (oom instanceof DecoderOutOfMemoryError) throw oom;

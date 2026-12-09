@@ -9,11 +9,13 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "../../../apps/api/src/db/index.js";
 import { runMigrations } from "../../../apps/api/src/db/migrate.js";
 import {
+  type IdentityClaimedByLoginError,
   MIGRATED_TABLES,
   type MigrationResult,
   migrateFromSqlite,
 } from "../../../apps/api/src/db/migrate-from-sqlite.js";
 import { buildLegacySqlite, seedRealistic1xData } from "../../helpers/legacy-sqlite-fixture.js";
+import { raceRowLocks } from "../../helpers/pg-race.js";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 
@@ -170,6 +172,63 @@ describe("migrate-from-sqlite", () => {
     // Rollback must leave previous data intact
     const { rows } = await db.execute(sql`SELECT count(*)::int AS n FROM users`);
     expect(rows[0].n).toBe(1);
+  });
+});
+
+/**
+ * New installs have no password rules, and migration 0014 pins the old ones
+ * only where users already exist. A 1.x import brings its users in after
+ * migrations ran, so the importer pins them itself (#5089).
+ */
+describe("migrate-from-sqlite (password policy of an imported install)", () => {
+  const policyDir = mkdtempSync(join(tmpdir(), "snapotter-migrator-policy-"));
+
+  async function importWithSettings(
+    name: string,
+    settings: ReadonlyArray<[key: string, value: string]>,
+  ): Promise<Record<string, string>> {
+    const path = join(policyDir, `${name}.db`);
+    buildFixtureSqlite(path);
+    const s = new Database(path);
+    const insert = s.prepare('INSERT INTO settings ("key", value, updated_at) VALUES (?,?,?)');
+    for (const [key, value] of settings) insert.run(key, value, 1750000000);
+    s.close();
+    await truncateMigratedTables();
+    await migrateFromSqlite(path, { force: false });
+    const { rows } = await db.execute(
+      sql`SELECT key, value FROM settings WHERE key LIKE 'password%' ORDER BY key`,
+    );
+    return Object.fromEntries(rows.map((r) => [r.key as string, r.value as string]));
+  }
+
+  afterAll(async () => {
+    await truncateMigratedTables();
+  });
+
+  it("keeps the old default rules for an install that saved none", async () => {
+    expect(await importWithSettings("no-rules-saved", [])).toEqual({
+      passwordMinLength: "8",
+      passwordRequireDigit: "true",
+      passwordRequireLowercase: "true",
+      passwordRequireUppercase: "true",
+    });
+  });
+
+  it("keeps the rules the install saved, including the 2.0/2.1 digit alias", async () => {
+    expect(
+      await importWithSettings("rules-saved", [
+        ["passwordMinLength", "12"],
+        ["passwordRequireUppercase", "false"],
+        ["passwordRequireNumber", "false"],
+        ["passwordRequireSpecial", "true"],
+      ]),
+    ).toEqual({
+      passwordMinLength: "12",
+      passwordRequireDigit: "false",
+      passwordRequireLowercase: "true",
+      passwordRequireSpecial: "true",
+      passwordRequireUppercase: "false",
+    });
   });
 });
 
@@ -613,7 +672,8 @@ describe("migrate-from-sqlite (representative 1.x database)", () => {
 
   it("settings: plain string values preserved as-is", async () => {
     const rows = (await db.execute(sql`SELECT * FROM settings ORDER BY key`)).rows;
-    expect(rows).toHaveLength(3);
+    // The three 1.x rows, plus the four password defaults an import pins.
+    expect(rows).toHaveLength(7);
     const cookie = rows.find((r) => r.key === "cookieSecret");
     expect(cookie?.value).toBe("super-secret-value");
     const maxUpload = rows.find((r) => r.key === "maxUploadSize");
@@ -904,12 +964,84 @@ describe("migrate-from-sqlite (an identity the target already holds)", () => {
     // must not widen what --force absorbs.
     const run = await importCapturingWarnings(collidingPath, { force: true });
     expect(run.error).toBeInstanceOf(Error);
+    // Only the identity index's 23505 is translated (#1216); a username
+    // collision stays the failure it was, not a login-race story.
+    expect(run.error?.name).not.toBe("IdentityClaimedByLoginError");
     expect(run.result).toBeNull();
     // Nothing landed, so nothing may be reported.
     expect(run.warnings).toEqual([]);
     const rows = (await db.execute(sql`SELECT * FROM users ORDER BY id`)).rows;
     expect(rows.find((u) => u.id === "u-clash")).toBeUndefined();
     expect(rows.find((u) => u.id === "u-held")?.external_id).toBe("ext-held");
+  });
+});
+
+/**
+ * #1216: heldIdentities() reads once, before the users INSERT. An OIDC login
+ * that commits an identity in between is invisible to that read but visible to
+ * the partial unique index, so --force surfaced the bare 23505 #1005 set out to
+ * remove. The advisory lock serializes concurrent imports, not concurrent
+ * logins, and the transaction is READ COMMITTED.
+ */
+describe("migrate-from-sqlite (a login racing the identity pre-scan)", () => {
+  const raceDir = mkdtempSync(join(tmpdir(), "snapotter-migrator-login-race-"));
+  const sourcePath = join(raceDir, "snapotter-1x-handoff.db");
+
+  beforeAll(async () => {
+    buildTwinSource(sourcePath, [
+      {
+        id: "u-handoff",
+        username: "late-arrival",
+        provider: "oidc",
+        externalId: "ext-handoff",
+        createdAt: 1748000000,
+      }, // prettier-ignore
+    ]);
+    await truncateMigratedTables();
+  });
+
+  afterAll(async () => {
+    await truncateMigratedTables();
+  });
+
+  it("names the identity a concurrent login took instead of surfacing 23505", async () => {
+    // Park the import's users INSERT behind an EXCLUSIVE lock; the plain
+    // SELECTs heldIdentities() and the row count use still pass through, so
+    // the pre-scan completes before the contender exists. Commit the login
+    // inside the locking transaction, then let the INSERT reach the index.
+    const outcome = await raceRowLocks<CapturedImport>(
+      "users",
+      1,
+      () => importCapturingWarnings(sourcePath, { force: true }),
+      async (tx) => {
+        await tx.execute(
+          sql`INSERT INTO users (id, username, auth_provider, external_id, created_at, updated_at)
+              VALUES ('u-login-winner', 'first-login', 'oidc', 'ext-handoff', now(), now())`,
+        );
+      },
+    );
+
+    expect(outcome.result).toBeNull();
+    // The named outcome, not the driver's bare 23505. Asserted on `name` so the
+    // teeth check can run this file against unfixed code, where the class does
+    // not exist yet.
+    expect(outcome.error?.name, outcome.error?.message).toBe("IdentityClaimedByLoginError");
+    const error = outcome.error as IdentityClaimedByLoginError;
+    expect(error.identity).toEqual({
+      id: "u-handoff",
+      username: "late-arrival",
+      authProvider: "oidc",
+      externalId: "ext-handoff",
+    });
+    // It names the identity that lost and the login that took it, not the
+    // driver's SQLSTATE.
+    expect(error.message).toContain('oidc identity "ext-handoff"');
+    expect(error.message).toContain("login");
+    expect(error.message).not.toContain("duplicate key value");
+
+    // The import rolled back; only the winning login is in the target.
+    const rows = (await db.execute(sql`SELECT id, external_id FROM users ORDER BY id`)).rows;
+    expect(rows).toEqual([{ id: "u-login-winner", external_id: "ext-handoff" }]);
   });
 });
 

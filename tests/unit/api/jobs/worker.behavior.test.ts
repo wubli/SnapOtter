@@ -59,10 +59,14 @@ async function loadWorker(basePath = "", extraMocks?: () => void) {
   const { IMAGE_EXT_TO_MIME } = await vi.importActual<
     typeof import("../../../../packages/shared/src/image-mime.js")
   >("../../../../packages/shared/src/image-mime.js");
+  const { mimeForExt } = await vi.importActual<
+    typeof import("../../../../packages/shared/src/file-mime.js")
+  >("../../../../packages/shared/src/file-mime.js");
   vi.doMock("@snapotter/shared", () => ({
     ONBOARDING_FIRST_PROCESSED_KEY: "onboarding.firstProcessedAt",
     ...toolErrors,
     IMAGE_EXT_TO_MIME,
+    mimeForExt,
     ANALYTICS_EVENTS: {},
     TOOLS: [],
     // pdf-producer.ts builds its scrub set from COMPRESS_PRESETS at load, and
@@ -128,13 +132,17 @@ async function loadWorker(basePath = "", extraMocks?: () => void) {
     stripInternalPaths: vi.fn((message: string) => message),
   }));
 
-  vi.doMock("../../../../apps/api/src/lib/logger.js", () => ({
-    logger: {
-      error: vi.fn(),
-      info: vi.fn(),
-      warn: vi.fn(),
-    },
-  }));
+  vi.doMock("../../../../apps/api/src/lib/logger.js", () => {
+    const child = { error: vi.fn(), info: vi.fn(), warn: vi.fn() };
+    return {
+      logger: {
+        error: vi.fn(),
+        info: vi.fn(),
+        warn: vi.fn(),
+        child: vi.fn(() => child),
+      },
+    };
+  });
 
   vi.doMock("../../../../apps/api/src/lib/metrics.js", () => ({
     jobDuration: { observe: vi.fn() },
@@ -1285,6 +1293,8 @@ describe("worker result payload behavior", () => {
           status: "failed",
           error: {
             message: "Input file is no longer available. Upload it again.",
+            code: "INPUT_MISSING",
+            httpStatus: 410,
           },
         }),
       );
@@ -1721,6 +1731,51 @@ describe("worker result payload behavior", () => {
       originalSize: 10,
       processedSize: 8,
     });
+  });
+
+  it("carries a job's non-fatal warnings into the client result payload (#5699)", async () => {
+    const { buildLegacyResultPayload } = await loadWorker();
+    const warnings = [
+      "2 resources not fetched (remote access is disabled): https://cdn/a.png, https://cdn/b.css",
+    ];
+
+    expect(
+      buildLegacyResultPayload(
+        {
+          outputRefs: ["outputs/job-3/doc.pdf"],
+          filename: "doc.pdf",
+          contentType: "application/pdf",
+          originalSize: 100,
+          processedSize: 90,
+          warnings,
+        },
+        "job-3",
+      ),
+    ).toEqual({
+      jobId: "job-3",
+      downloadUrl: "/api/v1/download/job-3/doc.pdf",
+      originalSize: 100,
+      processedSize: 90,
+      warnings,
+    });
+  });
+
+  it("omits an empty warnings list from the client result payload (#5699)", async () => {
+    const { buildLegacyResultPayload } = await loadWorker();
+
+    const payload = buildLegacyResultPayload(
+      {
+        outputRefs: ["outputs/job-4/doc.pdf"],
+        filename: "doc.pdf",
+        contentType: "application/pdf",
+        originalSize: 100,
+        processedSize: 90,
+        warnings: [],
+      },
+      "job-4",
+    );
+
+    expect(payload).not.toHaveProperty("warnings");
   });
 
   it("runs a route's direct-only process fn ahead of the tool's pipeline config, with the job id (#4337)", async () => {
@@ -3715,6 +3770,7 @@ describe("processBatchFinalize durable error recovery (#2629)", () => {
             size: 42,
             fileResults: { "0": "a.png" },
             fileNotes: { "0": { resizedTo: "10x10" } },
+            fileErrors: {},
           },
         },
       });
@@ -3924,6 +3980,12 @@ describe("processBatchFinalize durable error recovery (#2629)", () => {
         completedFiles: 2,
         failedFiles: 1,
         errors: [{ filename: "b.png", error: "corrupt at [internal]" }],
+        // The reason for the upload missing from fileResults reaches the
+        // durable result, so the web app can put it on that file's entry
+        // instead of the generic "not found in batch results" (#4199).
+        result: expect.objectContaining({
+          fileErrors: { "1": { error: "corrupt at [internal]" } },
+        }),
       }),
     );
     const partialSidecarCall = objectStorageMocks.putObject.mock.calls.find(
@@ -3934,6 +3996,7 @@ describe("processBatchFinalize durable error recovery (#2629)", () => {
       zipFilename: "batch-resize-batch-pa.zip",
       fileResults: { "0": "a.png" },
       fileNotes: {},
+      fileErrors: { "1": { error: "corrupt at [internal]" } },
       totalFiles: 2,
       completedFiles: 2,
       failedFiles: 1,
@@ -3974,6 +4037,7 @@ describe("processBatchFinalize durable error recovery (#2629)", () => {
       zipFilename: "batch-resize-batch-pa.zip",
       fileResults: { "0": "a.png" },
       fileNotes: {},
+      fileErrors: { "1": { error: "Canceled" } },
       totalFiles: 2,
       completedFiles: 2,
       failedFiles: 1,
@@ -4013,6 +4077,130 @@ describe("processBatchFinalize durable error recovery (#2629)", () => {
         { filename: "", error: "Failed to package batch results" },
       ],
     });
+  });
+
+  it("carries an ingress pre-failure's reason into the durable result alongside the successful uploads (#5737)", async () => {
+    const { Readable } = await import("node:stream");
+    objectStorageMocks.getObjectStream.mockImplementation(async () =>
+      Readable.from(Buffer.from("ok")),
+    );
+    objectStorageMocks.putObject.mockResolvedValue(undefined);
+    objectStorageMocks.putObjectStream.mockResolvedValue(42);
+
+    const { processor, completeBatchJobMock } = await setupSystemProcessor({
+      rowsById: {
+        "batch-ingress-f0": {
+          id: "batch-ingress-f0",
+          status: "completed",
+          inputRefs: ["uploads/batch-ingress-f0/real.png"],
+          outputRefs: ["outputs/batch-ingress-f0/real.png"],
+        },
+      },
+    });
+
+    await processor({
+      id: "batch-ingress",
+      name: "batch-finalize",
+      data: {
+        kind: "batch-finalize",
+        jobId: "batch-ingress",
+        toolId: "resize",
+        userId: null,
+        pool: "system",
+        totalFiles: 2,
+        inputRefs: [],
+        filename: "",
+        settings: {
+          flowChildCount: 1,
+          fileIndexMap: [1],
+          // The zero-byte upload never became a flow child, so its reason and
+          // upload index travel in the finalize settings instead (#5737).
+          preFailureFaults: [{ originalIndex: 0, filename: "empty.png", error: "File is empty" }],
+        },
+      },
+    });
+
+    // Upload 1 succeeded; upload 0's reason rides alongside it so the web app
+    // says "File is empty" instead of "not found in batch results".
+    expect(completeBatchJobMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        jobId: "batch-ingress",
+        result: expect.objectContaining({
+          fileResults: { "1": "real.png" },
+          fileErrors: { "0": { error: "File is empty" } },
+        }),
+      }),
+    );
+    const sidecarCall = objectStorageMocks.putObject.mock.calls.find(
+      ([key]) => key === "outputs/batch-ingress/.result-payload.json",
+    );
+    expect(sidecarCall).toBeDefined();
+    expect(JSON.parse(String(sidecarCall?.[1]))).toEqual(
+      expect.objectContaining({
+        fileResults: { "1": "real.png" },
+        fileErrors: { "0": { error: "File is empty" } },
+      }),
+    );
+  });
+
+  it("carries a mixed batch's per-file failure reason and code into the durable result (#4199)", async () => {
+    const { Readable } = await import("node:stream");
+    objectStorageMocks.getObjectStream.mockImplementation(async () =>
+      Readable.from(Buffer.from("ok")),
+    );
+    objectStorageMocks.putObject.mockResolvedValue(undefined);
+    objectStorageMocks.putObjectStream.mockResolvedValue(42);
+
+    const { processor, completeBatchJobMock } = await setupSystemProcessor({
+      rowsById: {
+        "batch-mixed-f0": {
+          id: "batch-mixed-f0",
+          status: "completed",
+          inputRefs: ["uploads/batch-mixed-f0/text.pdf"],
+          outputRefs: ["outputs/batch-mixed-f0/text.txt"],
+        },
+        "batch-mixed-f1": {
+          id: "batch-mixed-f1",
+          status: "failed",
+          inputRefs: ["uploads/batch-mixed-f1/scan.pdf"],
+          error: {
+            message: "This PDF has no extractable text layer.",
+            code: "NO_TEXT_LAYER",
+            httpStatus: 422,
+          },
+        },
+      },
+    });
+
+    await processor({
+      id: "batch-mixed",
+      name: "batch-finalize",
+      data: {
+        kind: "batch-finalize",
+        jobId: "batch-mixed",
+        toolId: "pdf-to-text",
+        userId: null,
+        pool: "system",
+        totalFiles: 2,
+        inputRefs: [],
+        filename: "",
+        settings: { flowChildCount: 2, fileIndexMap: [0, 1] },
+      },
+    });
+
+    // The scanned file is absent from fileResults; its reason and code ride
+    // alongside it so the web app can put them on that entry and offer OCR.
+    expect(completeBatchJobMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        jobId: "batch-mixed",
+        result: expect.objectContaining({
+          fileResults: { "0": "text.txt" },
+          fileErrors: {
+            "1": { error: "This PDF has no extractable text layer.", code: "NO_TEXT_LAYER" },
+          },
+        }),
+      }),
+    );
   });
 
   it("reconstructs step error, fault code, and cancel state from pipeline-step rows when a pipeline-batch child's terminal DB write rolled back (#3189)", async () => {
@@ -5521,6 +5709,7 @@ describe("contentTypeForFilename (#2703)", () => {
     ["clip.ogv", "video/ogg"],
     ["voice.opus", "audio/opus"],
     ["track.aiff", "audio/aiff"],
+    ["track.aif", "audio/aiff"],
     ["unknown.xyz", "application/octet-stream"],
     ["output", "application/octet-stream"],
     ["pdf", "application/octet-stream"],
@@ -5613,6 +5802,9 @@ describe("timeoutMsFor and executionHint: 'long' worker deadline (#3253)", () =>
     const { IMAGE_EXT_TO_MIME } = await vi.importActual<
       typeof import("../../../../packages/shared/src/image-mime.js")
     >("../../../../packages/shared/src/image-mime.js");
+    const { mimeForExt } = await vi.importActual<
+      typeof import("../../../../packages/shared/src/file-mime.js")
+    >("../../../../packages/shared/src/file-mime.js");
 
     const workerMod = await loadWorker("", () => {
       vi.doMock("@snapotter/shared", () => ({
@@ -5623,6 +5815,7 @@ describe("timeoutMsFor and executionHint: 'long' worker deadline (#3253)", () =>
         toolInputErrorCode,
         hasServerErrorStatus,
         IMAGE_EXT_TO_MIME,
+        mimeForExt,
         ANALYTICS_EVENTS: {},
         TOOLS,
         COMPRESS_PRESETS: [],
@@ -5669,6 +5862,7 @@ describe("timeoutMsFor and executionHint: 'long' worker deadline (#3253)", () =>
         toolInputErrorCode,
         hasServerErrorStatus,
         IMAGE_EXT_TO_MIME,
+        mimeForExt,
         ANALYTICS_EVENTS: {},
         TOOLS: TOOLS.map((t) =>
           t.id === "adjust-colors" ? { ...t, executionHint: "long" as const } : t,
@@ -5706,6 +5900,9 @@ describe("timeoutMsFor and executionHint: 'long' worker deadline (#3253)", () =>
     const { IMAGE_EXT_TO_MIME } = await vi.importActual<
       typeof import("../../../../packages/shared/src/image-mime.js")
     >("../../../../packages/shared/src/image-mime.js");
+    const { mimeForExt } = await vi.importActual<
+      typeof import("../../../../packages/shared/src/file-mime.js")
+    >("../../../../packages/shared/src/file-mime.js");
 
     const processV2Mock = vi.fn(async (ctx: { signal: AbortSignal }) => {
       await new Promise<void>((resolve, reject) => {
@@ -5740,6 +5937,7 @@ describe("timeoutMsFor and executionHint: 'long' worker deadline (#3253)", () =>
           toolInputErrorCode,
           hasServerErrorStatus,
           IMAGE_EXT_TO_MIME,
+          mimeForExt,
           ANALYTICS_EVENTS: {},
           TOOLS,
           COMPRESS_PRESETS: [],
@@ -6148,6 +6346,9 @@ describe("legacy adjust-colors aliases in toolUsedBaseProps (#3386)", () => {
       const { IMAGE_EXT_TO_MIME } = await vi.importActual<
         typeof import("../../../../packages/shared/src/image-mime.js")
       >("../../../../packages/shared/src/image-mime.js");
+      const { mimeForExt } = await vi.importActual<
+        typeof import("../../../../packages/shared/src/file-mime.js")
+      >("../../../../packages/shared/src/file-mime.js");
 
       const processV2Mock = vi.fn();
       const trackEventMock = vi.fn();
@@ -6165,6 +6366,7 @@ describe("legacy adjust-colors aliases in toolUsedBaseProps (#3386)", () => {
           toolInputErrorCode,
           hasServerErrorStatus,
           IMAGE_EXT_TO_MIME,
+          mimeForExt,
           ANALYTICS_EVENTS: { TOOL_USED: "tool_used" },
           TOOLS,
           COMPRESS_PRESETS: [],
@@ -6351,6 +6553,9 @@ describe("tool_used fires once per job across retries (#4450)", () => {
     const { IMAGE_EXT_TO_MIME } = await vi.importActual<
       typeof import("../../../../packages/shared/src/image-mime.js")
     >("../../../../packages/shared/src/image-mime.js");
+    const { mimeForExt } = await vi.importActual<
+      typeof import("../../../../packages/shared/src/file-mime.js")
+    >("../../../../packages/shared/src/file-mime.js");
 
     const processV2Mock = vi.fn();
     const trackEventMock = vi.fn();
@@ -6363,6 +6568,7 @@ describe("tool_used fires once per job across retries (#4450)", () => {
         toolInputErrorCode,
         hasServerErrorStatus,
         IMAGE_EXT_TO_MIME,
+        mimeForExt,
         ANALYTICS_EVENTS: { TOOL_USED: "tool_used" },
         TOOLS,
         COMPRESS_PRESETS: [],
@@ -6540,6 +6746,9 @@ describe("first-processed onboarding marker (#4909)", () => {
     const { IMAGE_EXT_TO_MIME } = await vi.importActual<
       typeof import("../../../../packages/shared/src/image-mime.js")
     >("../../../../packages/shared/src/image-mime.js");
+    const { mimeForExt } = await vi.importActual<
+      typeof import("../../../../packages/shared/src/file-mime.js")
+    >("../../../../packages/shared/src/file-mime.js");
 
     const processV2Mock = vi.fn();
     const trackEventMock = vi.fn();
@@ -6549,6 +6758,7 @@ describe("first-processed onboarding marker (#4909)", () => {
       vi.doMock("@snapotter/shared", () => ({
         ...toolErrors,
         IMAGE_EXT_TO_MIME,
+        mimeForExt,
         ANALYTICS_EVENTS: { TOOL_USED: "tool_used" },
         TOOLS,
         COMPRESS_PRESETS: [],

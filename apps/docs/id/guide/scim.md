@@ -1,8 +1,8 @@
 ---
 description: "Siapkan provisioning SCIM 2.0 untuk menyinkronkan pengguna dan grup dari penyedia identitas Anda ke SnapOtter. Mencakup Okta, Azure AD / Entra ID, dan integrasi kustom."
-i18n_source_hash: 77ea64b4082e
-i18n_provenance: human
-i18n_output_hash: 8528ca5885e0
+i18n_source_hash: 23d21f09c0e0
+i18n_provenance: machine
+i18n_output_hash: 29ec609b2f66
 i18n_hash_version: 2
 ---
 
@@ -112,7 +112,7 @@ Mengembalikan satu pengguna berdasarkan ID pengguna SnapOtter mereka.
 
 `PUT /api/v1/scim/v2/Users/:id`
 
-Mengganti atribut pengguna. Mendukung `userName`, `externalId`, `emails`, dan `active`. Perubahan username diperiksa untuk konflik (409 jika username baru sudah dipakai pengguna lain).
+Mengganti atribut pengguna. Mendukung `userName`, `externalId`, `emails`, dan `active`. Baik `userName` maupun `externalId` diperiksa untuk konflik dengan pengguna SCIM lain. Username yang sudah dipakai pengguna lain mengembalikan 409 dengan `detail: "userName already taken"`; `externalId` yang sudah dipakai pengguna lain mengembalikan 409 dengan `detail: "externalId already assigned to another user"`. Keduanya membawa `scimType: "uniqueness"`.
 
 ### Patch pengguna {#patch-user}
 
@@ -276,7 +276,7 @@ Ketiga endpoint ini tersedia tanpa autentikasi dan menjelaskan kemampuan server 
 
 ### 403 "SCIM provisioning requires an enterprise license with the scim feature" {#_403-scim-provisioning-requires-an-enterprise-license-with-the-scim-feature}
 
-Lisensi Anda tidak menyertakan fitur `scim`, atau tidak ada lisensi yang dikonfigurasi. SCIM memerlukan lisensi paket enterprise. Pastikan `SNAPOTTER_LICENSE_KEY` telah diatur dan lisensi menyertakan fitur `scim`.
+Lisensi Anda tidak menyertakan fitur `scim`, atau tidak ada lisensi yang dikonfigurasi. SCIM memerlukan lisensi paket enterprise. Pastikan [`SNAPOTTER_LICENSE_KEY`](/id/guide/configuration#env-snapotter-license-key) telah diatur dan lisensi menyertakan fitur `scim`.
 
 ### 401 "Bearer token required" {#_401-bearer-token-required}
 
@@ -290,9 +290,11 @@ Format token salah, menggunakan format tidak berversi yang sudah tidak digunakan
 
 Belum ada token SCIM yang dibuat. Gunakan endpoint `POST /api/v1/enterprise/scim/token` untuk membuatnya.
 
-### 409 "User already exists" / "userName already taken" {#_409-user-already-exists-username-already-taken}
+### 409 "User already exists" / "userName already taken" / "externalId already assigned to another user" {#_409-user-already-exists-username-already-taken}
 
-Pengguna dengan username yang sama sudah ada. Ini dapat terjadi ketika IdP mencoba ulang pembuatan yang gagal. Periksa username duplikat di panel admin SnapOtter.
+Pembuatan (`POST`) mengembalikan 409 dengan `detail: "User already exists"` saat username atau `externalId` sudah diprovisioning. Ini biasanya berarti IdP mencoba ulang pembuatan yang sudah berhasil, jadi cari pengguna yang sudah ada sebelum mengirimnya lagi.
+
+Pembaruan (`PUT` atau `PATCH`) menyebutkan field yang bertabrakan. Username yang sudah dipakai pengguna lain mengembalikan 409 dengan `detail: "userName already taken"`; `externalId` yang sudah dipakai pengguna lain mengembalikan 409 dengan `detail: "externalId already assigned to another user"`. Keduanya membawa `scimType: "uniqueness"`. Temukan pengguna yang memegang nilai duplikat di IdP Anda dan ubah atau hapus sebelum mencoba lagi.
 
 ### 429 "SCIM rate limit exceeded" {#_429-scim-rate-limit-exceeded}
 

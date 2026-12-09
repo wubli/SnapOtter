@@ -1,20 +1,20 @@
 ---
 description: "Panduan hardening keamanan untuk SnapOtter. Keamanan container, isolasi jaringan, Docker secrets, deployment Kubernetes, dan artefak kepatuhan."
-i18n_source_hash: 630381c08cde
+i18n_source_hash: 713345eed317
 i18n_provenance: machine
-i18n_output_hash: a494793b6bd6
+i18n_output_hash: feb9d64bb38a
 i18n_hash_version: 2
 ---
 
 # Keamanan & Hardening {#security-hardening}
 
-SnapOtter memproses file sepenuhnya di infrastruktur Anda. Secara default SnapOtter mengirim analitik produk dan laporan crash yang anonim dan tanpa konten untuk membantu meningkatkan proyek. SnapOtter tidak pernah mengirim file, nama file, isi file, output OCR, metadata gambar, atau teks dokumen Anda. Umpan balik opsional hanya dikirim setelah pengguna mengirimkannya, hanya ketika analitik diaktifkan, dan kolom kontak hanya disertakan dengan persetujuan kontak yang eksplisit. Administrator dapat mematikan analitik dan pengumpulan umpan balik dengan satu klik di Settings > System > Privacy, tanpa perlu build ulang. Pemrosesan file selalu berada di dalam container Anda.
+SnapOtter memproses file sepenuhnya di infrastruktur Anda. SnapOtter mengirim analitik produk dan laporan crash yang anonim dan tanpa konten secara default untuk membantu meningkatkan proyek. SnapOtter tidak pernah mengirim file, nama file, isi file, output OCR, metadata gambar, atau teks dokumen Anda. Umpan balik opsional hanya dikirim setelah pengguna mengirimkannya, hanya ketika analitik diaktifkan, dan kolom kontak hanya disertakan dengan persetujuan kontak yang eksplisit. Administrator dapat mematikan analitik dan pengumpulan umpan balik dengan satu klik di Settings > System > Privacy, tanpa perlu build ulang. Pemrosesan file selalu berada di dalam container Anda.
 
 Container berjalan sebagai pengguna non-root khusus (`snapotter`) dengan semua kapabilitas Linux dihapus kecuali set minimum yang diperlukan. Untuk kebijakan pengungkapan kerentanan lengkap dan arsitektur keamanan, lihat [SECURITY.md](https://github.com/snapotter-hq/SnapOtter/blob/main/SECURITY.md) di GitHub.
 
 ## Hardening Container {#container-hardening}
 
-File Compose [CPU](https://github.com/snapotter-hq/SnapOtter/blob/v2.3.0/docker/docker-compose.yml) dan [GPU](https://github.com/snapotter-hq/SnapOtter/blob/v2.3.0/docker/docker-compose-gpu.yml) kanonis adalah sumber kebenaran. Jangan menyalin contoh ringkas ke produksi; deploy file dari tag rilis yang sudah Anda verifikasi.
+File Compose [CPU](https://github.com/snapotter-hq/SnapOtter/blob/v2.4.0/docker/docker-compose.yml) dan [GPU](https://github.com/snapotter-hq/SnapOtter/blob/v2.4.0/docker/docker-compose-gpu.yml) kanonis adalah sumber kebenaran. Jangan menyalin contoh ringkas ke produksi; deploy file dari tag rilis yang sudah Anda verifikasi.
 
 Kedua stack menerapkan kontrol berikut:
 
@@ -28,7 +28,7 @@ Untuk deployment yang menghadap internet, bind port 1349 ke loopback dan akhiri 
 
 ### Mengapa `read_only` Tidak Diatur {#why-read-only-is-not-set}
 
-`read_only: true` tidak diatur karena pemetaan ulang PUID/PGID menulis ke `/etc/passwd` dan `/etc/group` saat startup. Jika Anda menggunakan flag `--user` Docker atau `runAsUser` Kubernetes sebagai ganti PUID/PGID, Anda dapat dengan aman mengaktifkan filesystem root read-only.
+`read_only: true` tidak diatur karena pemetaan ulang [PUID](/id/guide/configuration#env-puid)/[PGID](/id/guide/configuration#env-pgid) menulis ke `/etc/passwd` dan `/etc/group` saat startup. Jika Anda menggunakan flag `--user` Docker atau `runAsUser` Kubernetes sebagai ganti PUID/PGID, Anda dapat dengan aman mengaktifkan filesystem root read-only. Jika Anda mengatur PUID atau PGID ke nilai selain 999 pada root read-only, container berhenti saat startup dengan pesan yang menyatakan hal itu, sebelum mengubah pemilik apa pun yang sudah ada di /data. Image all-in-one juga berjalan dengan root read-only ketika PUID dan PGID tidak diatur, selama /run dan /tmp adalah mount tmpfs dan /run mengizinkan exec, karena s6-overlay memulai supervisornya dari sana.
 
 ## Isolasi Jaringan {#network-isolation}
 
@@ -45,7 +45,7 @@ Lalu lintas keluar lainnya bergantung pada fitur: instalasi bundle/model AI meng
 | Bundle AI diperlukan | Selama instalasi, izinkan HTTPS ke `huggingface.co, *.xethub.hf.co, cdn-lfs.huggingface.co, github.com, objects.githubusercontent.com, storage.googleapis.com, pypi.org, files.pythonhosted.org`; lalu blokir host tersebut |
 | Integrasi eksternal | Izinkan hanya tujuan OIDC/SAML/OTLP/webhook/object-storage yang persis dikonfigurasi administrator |
 
-Arsip bundle dilayani dari penyimpanan Xet milik Hugging Face, yang mentransfer melalui endpoint `*.xethub.hf.co` secara paralel dan membuat unduhan bundle multi-GB menjadi cepat. Jika firewall Anda mengizinkan `huggingface.co` tetapi memblokir `*.xethub.hf.co`, instalasi tetap berhasil tetapi beralih ke unduhan single-stream yang lebih lambat, jadi masukkan host Xet ke allowlist agar tetap di jalur cepat. Instalasi yang sepenuhnya offline dapat melewati semua ini dan menggunakan [Impor Bundle Offline](/id/guide/deployment).
+Arsip bundle dilayani dari penyimpanan Xet milik Hugging Face, yang mentransfer melalui endpoint `*.xethub.hf.co` secara paralel dan membuat unduhan bundle multi-GB menjadi cepat. Jika firewall Anda mengizinkan `huggingface.co` tetapi memblokir `*.xethub.hf.co`, instalasi tetap berhasil tetapi beralih ke unduhan single-stream yang lebih lambat, jadi masukkan host Xet ke allowlist agar tetap di jalur cepat. Instalasi yang sepenuhnya offline dapat melewati semua ini dan menggunakan [Impor Bundle Offline](/id/guide/deployment) sebagai gantinya.
 
 Untuk konfigurasi reverse proxy (Nginx, Traefik, Caddy, Cloudflare Tunnels), lihat [panduan Deployment](/id/guide/deployment#reverse-proxy).
 
@@ -62,7 +62,7 @@ Untuk deployment produksi, hindari memberikan secret sebagai variabel lingkungan
 | `OIDC_CLIENT_SECRET` | `OIDC_CLIENT_SECRET_FILE` |
 | `S3_ACCESS_KEY_ID` | `S3_ACCESS_KEY_ID_FILE` |
 | `S3_SECRET_ACCESS_KEY` | `S3_SECRET_ACCESS_KEY_FILE` |
-| `SNAPOTTER_LICENSE_KEY` | `SNAPOTTER_LICENSE_KEY_FILE` |
+| [`SNAPOTTER_LICENSE_KEY`](/id/guide/configuration#env-snapotter-license-key) | `SNAPOTTER_LICENSE_KEY_FILE` |
 
 **Contoh dengan secret Docker Compose:**
 
@@ -242,7 +242,7 @@ Setiap rilis SnapOtter menyertakan artefak keamanan berikut:
 Unduh manifes release-subject dan verifikasi bahwa manifes itu diatestasi oleh workflow rilis:
 
 ```bash
-gh attestation verify snapotter-v2.3.0-release-subjects.json \
+gh attestation verify snapotter-v2.4.0-release-subjects.json \
   --repo snapotter-hq/SnapOtter \
   --signer-workflow snapotter-hq/SnapOtter/.github/workflows/release.yml
 ```
@@ -253,13 +253,13 @@ Anda juga dapat memindai SBOM yang diunduh atau image secara langsung:
 
 ```bash
 # Scan with Grype using the CycloneDX SBOM
-grype sbom:snapotter-v2.3.0-image-linux-amd64-sbom.cdx.json
+grype sbom:snapotter-v2.4.0-image-linux-amd64-sbom.cdx.json
 
 # Scan with Trivy using the SPDX SBOM
-trivy sbom snapotter-v2.3.0-image-linux-amd64-sbom.spdx.json
+trivy sbom snapotter-v2.4.0-image-linux-amd64-sbom.spdx.json
 
 # Scan the Docker image directly
-trivy image snapotter/snapotter:2.3.0
+trivy image snapotter/snapotter:2.4.0
 ```
 
 ::: info 

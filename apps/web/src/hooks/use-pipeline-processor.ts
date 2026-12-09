@@ -27,6 +27,7 @@ import {
 } from "@/lib/result-notes";
 import { reportRunEndFailure } from "@/lib/run-end-report";
 import { runEndWrites } from "@/lib/run-teardown";
+import { fileTooLargeMessage } from "@/lib/upload-limit";
 import { generateId } from "@/lib/utils";
 import { displayStoredError, useFileStore } from "@/stores/file-store";
 import type { PipelineStep } from "@/stores/pipeline-store";
@@ -49,6 +50,8 @@ interface BatchProgressFrame {
   currentFile?: string;
   /** Terminal frames carry the durable batch result (#750). */
   result?: Record<string, unknown>;
+  /** A failed frame's shared reason, such as ENGINE_UNAVAILABLE (#2207). */
+  code?: string;
 }
 
 export interface PipelineProgress {
@@ -1050,8 +1053,10 @@ export function usePipelineProcessor() {
             }
           } else {
             let message: string;
+            let errorBody: unknown;
             try {
               const body = JSON.parse(xhr.responseText);
+              errorBody = body;
               // The route marks a canceled run structurally (#771); keying on
               // the marker instead of the error text keeps the single and
               // batch paths agreeing on what a cancel looks like.
@@ -1074,7 +1079,7 @@ export function usePipelineProcessor() {
             } catch {
               message = format(t.errors.processingFailedWithStatus, { status: xhr.status });
             }
-            if (xhr.status === 413) message = t.errors.fileTooLarge;
+            if (xhr.status === 413) message = fileTooLargeMessage(t, errorBody);
             failure = message;
           }
 
@@ -1340,11 +1345,11 @@ export function usePipelineProcessor() {
             const entryId = capturedEntryIds[i];
             if (!useFileStore.getState().entries.some((entry) => entry.id === entryId)) continue;
             const processedName = fileResults[String(i)];
-            if (processedName && (skipExtraction || (extracted && extracted[processedName]))) {
+            if (processedName && (skipExtraction || extracted?.[processedName])) {
               let processedUrl = null;
               let processedSize = null;
 
-              if (extracted && extracted[processedName]) {
+              if (extracted?.[processedName]) {
                 const blob = new Blob([extracted[processedName] as BlobPart]);
                 processedUrl = URL.createObjectURL(blob);
                 processedSize = blob.size;
@@ -1714,7 +1719,7 @@ export function usePipelineProcessor() {
                 }
               }
             }
-            if (xhr.status === 413) errorMsg = t.errors.fileTooLarge;
+            if (xhr.status === 413) errorMsg = fileTooLargeMessage(t, parsedJson ? body : null);
             failRun(errorMsg);
           })();
         };

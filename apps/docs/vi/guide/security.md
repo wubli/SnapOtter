@@ -1,8 +1,8 @@
 ---
 description: "Hướng dẫn tăng cường bảo mật cho SnapOtter. Bảo mật container, cô lập mạng, Docker secrets, triển khai Kubernetes và các tài liệu tuân thủ."
-i18n_source_hash: 630381c08cde
+i18n_source_hash: 713345eed317
 i18n_provenance: machine
-i18n_output_hash: d2710e8434af
+i18n_output_hash: 3bd8eb31d2d5
 i18n_hash_version: 2
 ---
 
@@ -14,7 +14,7 @@ Container chạy dưới một người dùng không phải root chuyên dụng 
 
 ## Tăng cường bảo mật container {#container-hardening}
 
-Các tệp Compose chuẩn [CPU](https://github.com/snapotter-hq/SnapOtter/blob/v2.3.0/docker/docker-compose.yml) và [GPU](https://github.com/snapotter-hq/SnapOtter/blob/v2.3.0/docker/docker-compose-gpu.yml) là nguồn tham chiếu chính thức. Đừng sao chép một ví dụ rút gọn vào production; hãy triển khai tệp từ tag bản phát hành mà bạn đã xác minh.
+Các tệp Compose chuẩn [CPU](https://github.com/snapotter-hq/SnapOtter/blob/v2.4.0/docker/docker-compose.yml) và [GPU](https://github.com/snapotter-hq/SnapOtter/blob/v2.4.0/docker/docker-compose-gpu.yml) là nguồn tham chiếu chính thức. Đừng sao chép một ví dụ rút gọn vào production; hãy triển khai tệp từ tag bản phát hành mà bạn đã xác minh.
 
 Cả hai stack đều áp dụng các biện pháp kiểm soát sau:
 
@@ -28,7 +28,7 @@ Với triển khai hướng ra internet, hãy gắn cổng 1349 vào loopback v�
 
 ### Vì sao `read_only` không được đặt {#why-read-only-is-not-set}
 
-`read_only: true` không được đặt vì việc ánh xạ lại PUID/PGID ghi vào `/etc/passwd` và `/etc/group` khi khởi động. Nếu bạn dùng cờ `--user` của Docker hoặc `runAsUser` của Kubernetes thay cho PUID/PGID, bạn có thể bật hệ thống tệp gốc chỉ đọc một cách an toàn.
+`read_only: true` không được đặt vì việc ánh xạ lại [PUID](/vi/guide/configuration#env-puid)/[PGID](/vi/guide/configuration#env-pgid) ghi vào `/etc/passwd` và `/etc/group` khi khởi động. Nếu bạn dùng cờ `--user` của Docker hoặc `runAsUser` của Kubernetes thay cho PUID/PGID, bạn có thể bật hệ thống tệp gốc chỉ đọc một cách an toàn. Nếu bạn đặt PUID hoặc PGID khác 999 trên một root chỉ đọc, container sẽ dừng khi khởi động kèm một thông báo nêu rõ điều đó, trước khi đổi chủ sở hữu của bất kỳ thứ gì đã có trong /data. Image all-in-one cũng chạy được với root chỉ đọc khi PUID và PGID không được đặt, miễn là /run và /tmp là các mount tmpfs và /run cho phép exec, vì s6-overlay khởi động trình giám sát của nó từ đó.
 
 ## Cô lập mạng {#network-isolation}
 
@@ -62,7 +62,7 @@ Với triển khai production, hãy tránh truyền secret dưới dạng biến
 | `OIDC_CLIENT_SECRET` | `OIDC_CLIENT_SECRET_FILE` |
 | `S3_ACCESS_KEY_ID` | `S3_ACCESS_KEY_ID_FILE` |
 | `S3_SECRET_ACCESS_KEY` | `S3_SECRET_ACCESS_KEY_FILE` |
-| `SNAPOTTER_LICENSE_KEY` | `SNAPOTTER_LICENSE_KEY_FILE` |
+| [`SNAPOTTER_LICENSE_KEY`](/vi/guide/configuration#env-snapotter-license-key) | `SNAPOTTER_LICENSE_KEY_FILE` |
 
 **Ví dụ với Docker Compose secrets:**
 
@@ -242,7 +242,7 @@ Mỗi bản phát hành SnapOtter bao gồm các tài liệu bảo mật sau:
 Tải manifest chủ thể bản phát hành và xác minh rằng nó đã được workflow phát hành attest:
 
 ```bash
-gh attestation verify snapotter-v2.3.0-release-subjects.json \
+gh attestation verify snapotter-v2.4.0-release-subjects.json \
   --repo snapotter-hq/SnapOtter \
   --signer-workflow snapotter-hq/SnapOtter/.github/workflows/release.yml
 ```
@@ -253,13 +253,13 @@ Bạn cũng có thể quét trực tiếp một SBOM đã tải hoặc image:
 
 ```bash
 # Scan with Grype using the CycloneDX SBOM
-grype sbom:snapotter-v2.3.0-image-linux-amd64-sbom.cdx.json
+grype sbom:snapotter-v2.4.0-image-linux-amd64-sbom.cdx.json
 
 # Scan with Trivy using the SPDX SBOM
-trivy sbom snapotter-v2.3.0-image-linux-amd64-sbom.spdx.json
+trivy sbom snapotter-v2.4.0-image-linux-amd64-sbom.spdx.json
 
 # Scan the Docker image directly
-trivy image snapotter/snapotter:2.3.0
+trivy image snapotter/snapotter:2.4.0
 ```
 
 ::: info 

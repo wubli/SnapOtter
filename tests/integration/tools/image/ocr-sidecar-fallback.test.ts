@@ -10,6 +10,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { fixtureDir, fixtures, readFixture } from "../../../fixtures/index.js";
+import { expectOutcome } from "../../../helpers/response-oracle.js";
 import { waitForAcceptedJobOrCancel } from "../../settle-job.js";
 import {
   buildTestApp,
@@ -267,7 +268,7 @@ describe("ocr tier execution coverage", () => {
 
     const res = await postOcr({ quality: "balanced", language: "en" });
 
-    expect(res.statusCode).toBe(501);
+    expect(res.statusCode).toBe(409);
     expect(mocks.extractText).not.toHaveBeenCalled();
 
     const json = JSON.parse(res.body);
@@ -354,7 +355,7 @@ describe("ocr tier execution coverage", () => {
 
     const res = await postOcr({ language: "ko" });
 
-    expect(res.statusCode).toBe(501);
+    expect(res.statusCode).toBe(409);
     expect(mocks.extractText).not.toHaveBeenCalled();
     expect(JSON.parse(res.body)).toMatchObject({
       code: "FEATURE_NOT_INSTALLED",
@@ -491,7 +492,7 @@ describe("ocr tier execution coverage", () => {
       { name: field, content: value },
     ]);
 
-    expect([400, 422]).toContain(res.statusCode);
+    expectOutcome(res, [400, 422]);
     expect(res.body).toMatch(/40,000,000|pixel safety limit/i);
     expect(mocks.extractText).not.toHaveBeenCalled();
   });

@@ -99,6 +99,23 @@ describe("buildMinimalEnv - env passthrough", () => {
     expect(env?.SNAPOTTER_GPU).toBe("1");
   });
 
+  it.each(["0", "false", "no", " 0 ", "FALSE "])(
+    "canonicalizes SNAPOTTER_GPU=%j to 0 for Python (#4501)",
+    async (value) => {
+      process.env.SNAPOTTER_GPU = value;
+
+      const mock = createMockProcess();
+      vi.mocked(spawn).mockReturnValue(mock.process);
+
+      const promise = runPythonWithProgress("test.py", []);
+      mock.stdout.emit("data", Buffer.from('{"ok": true}\n'));
+      mock.emitEvent("close", 0, null);
+      await promise;
+
+      expect(getSpawnEnv()?.SNAPOTTER_GPU).toBe("0");
+    },
+  );
+
   it("passes MODELS_PATH to Python subprocess", async () => {
     process.env.MODELS_PATH = "/data/ai/models";
 
@@ -508,5 +525,134 @@ print("TORCH_ARCH_1163_OK")
     );
     expect(res.status, res.stderr).toBe(0);
     expect(res.stdout).toContain("TORCH_ARCH_1163_OK");
+  });
+});
+
+describe.skipIf(!hasPython)("gpu nvidia wheel CUDA libraries (issue #4924)", () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const pyDir = resolve(here, "../../../packages/ai/python");
+
+  it("loads wheel cuDNN by path only when the loader cannot resolve it", () => {
+    const res = spawnSync(
+      pythonBin as string,
+      [
+        "-c",
+        `
+import ctypes, importlib.util, os, sys, tempfile, types
+
+sys.path.insert(0, ${JSON.stringify(pyDir)})
+import gpu
+
+root = tempfile.mkdtemp()
+for rel in (
+    "cudnn/lib/libcudnn.so.9",
+    "cudnn/lib/libcudnn_adv.so.9",
+    "cublas/lib/libcublas.so.12",
+    "cublas/lib/libcublasLt.so.12",
+    "cuda_runtime/lib/libcudart.so.12",
+    "cuda_nvrtc/lib/libnvrtc.so.12",
+):
+    path = os.path.join(root, rel)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    open(path, "wb").close()
+
+spec = types.SimpleNamespace(submodule_search_locations=[root])
+importlib.util.find_spec = lambda name: spec
+
+names = [os.path.basename(p) for p in gpu._wheel_cuda_library_paths()]
+assert names == [
+    "libcudart.so.12",
+    "libcublasLt.so.12",
+    "libcublas.so.12",
+    "libcudnn_adv.so.9",
+    "libcudnn.so.9",
+], names
+
+calls = []
+
+def fake_cdll(name, mode=ctypes.DEFAULT_MODE):
+    calls.append((name, mode))
+    # System CUDA resolves cudart and cublas by name; cuDNN is wheel-only.
+    if name in ("libcudart.so.12", "libcublasLt.so.12", "libcublas.so.12") or os.path.isabs(name):
+        return object()
+    raise OSError(name + ": cannot open shared object file")
+
+ctypes.CDLL = fake_cdll
+gpu.preload_wheel_cuda_libraries.cache_clear()
+loaded = gpu.preload_wheel_cuda_libraries()
+assert loaded == ("libcudnn_adv.so.9", "libcudnn.so.9"), loaded
+abs_calls = [c for c in calls if os.path.isabs(c[0])]
+assert [os.path.basename(c[0]) for c in abs_calls] == ["libcudnn_adv.so.9", "libcudnn.so.9"], calls
+assert all(mode == ctypes.RTLD_GLOBAL for _, mode in abs_calls), abs_calls
+
+# gpu_available() can be answered by torch alone, so onnx_providers() has to
+# preload on its own.
+sys.modules["onnxruntime"] = types.SimpleNamespace(
+    get_available_providers=lambda: ["CUDAExecutionProvider", "CPUExecutionProvider"]
+)
+gpu.gpu_available = lambda: True
+seen = []
+gpu.preload_wheel_cuda_libraries = lambda: seen.append(1)
+providers, device = gpu.onnx_providers()
+assert device == "cuda" and seen == [1], (device, seen)
+
+print("WHEEL_CUDA_4924_OK")
+`,
+      ],
+      { encoding: "utf8", timeout: 30_000 },
+    );
+    expect(res.status, res.stderr).toBe(0);
+    expect(res.stdout).toContain("WHEEL_CUDA_4924_OK");
+  });
+});
+
+describe.skipIf(!hasPython)("GPU env override parse (#4501)", () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const pyDir = resolve(here, "../../../packages/ai/python");
+
+  it("turns the GPU off for the same SNAPOTTER_GPU and CUDA_VISIBLE_DEVICES values as Node", () => {
+    const script = `
+import os, sys
+sys.path.insert(0, ${JSON.stringify(pyDir)})
+import gpu, session_cache
+
+# Make the enabled case unambiguous without depending on a real GPU.
+session_cache._total_vram_bytes = lambda: 8 * 1024**3
+
+def check(disabled, gpu_val=None, visible=None):
+    for key in ("SNAPOTTER_GPU", "CUDA_VISIBLE_DEVICES"):
+        os.environ.pop(key, None)
+    if gpu_val is not None:
+        os.environ["SNAPOTTER_GPU"] = gpu_val
+    if visible is not None:
+        os.environ["CUDA_VISIBLE_DEVICES"] = visible
+    got = gpu.gpu_disabled_by_env()
+    assert got is disabled, (gpu_val, visible, got, disabled)
+    session_cache._auto_budget_cache = None
+    budget = session_cache._auto_budget()
+    assert (budget == 0) is disabled, (gpu_val, visible, budget)
+
+for value in ("0", "false", "no", " 0 ", "0 ", " FALSE ", " No "):
+    check(True, gpu_val=value)
+for value in ("", " ", "-1", "none", " NONE "):
+    check(True, visible=value)
+for value in ("1", "true", "yes", "", "  "):
+    check(False, gpu_val=value)
+for value in ("0", "0,1", "GPU-4d3c", " 2 "):
+    check(False, visible=value)
+check(False)
+
+print("ENV_OVERRIDE_4501_OK")
+`;
+    const env: NodeJS.ProcessEnv = { ...process.env };
+    delete env.SNAPOTTER_GPU;
+    delete env.CUDA_VISIBLE_DEVICES;
+    const res = spawnSync(pythonBin as string, ["-c", script], {
+      encoding: "utf8",
+      timeout: 15_000,
+      env,
+    });
+    expect(res.status, res.stderr).toBe(0);
+    expect(res.stdout).toContain("ENV_OVERRIDE_4501_OK");
   });
 });

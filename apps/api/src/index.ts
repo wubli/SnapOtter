@@ -4,9 +4,14 @@ import cookie from "@fastify/cookie";
 import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
 import { trace } from "@opentelemetry/api";
-import { enableLazyAiDispatcher, getDispatcherStatus, isGpuAvailable } from "@snapotter/ai";
+import {
+  enableLazyAiDispatcher,
+  enableLazyDocsDispatcher,
+  getDispatcherStatus,
+  isGpuAvailable,
+} from "@snapotter/ai";
 import { configureSharpConcurrency } from "@snapotter/image-engine";
-import { APP_VERSION, SafeError } from "@snapotter/shared";
+import { APP_VERSION, gpuDisabledByEnv, SafeError } from "@snapotter/shared";
 import { eq, sql } from "drizzle-orm";
 import Fastify from "fastify";
 import sharp from "sharp";
@@ -37,9 +42,14 @@ import { routeAiLogsToPino } from "./lib/ai-log-sink.js";
 import { initAnalytics, shutdownAnalytics } from "./lib/analytics.js";
 import { stripBasePath } from "./lib/base-path.js";
 import { shouldRunStartupCleanup } from "./lib/cleanup.js";
+import { ensureCookieSecret } from "./lib/cookie-secret.js";
 import { buildCsp } from "./lib/csp.js";
 import { isEnterpriseFeatureEnabled } from "./lib/enterprise-feature.js";
-import { resolveWorkerThreads, warnIfExternalUrlCanonicalized } from "./lib/env.js";
+import {
+  resolveWorkerThreads,
+  warnIfDefaultLocaleUnsupported,
+  warnIfExternalUrlCanonicalized,
+} from "./lib/env.js";
 import { setSentryInstanceTag } from "./lib/error-report.js";
 import {
   acquireInstallLock,
@@ -62,9 +72,10 @@ import { logger } from "./lib/logger.js";
 import { requestDuration } from "./lib/metrics.js";
 import { purgeOcrRuntimeDownloads, runOcrRuntimeMaintenance } from "./lib/ocr-runtime-install.js";
 import { posthogProxyEnabled } from "./lib/posthog-proxy.js";
+import { rateLimitMax } from "./lib/rate-limit-max.js";
 import { redactUrl } from "./lib/redact-url.js";
 import { requestsInFlight, trackRequestsInFlight } from "./lib/requests-in-flight.js";
-import { classifyAnalyticsConsentOrigin, ensureDefaultSettings } from "./lib/settings-helpers.js";
+import { ensureDefaultSettings } from "./lib/settings-helpers.js";
 import { assertStorageWritable } from "./lib/storage-writable.js";
 import { gatherSystemProperties } from "./lib/system-info.js";
 import { parseTrustProxy } from "./lib/trust-proxy.js";
@@ -237,22 +248,6 @@ try {
   });
 }
 
-// Decide, once, whether this database held an instance before the first-run
-// analytics consent prompt existed (#4910). It has to run after the 1.x import
-// (imported data counts as an upgrade) and before any other boot write, so the
-// rows it looks at can only have come from an earlier release. It must stay
-// fatal: carrying on without the marker would let this boot seed users and
-// settings, and the next boot would then read a fresh install as an upgrade.
-try {
-  await classifyAnalyticsConsentOrigin();
-} catch (err) {
-  console.error(
-    "FATAL: Could not record whether this is a new install, which decides whether analytics needs the admin's consent. Check the database connection.",
-  );
-  console.error(err);
-  process.exit(1);
-}
-
 // Seed built-in roles (admin, editor, user) that legacy SQLite migrations
 // inserted via data statements.  The pg baseline is DDL-only, so roles are
 // seeded here at boot time.  onConflictDoNothing makes this idempotent.
@@ -279,17 +274,7 @@ await setSentryInstanceTag(await ensureInstanceId(env.SNAPOTTER_INSTANCE_ID));
 await ensureDefaultSettings();
 
 if (!env.COOKIE_SECRET) {
-  const [existing] = await db
-    .select()
-    .from(schema.settings)
-    .where(eq(schema.settings.key, "cookie_secret"));
-  if (existing) {
-    (env as Record<string, unknown>).COOKIE_SECRET = existing.value;
-  } else {
-    const generated = randomUUID() + randomUUID();
-    await db.insert(schema.settings).values({ key: "cookie_secret", value: generated });
-    (env as Record<string, unknown>).COOKIE_SECRET = generated;
-  }
+  (env as Record<string, unknown>).COOKIE_SECRET = await ensureCookieSecret();
 }
 
 await initAnalytics();
@@ -399,6 +384,10 @@ const app = Fastify({
 app.server.requestTimeout = 30 * 60 * 1000;
 app.server.headersTimeout = 60 * 1000;
 
+// A cosmetic default language must not take the instance down over a typo.
+// Env parsing already resolved it to `en`; this makes the typo visible (#4265).
+warnIfDefaultLocaleUnsupported(app.log, process.env);
+
 // First, so a request refused by a later hook is counted and released too.
 trackRequestsInFlight(app);
 const idleAdmission = env.SNAPOTTER_IDLE_TOKEN_FILE ? new IdleAdmission() : undefined;
@@ -466,9 +455,8 @@ app.addHook("onResponse", (request, reply, done) => {
 });
 
 // Always register rate-limit plugin so per-route limits (login brute-force protection) work.
-// max=0 means "unlimited" (50k/min) -- @fastify/rate-limit treats literal 0 as "block all".
 await app.register(rateLimit, {
-  max: env.RATE_LIMIT_PER_MIN > 0 ? env.RATE_LIMIT_PER_MIN : 50_000,
+  max: rateLimitMax(env.RATE_LIMIT_PER_MIN),
   timeWindow: "1 minute",
   allowList: (request) => !request.url.startsWith("/api/"),
 });
@@ -806,10 +794,13 @@ try {
     idleListener = await listenForIdleControl(env.SNAPOTTER_IDLE_TOKEN_FILE, controller);
   }
 
-  // The AI sidecar is not started here: it spawns on the first AI request and
-  // exits after AI_SIDECAR_IDLE_TIMEOUT, so an idle server holds no Python process.
+  // The AI and docs sidecars are not started here: each spawns on its first
+  // request and exits after AI_SIDECAR_IDLE_TIMEOUT, so an idle server holds no
+  // Python process. A remote AI provider never needs the AI sidecar; the docs
+  // sidecar runs from the image's baked venv and stays available.
   if (env.AI_PROVIDER !== "openai") enableLazyAiDispatcher();
-  const gpuLine = gpuBootLine(gatherSystemProperties().gpu_present);
+  enableLazyDocsDispatcher();
+  const gpuLine = gpuBootLine(gatherSystemProperties().gpu_present, gpuDisabledByEnv(process.env));
   // One entry per line: pino escapes newlines, so a joined banner would print
   // as a single unreadable JSON string.
   for (const line of [

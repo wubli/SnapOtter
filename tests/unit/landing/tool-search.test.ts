@@ -1,4 +1,4 @@
-import { CATEGORIES, en, TOOLS, toolSection } from "@snapotter/shared";
+import { CATEGORIES, en, loadTranslations, TOOLS, toolSection } from "@snapotter/shared";
 import { describe, expect, it } from "vitest";
 import {
   buildToolRequestDiscussionUrl,
@@ -162,6 +162,19 @@ const realTools: ToolSearchItem[] = TOOLS.map((tool) => {
     workflowAliases: [],
   };
 });
+
+async function localizedRealTools(locale: string): Promise<ToolSearchItem[]> {
+  const dict = await loadTranslations(locale);
+  const toolStrings =
+    (dict as unknown as { tools?: Record<string, { name?: string; description?: string }> })
+      .tools ?? {};
+  return realTools.map((tool) => ({
+    ...tool,
+    name: toolStrings[tool.id]?.name ?? tool.name,
+    description: toolStrings[tool.id]?.description ?? tool.description,
+    englishName: tool.name,
+  }));
+}
 
 const genericConverterIds = ["convert", "convert-audio", "convert-video", "convert-spreadsheet"];
 const pdfConversionIds = new Set([
@@ -354,6 +367,41 @@ describe("landing searchTools with real catalog metadata", () => {
     }
   });
 
+  // #5191: "change" and "format" counted as words the tool had to contain, so
+  // these phrases found nothing while "convert" found the converter. A bare
+  // format word ranks that format's presets above the generic converter (as
+  // "convert png" does), so the ttf rows expect the top ttf preset (#5282).
+  it.each([
+    ["change format yaml", "convert yaml", "yaml-json"],
+    ["convert ttf", "convert ttf", "ttf-to-woff2"],
+    ["change format ttf", "convert ttf", "ttf-to-woff2"],
+    ["change file type xml", "convert xml", "json-xml"],
+    ["format converter ttf", "convert ttf", "ttf-to-woff2"],
+    ["Change File Type png to jpg", "convert png to jpg", "png-to-jpg"],
+    ["change-format jpg -> png", "convert jpg -> png", "jpg-to-png"],
+    ["change format", "convert", "convert"],
+    ["format converter", "convert", "convert"],
+  ])("ranks %j like %j", (query, convertQuery, id) => {
+    const ids = (q: string) =>
+      searchTools(realTools, { query: q, modality: "all", limit: 5 }).results.map(
+        (entry) => entry.item.id,
+      );
+    const result = searchTools(realTools, { query, modality: "all", limit: 5 });
+
+    expect(result.results[0]?.item.id).toBe(id);
+    expect(result.hasConfidentMatch).toBe(true);
+    expect(ids(query)).toEqual(ids(convertQuery));
+  });
+
+  it("does not read a bare format json as a conversion", () => {
+    const ids = (q: string) =>
+      searchTools(realTools, { query: q, modality: "all", limit: 5 }).results.map(
+        (entry) => entry.item.id,
+      );
+
+    expect(ids("format json")).not.toEqual(ids("convert json"));
+  });
+
   // #1326: the five compress-image-to-N-kb presets repeat "compress" across
   // name, keywords and description, and every repeat added to the score, so a
   // bare "compress" ranked all five above the tool people mean.
@@ -373,6 +421,105 @@ describe("landing searchTools with real catalog metadata", () => {
   ])("a sized query %j still leads with %s", (query, id) => {
     const result = searchTools(realTools, { query, modality: "all", limit: 8 });
     expect(result.results[0]?.item.id).toBe(id);
+  });
+
+  // #1363: the exact-keyword bonus compares the query against the translated
+  // name, but keywords stay English, so on a translated page the two never
+  // lined up and a bare "compress" left every compress tool tied. The name
+  // check falls back to the English name, so the ranking matches English.
+  it.each(["en", "de", "ja", "fr", "es"])(
+    'a bare "compress" leads with the base tool on the %s page',
+    async (locale) => {
+      const result = searchTools(await localizedRealTools(locale), {
+        query: "compress",
+        modality: "all",
+        limit: 8,
+      });
+      expect(result.results[0]?.item.id).toBe("compress");
+    },
+  );
+
+  // #5796: a bare word in the page's own language never equals an English
+  // keyword either, so the bonus could not fire and the five image presets tied
+  // with the base tool. The per-locale verb tables canonicalize it first.
+  it.each([
+    ["en", "compress"],
+    ["de", "komprimieren"],
+    ["ja", "圧縮"],
+    ["fr", "compresser"],
+    ["es", "comprimir"],
+  ])(
+    'a native "compress" search leads with the base tool on the %s page',
+    async (locale, query) => {
+      const result = searchTools(await localizedRealTools(locale), {
+        query,
+        modality: "all",
+        limit: 8,
+        locale,
+      });
+      const [top, runnerUp] = result.results;
+      expect(top?.item.id).toBe("compress");
+      // The exact-keyword bonus, not the alphabetical tiebreak: the base tool has
+      // to clear the presets by more than the phrase scores can explain.
+      expect(top?.score).toBeGreaterThan((runnerUp?.score ?? 0) + 50);
+    },
+  );
+
+  it.each([
+    ["50 kb komprimieren", "de"],
+    ["50 kb 圧縮", "ja"],
+    ["50 kb compresser", "fr"],
+    ["50 kb comprimir", "es"],
+  ])(
+    "a sized native query %j still leads with its preset on the %s page",
+    async (query, locale) => {
+      const result = searchTools(await localizedRealTools(locale), {
+        query,
+        modality: "all",
+        limit: 8,
+        locale,
+      });
+      expect(result.results[0]?.item.id).toBe("compress-image-to-50kb");
+    },
+  );
+
+  it.each([
+    ["compress to 50kb", "compress-image-to-50kb"],
+    ["compress image to 50kb", "compress-image-to-50kb"],
+  ])("a sized query %j still leads with %s on a translated page", async (query, id) => {
+    const result = searchTools(await localizedRealTools("de"), {
+      query,
+      modality: "all",
+      limit: 8,
+    });
+    expect(result.results[0]?.item.id).toBe(id);
+  });
+
+  // #1365: the same five presets also repeat "image", so a bare modality word
+  // ranked all of them above the general image tools. A bare word asks for the
+  // general tools; the sized variants only lead a sized query.
+  it.each([
+    ["image", "convert"],
+    ["picture", "convert"],
+  ])("a bare modality word %j leads with %s", (query, id) => {
+    const result = searchTools(realTools, { query, modality: "all", limit: 8 });
+    expect(result.results[0]?.item.id).toBe(id);
+  });
+
+  it("keeps every size preset out of the top five for a bare image query", () => {
+    const ids = searchTools(realTools, { query: "image", modality: "all", limit: 5 }).results.map(
+      (result) => result.item.id,
+    );
+    expect(ids.filter((id) => id.startsWith("compress-image-to-"))).toEqual([]);
+  });
+
+  it("still leads with a size preset when the query names one", () => {
+    const result = searchTools(realTools, {
+      query: "compress image to 50kb",
+      modality: "all",
+      limit: 8,
+    });
+    expect(result.results[0]?.item.id).toBe("compress-image-to-50kb");
   });
 
   it("does not let a related keyword outrank the tool the word names", () => {
@@ -749,6 +896,59 @@ describe("landing searchTools with real catalog metadata", () => {
       ["shrink pdf", "compress-pdf"],
     ])("still finds an alias match: %j keeps %s", (query, id) => {
       expect(ids(search(query).results)).toContain(id);
+    });
+
+    // #5190: "files" was a required word no tool has, and a reordered query
+    // ("pdf merge") only earned token points.
+    it.each([
+      ["merge pdf", "merge-pdf"],
+      ["merge pdf files", "merge-pdf"],
+      ["merge pdfs", "merge-pdf"],
+      ["pdf merge", "merge-pdf"],
+      ["pdf files merge", "merge-pdf"],
+      ["pdf compress", "compress-pdf"],
+      ["videos merge", "merge-videos"],
+      ["csv merge", "merge-csvs"],
+    ])("ranks the named tool first in any word order: %j leads with %s", (query, id) => {
+      const result = search(query);
+      expect(ids(result.results)[0]).toBe(id);
+      expect(result.hasConfidentMatch).toBe(true);
+    });
+
+    // #5028: an alias only kept the tool in the list; it has to rank it too, or
+    // ToolGrid shows the request prompt instead of the tool.
+    it.each([
+      ["combine pdf", "merge-pdf"],
+      ["join pdf", "merge-pdf"],
+      ["join pdf files", "merge-pdf"],
+      ["pdf join", "merge-pdf"],
+      ["merge pdf", "merge-pdf"],
+      ["shrink pdf", "compress-pdf"],
+      ["black out pdf", "redact-pdf"],
+    ])("ranks the alias target first: %j leads with %s", (query, id) => {
+      const result = search(query);
+      expect(ids(result.results)[0]).toBe(id);
+      expect(result.hasConfidentMatch).toBe(true);
+    });
+
+    it("scores a tool's id in typed order above the same words reordered", () => {
+      const mergePdf = realTools.find((tool) => tool.id === "merge-pdf");
+      if (!mergePdf) throw new Error("Missing merge-pdf");
+      expect(scoreTool("merge pdf", mergePdf).score).toBeGreaterThan(
+        scoreTool("pdf merge", mergePdf).score,
+      );
+    });
+
+    it("does not lift a conversion preset for the reverse direction", () => {
+      expect(ids(search("png to jpg").results)).not.toContain("jpg-to-png");
+    });
+
+    it("does not swap aliases into a conversion query", () => {
+      // "batch convert log" as "multiple files convert log" pulled in every
+      // merge tool, none of which converts anything.
+      const result = search("batch convert log");
+      expect(ids(result.results)).toEqual([]);
+      expect(ids(result.related)).toEqual([]);
     });
 
     it("keeps a converter that names the format only in acceptedInputs", () => {

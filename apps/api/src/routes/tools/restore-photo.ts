@@ -23,6 +23,7 @@ import {
 } from "../../jobs/types.js";
 import { assertSingleFrameFor } from "../../lib/animated-image.js";
 import { autoOrient } from "../../lib/auto-orient.js";
+import { clientDisconnectSignal, dropIfClientGone } from "../../lib/client-disconnect-signal.js";
 import { formatZodErrors, stripInternalPaths } from "../../lib/errors.js";
 import { isToolInstalled } from "../../lib/feature-status.js";
 import { validateImageBuffer } from "../../lib/file-validation.js";
@@ -132,17 +133,6 @@ export function registerRestorePhoto(app: FastifyInstance) {
   app.post(
     "/api/v1/tools/image/restore-photo",
     async (request: FastifyRequest, reply: FastifyReply) => {
-      if (!isToolInstalled("restore-photo")) {
-        const bundle = getBundleForTool("restore-photo");
-        return reply.status(501).send({
-          error: "Feature not installed",
-          code: "FEATURE_NOT_INSTALLED",
-          feature: "photo-restoration",
-          featureName: bundle?.name ?? "Photo Restoration",
-          estimatedSize: bundle?.estimatedSize ?? "unknown",
-        });
-      }
-
       const userId = getAuthUser(request)?.id ?? null;
       const jobId = randomUUID();
       let fileBuffer: Buffer | null = null;
@@ -229,11 +219,22 @@ export function registerRestorePhoto(app: FastifyInstance) {
           return reply.status(400).send({ error: "Settings must be valid JSON" });
         }
 
+        if (!isToolInstalled("restore-photo")) {
+          const bundle = getBundleForTool("restore-photo");
+          return reply.status(409).send({
+            error: "Feature not installed",
+            code: "FEATURE_NOT_INSTALLED",
+            feature: "photo-restoration",
+            featureName: bundle?.name ?? "Photo Restoration",
+            estimatedSize: bundle?.estimatedSize ?? "unknown",
+          });
+        }
+
         try {
           const prepared = await prepareRouteImage(fileBuffer, filename, validation.format, {
             log: request.log,
+            signal: clientDisconnectSignal(reply),
             rewriteFilenameToPng: true,
-            rasterizeSvg: true,
           });
           fileBuffer = prepared.buffer;
           filename = prepared.filename;
@@ -260,6 +261,7 @@ export function registerRestorePhoto(app: FastifyInstance) {
             }
           }
         } catch (rawErr) {
+          if (dropIfClientGone(request, reply, rawErr, "restore-photo")) return reply;
           const err = normalizeOperationalWriteError(rawErr);
           if (err instanceof InputValidationError) {
             return reply.status(400).send({ error: err.message });

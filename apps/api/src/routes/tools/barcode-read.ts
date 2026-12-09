@@ -14,6 +14,7 @@ import { validateImageBuffer } from "../../lib/file-validation.js";
 import { sanitizeFilename } from "../../lib/filename.js";
 import {
   asDecoderOutOfMemory,
+  cliDecodeFailureDetails,
   DecoderOutOfMemoryError,
   decodeToSharpCompat,
   isDecoderUnavailable,
@@ -22,9 +23,15 @@ import {
 } from "../../lib/format-decoders.js";
 import { decodeHeic } from "../../lib/heic-converter.js";
 import { imageSizeLimitError } from "../../lib/image-error.js";
+import { renderSanitizedSvgOrReply } from "../../lib/image-input-prep.js";
 import { multipartFailure } from "../../lib/multipart-parts.js";
 import { normalizeOperationalWriteError, putObject } from "../../lib/object-storage.js";
-import { decompressSvgz, isSvgClientError, sanitizeSvg } from "../../lib/svg-sanitize.js";
+import {
+  decompressSvgz,
+  isSvgClientError,
+  sanitizeSvg,
+  svgClientErrorFields,
+} from "../../lib/svg-sanitize.js";
 
 /**
  * Hand zxing-wasm the packaged binary. Also how the route resets a failed
@@ -265,9 +272,7 @@ export function registerBarcodeRead(app: FastifyInstance) {
             request.log?.warn({ err: decodeErr, toolId: "barcode-read" }, "Decode failed");
             return reply.status(422).send({
               error: `Failed to decode ${validation.format.toUpperCase()} file`,
-              details: stripInternalPaths(
-                decodeErr instanceof Error ? decodeErr.message : String(decodeErr),
-              ),
+              details: cliDecodeFailureDetails(decodeErr, rawProbeErr),
             });
           }
         }
@@ -282,10 +287,14 @@ export function registerBarcodeRead(app: FastifyInstance) {
           if (isSvgClientError(err)) {
             return reply.status(400).send({
               error: err instanceof Error ? err.message : "Invalid SVG",
+              ...svgClientErrorFields(err),
             });
           }
           throw asDecoderOutOfMemory(err);
         }
+        const rendered = await renderSanitizedSvgOrReply(fileBuffer, reply);
+        if (!rendered) return reply;
+        fileBuffer = rendered;
       }
 
       let storing = false;

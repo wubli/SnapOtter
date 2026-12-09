@@ -1,5 +1,11 @@
 import { extname } from "node:path";
-import { hasServerErrorStatus, isSafeMessageError } from "@snapotter/shared";
+import {
+  CAMERA_RAW_INPUTS,
+  hasServerErrorStatus,
+  isSafeMessageError,
+  isToolInputError,
+  toolInputErrorCode,
+} from "@snapotter/shared";
 import type { FastifyBaseLogger } from "fastify";
 import sharp from "sharp";
 import { autoOrient } from "../lib/auto-orient.js";
@@ -7,6 +13,7 @@ import { stripInternalPaths } from "../lib/errors.js";
 import { validateImageBuffer } from "../lib/file-validation.js";
 import {
   asDecoderOutOfMemory,
+  cliDecodeFailureDetails,
   DecoderOutOfMemoryError,
   decodeAnyFormat,
   decodeToSharpCompat,
@@ -17,8 +24,79 @@ import {
 import { decodeHeic } from "../lib/heic-converter.js";
 import { logger } from "../lib/logger.js";
 import { normalizeOperationalWriteError } from "../lib/object-storage.js";
-import { decompressSvgz, isSvgClientError, sanitizeSvg } from "../lib/svg-sanitize.js";
+import { type RenderSvgOptions, renderSvgToPng } from "../lib/svg-render.js";
+import {
+  decompressSvgz,
+  isSvgClientError,
+  sanitizeSvg,
+  svgClientErrorFields,
+} from "../lib/svg-sanitize.js";
 import { type InputHandler, InputValidationError, type PreparedInput } from "./contract.js";
+
+/**
+ * The source extensions the validator's decoded format could arrive under.
+ * Sharp folds extension families into one name: jpeg covers .jpg and .jpeg,
+ * heif covers .heic, .heif and .hif, and every camera RAW is "raw".
+ */
+const IMAGE_FORMAT_EXTENSIONS: Record<string, readonly string[]> = {
+  avif: [".avif"],
+  bmp: [".bmp"],
+  cur: [".cur"],
+  dds: [".dds"],
+  dpx: [".dpx"],
+  eps: [".eps"],
+  exr: [".exr"],
+  fits: [".fits"],
+  gif: [".gif"],
+  hdr: [".hdr"],
+  heif: [".heic", ".heif", ".hif"],
+  ico: [".ico"],
+  jp2: [".jp2"],
+  jpeg: [".jpg", ".jpeg"],
+  jxl: [".jxl"],
+  pbm: [".pbm"],
+  pfm: [".pfm"],
+  pgm: [".pgm"],
+  png: [".png"],
+  ppm: [".ppm"],
+  psd: [".psd"],
+  qoi: [".qoi"],
+  raw: CAMERA_RAW_INPUTS,
+  svg: [".svg", ".svgz"],
+  tga: [".tga"],
+  tiff: [".tiff", ".tif"],
+  webp: [".webp"],
+};
+
+function detectedImageExtensions(format: string, filename: string): readonly string[] {
+  // An unmapped format falls back to the declared extension, matching the
+  // media handler: the validator already accepted the bytes as an image.
+  return IMAGE_FORMAT_EXTENSIONS[format] ?? [extname(filename).toLowerCase()];
+}
+
+/**
+ * True when the decoded image is one of the source formats the tool accepts.
+ * A conversion preset promises one source format, so jpg-to-png refuses a PNG
+ * instead of quietly re-encoding it (#5622).
+ */
+export function acceptsImageSourceFormat(
+  format: string,
+  accepted: readonly string[],
+  filename: string,
+): boolean {
+  const detected = detectedImageExtensions(format, filename);
+  return accepted.some((ext) => detected.includes(ext.toLowerCase()));
+}
+
+function describeDetectedFormat(format: string, filename: string): string {
+  const detected = [...new Set(detectedImageExtensions(format, filename))].filter(Boolean);
+  if (detected.length === 0) return "an unsupported format";
+  // Camera RAW alone has 23 extensions; naming the family's first one keeps
+  // the message readable while still saying what arrived.
+  return detected.length <= 2
+    ? detected.sort().join(" or ")
+    : (detected[0] ?? "an unsupported format");
+}
 
 /**
  * Image input handler: validateImageBuffer, HEIC decode, CLI decode,
@@ -33,8 +111,12 @@ export class ImageInputHandler implements InputHandler {
       scratchDir: string;
       maxDimension?: number;
       maxPixels?: number;
+      svgDensity?: number;
+      keepSvgVector?: boolean;
       signal?: AbortSignal;
       log?: FastifyBaseLogger;
+      outputFormat?: (input: Buffer) => Promise<string | undefined>;
+      acceptedSourceInputs?: readonly string[];
     },
   ): Promise<PreparedInput> {
     let fileBuffer = raw;
@@ -61,7 +143,23 @@ export class ImageInputHandler implements InputHandler {
       }
       throw new InputValidationError(`Invalid image: ${validation.reason}`);
     }
-    assertWithinImageLimits(validation.width, validation.height, opts.maxPixels, opts.maxDimension);
+    assertImageWithinLimits(validation.width, validation.height, opts.maxPixels, opts.maxDimension);
+
+    // A conversion preset promises one source format. The validator has
+    // already proved what the bytes are, so compare before any decoding or
+    // orientation; generic tools leave acceptedSourceInputs unset (#5622).
+    const acceptedSourceInputs = opts.acceptedSourceInputs;
+    if (
+      acceptedSourceInputs?.length &&
+      !acceptsImageSourceFormat(validation.format, acceptedSourceInputs, name)
+    ) {
+      throw new InputValidationError(
+        `This preset accepts ${acceptedSourceInputs.join(", ")} inputs; this file is detected as ${describeDetectedFormat(validation.format, name)}.`,
+        415,
+        undefined,
+        "UNSUPPORTED_SOURCE_FORMAT",
+      );
+    }
 
     // Decode HEIC/HEIF input via system heif-dec (Sharp's bundled libheif
     // lacks the HEVC decoder needed for iPhone photos).
@@ -149,7 +247,7 @@ export class ImageInputHandler implements InputHandler {
           throw new InputValidationError(
             `Failed to decode ${validation.format.toUpperCase()} file`,
             422,
-            stripInternalPaths(decodeErr instanceof Error ? decodeErr.message : String(decodeErr)),
+            cliDecodeFailureDetails(decodeErr, err),
           );
         }
       }
@@ -170,11 +268,27 @@ export class ImageInputHandler implements InputHandler {
       } catch (err) {
         opts.signal?.throwIfAborted();
         if (isSvgClientError(err)) {
-          throw new InputValidationError(err instanceof Error ? err.message : "Invalid SVG");
+          throw new InputValidationError(
+            err instanceof Error ? err.message : "Invalid SVG",
+            400,
+            undefined,
+            svgClientErrorFields(err).code,
+          );
         }
         const oom = asDecoderOutOfMemory(err);
         if (oom instanceof DecoderOutOfMemoryError) throw engineUnavailable(oom);
         throw err;
+      }
+      // Tools only ever see the PNG: rendering the SVG anywhere in-process
+      // can't be stopped once it starts (#5153). Tools that edit the vector
+      // source and never render it opt out.
+      if (!opts.keepSvgVector) {
+        fileBuffer = await rasterizeSvgInput(fileBuffer, {
+          density: opts.svgDensity,
+          maxPixels: opts.maxPixels,
+          signal: opts.signal,
+        });
+        name = replaceExtWithPng(name);
       }
     }
 
@@ -237,7 +351,7 @@ export class ImageInputHandler implements InputHandler {
     if (opts.maxPixels !== undefined || opts.maxDimension !== undefined) {
       try {
         const metadata = await boundedSharp(fileBuffer, opts.maxPixels).metadata();
-        assertWithinImageLimits(metadata.width, metadata.height, opts.maxPixels, opts.maxDimension);
+        assertImageWithinLimits(metadata.width, metadata.height, opts.maxPixels, opts.maxDimension);
       } catch (err) {
         opts.signal?.throwIfAborted();
         if (err instanceof InputValidationError) throw err;
@@ -256,9 +370,17 @@ export class ImageInputHandler implements InputHandler {
     if (!isSvg) {
       opts.signal?.throwIfAborted();
       try {
-        fileBuffer = await autoOrient(fileBuffer, opts.log);
+        fileBuffer = await autoOrient(fileBuffer, opts.log, { outputFormat: opts.outputFormat });
       } catch (rawErr) {
         opts.signal?.throwIfAborted();
+        if (isToolInputError(rawErr)) {
+          throw new InputValidationError(
+            rawErr.message,
+            400,
+            undefined,
+            toolInputErrorCode(rawErr),
+          );
+        }
         const err = asDecoderOutOfMemory(rawErr);
         if (isDecoderUnavailable(err) || hasServerErrorStatus(err)) throw engineUnavailable(err);
         throw rawErr;
@@ -296,6 +418,35 @@ export function engineUnavailable(err: unknown): InputValidationError {
   return converted;
 }
 
+export function replaceExtWithPng(filename: string): string {
+  const ext = filename.match(/\.[^.]+$/)?.[0];
+  return ext ? `${filename.slice(0, -ext.length)}.png` : filename;
+}
+
+/**
+ * Rasterize a sanitized SVG to PNG through the deadline-bound child render,
+ * answering the way the rest of intake does: 400 for an SVG too costly to
+ * render or over the pixel cap, 503 when the render process itself can't run,
+ * and 422 for an SVG librsvg can't draw.
+ */
+export async function rasterizeSvgInput(svg: Buffer, opts: RenderSvgOptions): Promise<Buffer> {
+  try {
+    return await renderSvgToPng(svg, opts);
+  } catch (err) {
+    opts.signal?.throwIfAborted();
+    const code = toolInputErrorCode(err);
+    if (code) throw new InputValidationError(errorMessage(err), 400, undefined, code);
+    const fault = asDecoderOutOfMemory(err);
+    if (isDecoderUnavailable(fault)) throw engineUnavailable(fault);
+    if (isPixelSafetyError(err)) throw new InputValidationError(errorMessage(err));
+    throw new InputValidationError(
+      "Failed to render SVG file",
+      422,
+      stripInternalPaths(errorMessage(err)),
+    );
+  }
+}
+
 function boundedSharp(buffer: Buffer, maxPixels?: number) {
   return maxPixels === undefined ? sharp(buffer) : sharp(buffer, { limitInputPixels: maxPixels });
 }
@@ -304,7 +455,8 @@ function formatPixelLimit(maxPixels: number): string {
   return maxPixels.toLocaleString("en-US");
 }
 
-function assertWithinImageLimits(
+/** Reject decoded dimensions over the caller's pixel or per-side ceiling. */
+export function assertImageWithinLimits(
   width: number | undefined,
   height: number | undefined,
   maxPixels: number | undefined,

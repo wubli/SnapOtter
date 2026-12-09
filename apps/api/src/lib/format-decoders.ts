@@ -14,6 +14,7 @@ import {
 } from "@snapotter/shared";
 import sharp from "sharp";
 import { isBinarySpawnFailure } from "./binary-overrides.js";
+import { friendlyError } from "./errors.js";
 import { isRawExtension } from "./file-validation.js";
 import { logger } from "./logger.js";
 import { normalizeOperationalWriteError } from "./object-storage.js";
@@ -66,7 +67,7 @@ export const __test_clearFallbackReported = () => fallbackReported.clear();
 export function noteDecoderFallback(
   err: unknown,
   format: string,
-  log: { warn: (obj: object, msg: string) => void },
+  log?: { warn: (obj: object, msg: string) => void },
 ): void {
   if (isDecoderUnavailable(err)) {
     const key = `${format}-fallback`;
@@ -75,6 +76,30 @@ export function noteDecoderFallback(
       fallbackReported.add(key);
     }
   }
+}
+
+const MAX_CAUSE_MESSAGE = 240;
+
+function decodeCauseMessage(err: unknown): string {
+  const message = err instanceof Error ? err.message : err == null ? "" : String(err);
+  const cleaned = friendlyError(message).replace(/\s+/g, " ").trim();
+  if (cleaned.length <= MAX_CAUSE_MESSAGE) return cleaned;
+  return `${cleaned.slice(0, MAX_CAUSE_MESSAGE).trimEnd()}...`;
+}
+
+/**
+ * The user-facing `details` for a CLI-decoded format whose decoder and Sharp
+ * fallback both failed (#4072). Both causes matter: the decoder's error says
+ * why the format failed, and the probe's says why reading it directly did not
+ * work. Without the second, a 422 hides that a fallback was even attempted.
+ * Each cause is path-scrubbed and bounded so raw stderr and stack traces never
+ * reach the client.
+ */
+export function cliDecodeFailureDetails(decodeErr: unknown, probeErr?: unknown): string {
+  const decoder = decodeCauseMessage(decodeErr) || "unknown error";
+  const details = `CLI decoder failed: ${decoder}`;
+  const fallback = decodeCauseMessage(probeErr);
+  return fallback ? `${details} Fallback also failed: ${fallback}` : details;
 }
 
 /**
@@ -198,6 +223,22 @@ export function lacksFormatSupport(err: unknown): boolean {
  * (#3837).
  */
 const LIBHEIF_ALLOCATION_FAILED = /\bAllocating \d+ bytes failed\b/;
+
+// V8 raises a RangeError for a buffer it cannot allocate. "Array buffer
+// allocation failed" is the out-of-memory wording. "Invalid typed array length:
+// N" carries the requested size, so only a size past 2^31 is an allocation the
+// server could not hold. A negative or small N is a caller bug, and the bare
+// "Invalid array buffer length" is raised for both a negative and an oversized
+// length, so it cannot be told apart and is left as an ordinary error.
+const BUFFER_ALLOCATION_FAILED = /^Array buffer allocation failed/;
+const TYPED_ARRAY_TOO_LARGE = /^Invalid typed array length: (\d+)$/;
+const MIN_OUT_OF_MEMORY_LENGTH = 2 ** 31;
+
+function isBufferAllocationFailure(message: string): boolean {
+  if (BUFFER_ALLOCATION_FAILED.test(message)) return true;
+  const size = TYPED_ARRAY_TOO_LARGE.exec(message)?.[1];
+  return size !== undefined && Number(size) >= MIN_OUT_OF_MEMORY_LENGTH;
+}
 const THREAD_START_ABORTED =
   /instance of 'std::system_error'\s+what\(\):\s+Resource temporarily unavailable/;
 const OPENMP_THREAD_FAILED = /libgomp: Thread creation failed: Resource temporarily unavailable/;
@@ -228,13 +269,48 @@ export function asDecoderOutOfMemory(err: unknown): unknown {
       ? err.message
       : "";
   const outOfMemory =
-    (err instanceof RangeError && err.message.startsWith("Array buffer allocation failed")) ||
+    (err instanceof RangeError && isBufferAllocationFailure(err.message)) ||
     signal === "SIGKILL" ||
     LIBHEIF_ALLOCATION_FAILED.test(decoderOutput) ||
     LIBHEIF_ALLOCATION_FAILED.test(inProcessMessage);
   if (!outOfMemory) return err;
   return new DecoderOutOfMemoryError(
     "The image decoder ran out of memory decoding this image, or was killed. The image may need more memory than this server has.",
+    err,
+  );
+}
+
+/**
+ * asDecoderOutOfMemory plus the allocation failures of cjxl and heif-enc under
+ * SUBPROCESS_MEMORY_LIMIT_MB (#5263). The decoder rule leaves an uncaught
+ * std::bad_alloc alone because a crafted upload can raise one. An encoder's
+ * input is a PNG the server produced (Sharp or an AI sidecar), never the
+ * uploaded bytes, so an allocation failure there is about the server's memory.
+ *
+ * - heif-enc: an abort on std::bad_alloc, or x265's "memory allocation
+ *   failure, aborting encode" (exit 1).
+ * - cjxl: SIGILL on `JXL_CHECK: bytes_.get()`, libjxl 0.7's null check right
+ *   after AllocateArray in lib/jxl/image.cc.
+ *
+ * Shapes are stderr from the shipped image encoding 24 MP under `ulimit -v`.
+ */
+const ENCODER_BAD_ALLOC = /instance of 'std::bad_alloc'/;
+const X265_ALLOCATION_FAILED = /memory allocation failure, aborting encode/;
+const LIBJXL_ALLOCATION_FAILED = /JXL_CHECK: bytes_\.get\(\)/;
+
+export function asEncoderOutOfMemory(err: unknown): unknown {
+  const decoderVerdict = asDecoderOutOfMemory(err);
+  if (decoderVerdict !== err) return decoderVerdict;
+  const { signal, stderr } = (err ?? {}) as { signal?: unknown; stderr?: unknown };
+  const encoderOutput =
+    typeof stderr === "string" ? stderr : Buffer.isBuffer(stderr) ? stderr.toString("utf8") : "";
+  const outOfMemory =
+    (signal === "SIGABRT" && ENCODER_BAD_ALLOC.test(encoderOutput)) ||
+    X265_ALLOCATION_FAILED.test(encoderOutput) ||
+    (signal === "SIGILL" && LIBJXL_ALLOCATION_FAILED.test(encoderOutput));
+  if (!outOfMemory) return err;
+  return new DecoderOutOfMemoryError(
+    "The image encoder ran out of memory encoding this image. If SUBPROCESS_MEMORY_LIMIT_MB is set, it may be too low for an image this size.",
     err,
   );
 }
@@ -572,8 +648,20 @@ async function writeTempExclusive(filePath: string, buffer: Buffer): Promise<voi
   }
 }
 
-/** Formats that need external CLI tools (not decodable by Sharp). */
-const CLI_DECODED_FORMATS = new Set([
+/**
+ * Formats that need external CLI tools to decode; Sharp cannot handle them on
+ * its own.
+ *
+ * `heif` is deliberately absent. HEIC/HEIF is decoded by `decodeHeic()` before
+ * any caller asks `needsCliDecode()`, and `decodeToSharpCompat()` has no heif
+ * case to route to. `file-validation.ts` keeps a second list,
+ * `SKIPS_SHARP_METADATA`, that is this set plus `heif`: the prebuilt Sharp
+ * cannot read HEVC bitstreams, so the upload validator's metadata probe has to
+ * skip the format even though decoding never reaches here.
+ * `tests/unit/api/cli-decoded-formats-parity.test.ts` pins the gap at exactly
+ * `heif`.
+ */
+export const CLI_DECODED_FORMATS: ReadonlySet<string> = new Set([
   "raw",
   "ico",
   "tga",
@@ -790,8 +878,7 @@ export function buildImageMagickResourceLimitArgs(options: DecodeSafetyOptions =
 // ImageMagick stays outside SUBPROCESS_MEMORY_LIMIT_MB (#5204): these -limit
 // flags bound it already, and its OpenMP threads reserve far more address
 // space than they use, so a `ulimit -v` cap sized for the other decoders could
-// fail ordinary decodes. dcraw_emu (LibRaw, also built with OpenMP) stays out
-// for the same reason until it's checked under the cap.
+// fail ordinary decodes.
 function magickArgs(cmd: string, args: string[], options: DecodeSafetyOptions = {}): string[] {
   const limits = buildImageMagickResourceLimitArgs(options);
   const convertArgs = [...limits, ...args];
@@ -867,8 +954,7 @@ async function decodeRaw(
     let dcrawFailure: unknown;
     try {
       await execFileAsync(
-        "dcraw_emu",
-        ["-T", "-w", "-o", "1", inputPath],
+        ...wrapWithMemoryLimit("dcraw_emu", ["-T", "-w", "-o", "1", inputPath]),
         commandOptions(options, 120_000),
       );
       const tiffBuf = await readFile(dcrawOutput);
@@ -994,8 +1080,8 @@ async function decodePsd(buffer: Buffer, options: DecodeSafetyOptions): Promise<
 }
 
 /**
- * Decode TGA to PNG. ImageMagick 6.9.11 (Debian bookworm, the arm64 image)
- * keeps a bottom-left TGA's rows as stored and only reports the origin as
+ * Decode TGA to PNG. ImageMagick 6.9.11 (Debian bookworm, which the arm64 image
+ * ran on before it moved to Ubuntu 24.04) keeps a bottom-left TGA's rows as stored and only reports the origin as
  * orientation, so without -auto-orient the PNG comes out upside down (#4400).
  * Newer versions flip while reading and report TopLeft, making it a no-op.
  */

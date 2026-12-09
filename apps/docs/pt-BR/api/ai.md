@@ -1,8 +1,9 @@
 ---
 description: "Referência do motor de IA com todas as ferramentas de ML locais. Remoção de fundo, ampliação, OCR, detecção de rostos, restauração de fotos e muito mais."
-i18n_output_hash: 296df51c81a2
-i18n_source_hash: 89992068cacc
-i18n_provenance: human
+i18n_source_hash: 70bea3e0d4e9
+i18n_provenance: machine
+i18n_output_hash: 3ccf3656dfc7
+i18n_hash_version: 2
 ---
 
 # Referência do Motor de IA {#ai-engine-reference}
@@ -15,12 +16,6 @@ A aceleração por iGPU Intel/AMD via VA-API, Quick Sync ou OpenCL não é supor
 
 19 ferramentas de IA no sidecar Python em quatro modalidades (imagem, áudio, vídeo, documento), mais 2 ferramentas com capacidades opcionais de IA. Todos os modelos rodam localmente - nenhuma conexão com a internet é necessária após o download inicial do modelo.
 
-
-<!-- korean-ocr-contract:start -->
-::: info Compatibilidade do OCR em coreano e árabe
-O OCR rápido oferece suporte a `auto`, `en`, `de`, `es`, `fr`, `zh` e `ja`, mas não a coreano (`ko`) nem a árabe (`ar`). Coreano e árabe exigem o pacote de OCR preciso e `balanced` ou `best`. O pacote funciona nos contêineres oficiais Linux amd64 e arm64, inclusive em hosts NVIDIA, onde o OCR continua na CPU. Sistemas não compatíveis recebem um erro explícito e nunca retornam silenciosamente para `fast`. Coreano ou árabe com `fast` ou com o alias legado `tesseract` é rejeitado antes da fila com `FEATURE_INCOMPATIBLE` e `fast-korean-unsupported`.
-:::
-<!-- korean-ocr-contract:end -->
 ## Arquitetura {#architecture}
 
 ```
@@ -67,13 +62,13 @@ A maioria das ferramentas de IA requer um ou mais pacotes de recursos antes de s
 | Pacote | Tamanho | Memória mínima de CPU | Grupo de dependências compartilhado | Ferramentas que o usam |
 |--------|------|------------------|-------------------------|-------------------|
 | `background-removal` | 4-5 GB | 4 GB de RAM (~2,5 GB livres) | matting de fundo rembg / BiRefNet | remove-background, passport-photo, transparency-fixer, background-replace, blur-background |
-| `face-detection` | 200-300 MB | 2 GB de RAM (~0,5 GB livres) | detecção de rostos e marcos faciais do MediaPipe | blur-faces, red-eye-removal, smart-crop |
+| `face-detection` | 30-60 MB | 2 GB de RAM (~0,5 GB livres) | detecção de rostos e marcos faciais do MediaPipe | blur-faces, red-eye-removal, smart-crop |
 | `object-eraser-colorize` | 1-2 GB | 4 GB de RAM (~2 GB livres) | inpainting/outpainting LaMa e DDColor | erase-object, colorize, ai-canvas-expand |
 | `inpaint-hq` | 5-7 GB | 8 GB de RAM (~6 GB livres) | inpainting de alta qualidade com Stable Diffusion 1.5 | erase-object (`qualityMode: "hq"`) |
 | `upscale-enhance` | 5-6 GB | 4 GB de RAM (~2,5 GB livres) | RealESRGAN, GFPGAN / CodeFormer, remoção de ruído | upscale, enhance-faces, noise-removal |
 | `photo-restoration` | 4-5 GB | 4 GB de RAM (~3 GB livres) | reparo de arranhões e pipeline de restauração | restore-photo |
 | `ocr` | ~208-234 MiB baixado / ~409-488 MiB instalado | 4 GiB de memória efetiva configurada (`fast` roda com 2 GB) | Modelos opcionais RapidOCR 3.9.1, ONNX Runtime 1.20.1 e PP-OCR fixado | ocr, ocr-pdf (somente `balanced` e `best`) |
-| `transcription` | ~600 MB | 4 GB de RAM (~2 GB livres) | modelos de fala para texto faster-whisper | transcribe-audio, auto-subtitles |
+| `transcription` | 800-900 MB | 4 GB de RAM (~2 GB livres) | modelos de fala para texto faster-whisper | transcribe-audio, auto-subtitles |
 
 Ferramentas com dependências entre pacotes:
 
@@ -82,7 +77,11 @@ Ferramentas com dependências entre pacotes:
 | `passport-photo` | `background-removal`, `face-detection` | Remove o fundo e depois usa marcos faciais para enquadrar o recorte conforme as regras de fotos de passaporte e documentos de identidade. |
 | `enhance-faces` | `upscale-enhance`, `face-detection` | Detecta rostos antes de rodar o realce GFPGAN ou CodeFormer nas regiões de rosto selecionadas. |
 
-Uma ferramenta está disponível somente quando todos os seus pacotes necessários estão instalados, exceto OCR: sua camada `fast` integrada permanece disponível sem o pacote OCR opcional. As instalações parciais são válidas e tratadas de forma incremental: os pacotes configuráveis ​​instalados são reutilizados, os pacotes perdidos são mostrados como downloads e as instalações na fila são executadas uma de cada vez, para que o ambiente Python compartilhado não seja modificado simultaneamente.
+Uma ferramenta está disponível somente quando todos os seus pacotes necessários estão instalados. Dois pacotes são opcionais, não obrigatórios: a camada `fast` integrada do OCR permanece disponível sem o pacote OCR, e o `erase-object` é executado no modelo LaMa em `object-eraser-colorize` independentemente de o `inpaint-hq` estar instalado; o pacote opcional `inpaint-hq` apenas o atualiza para o modo de alta qualidade baseado em diffusion. As instalações parciais são válidas e tratadas de forma incremental: os pacotes configuráveis ​​instalados são reutilizados, os pacotes perdidos são mostrados como downloads e as instalações na fila são executadas uma de cada vez, para que o ambiente Python compartilhado não seja modificado simultaneamente.
+
+### Baixando por um espelho {#downloading-through-a-mirror}
+
+Os arquivos dos pacotes e o runtime de OCR preciso são baixados de huggingface.co. Onde esse host estiver bloqueado ou lento, defina `HF_ENDPOINT` no contêiner do app com um espelho do Hugging Face, por exemplo `HF_ENDPOINT=https://hf-mirror.com`. Todo download de pacote e o runtime de OCR o utilizam, incluindo o downloader de fallback e o link de download manual em um erro de instalação. Use uma URL `https` sem credenciais; a instalação do runtime de OCR recusa qualquer outra. A integridade não depende do espelho: cada arquivo de pacote é verificado contra o seu SHA-256 e o índice do runtime de OCR é assinado, então um espelho que sirva arquivos alterados faz a instalação falhar. A exceção é `SNAPOTTER_ALLOW_MODEL_DOWNLOAD=1`: os downloads do runtime que preenchem um peso de modelo ausente também usam `HF_ENDPOINT`, e esses pesos não têm o checksum verificado, então combine os dois apenas com um espelho em que você confie. Se, em vez disso, o servidor acessa a internet por meio de um proxy, veja [Proxy de saída e CA privada](/pt-BR/guide/deployment#outbound-proxy-and-private-ca).
 
 ### Instalar todos os pacotes de uma vez {#installing-every-bundle-at-once}
 
@@ -107,7 +106,7 @@ Duas coisas para esperar. O pacote `ocr` executa uma pré-verificação de compa
 
 ### Instalação precisa do tempo de execução do OCR {#accurate-ocr-runtime-installation}
 
-O pacote OCR preciso é um tempo de execução específico da plataforma para o contêiner oficial Linux amd64 ou Linux arm64. A construção amd64 usa Python 3.12; a compilação arm64 usa Python 3.11. Ambas as compilações executam RapidOCR por meio do `CPUExecutionProvider` do ONNX Runtime, portanto, o mesmo pacote funciona apenas em hosts CPU e NVIDIA Docker. O tempo de execução preciso requer pelo menos 4 GiB de memória efetiva: o limite cgroup do contêiner configurado, caso contrário, memória do host. Um sistema abaixo do mínimo de compatibilidade assinado é rejeitado antes do download. Este requisito não se aplica ao Fast OCR integrado. As compilações Bare-metal são rejeitadas porque seus libc e Python ABI não podem ser inferidos com segurança; O OCR rápido permanece disponível quando o host fornece Tesseract e Ghostscript. O Fast OCR oferece suporte a `auto`, `en`, `de`, `es`, `fr`, `zh` e `ja`, mas não a coreano (`ko`) nem a árabe (`ar`). Coreano e árabe, portanto, exigem um tempo de execução preciso compatível e um nível `balanced` ou `best`; hosts não compatíveis recebem uma resposta explícita de incompatibilidade, em vez de um fallback silencioso para o Fast.
+O pacote OCR preciso é um tempo de execução específico da plataforma para o contêiner oficial Linux amd64 ou Linux arm64. Ambas as compilações usam Python 3.12. Ambas as compilações executam RapidOCR por meio do `CPUExecutionProvider` do ONNX Runtime, portanto, o mesmo pacote funciona apenas em hosts CPU e NVIDIA Docker. O tempo de execução preciso requer pelo menos 4 GiB de memória efetiva: o limite cgroup do contêiner configurado, caso contrário, memória do host. Um sistema abaixo do mínimo de compatibilidade assinado é rejeitado antes do download. Este requisito não se aplica ao Fast OCR integrado. As compilações Bare-metal são rejeitadas porque seus libc e Python ABI não podem ser inferidos com segurança; O OCR rápido permanece disponível quando o host fornece Tesseract e Ghostscript. O Fast OCR oferece suporte a `auto`, `en`, `de`, `es`, `fr`, `zh` e `ja`, mas não a coreano (`ko`) ou árabe (`ar`). O coreano e o árabe, portanto, exigem um tempo de execução preciso compatível e um nível `balanced` ou `best`; hosts não compatíveis recebem uma resposta explícita de incompatibilidade, em vez de um fallback silencioso para o Fast.
 
 O artefato opcional tem cerca de 208-234 MiB compactado e 409-488 MiB extraído, dependendo da arquitetura. O índice assinado vincula as contagens exatas de bytes compactados e extraídos impostas pelo instalador. Tesseract integrado adiciona cerca de 25 MiB à imagem oficial e não precisa de arquivos em `/data/ai`.
 
@@ -189,12 +188,12 @@ Desfoca o fundo mantendo o sujeito nítido.
 
 | Parâmetro | Tipo | Padrão | Descrição |
 |-----------|------|---------|-------------|
-| `quality` | `"fast"` \| `"balanced"` \| `"best"` | Dinâmico | Quando `quality` e `engine` são omitidos, o SnapOtter escolhe o melhor nível disponível nesta ordem: `best`, `balanced`, `fast`. Para coreano e árabe, `fast` nunca é escolhido; usa-se `best`, depois `balanced`, ou é retornado o erro de instalação ou compatibilidade do runtime preciso. |
-| `language` | string | `"auto"` | Idioma: `auto`, `en`, `de`, `fr`, `es`, `zh`, `ja`, `ko`, `ar` |
+| `quality` | `"fast"` \| `"balanced"` \| `"best"` | Dinâmico | Nível de processamento. Omitir quality seleciona o nível mais alto disponível nesta ordem: `best`, `balanced`, `fast`. Coreano e árabe nunca selecionam `fast`; sem um nível preciso, retorna o erro de instalação ou de compatibilidade do runtime preciso |
+| `language` | string | `"auto"` | Idioma: `auto`, `en`, `de`, `fr`, `es`, `zh`, `ja`, `ko`, `ar`. O Fast não oferece suporte a `ko` nem a `ar` |
 | `enhance` | booleano | Dependente do nível | Melhore o contraste local. Fast aplica-o diretamente; níveis precisos mantêm a variante somente quando a pontuação calibrada melhora OCR. O padrão é Melhor |
 | `engine` | corda | - | Alias ​​de compatibilidade obsoleta. Mapeia `tesseract` para `fast` e o valor herdado de `paddleocr` para `balanced`; não carrega PaddlePaddle |
 
-Retorna o texto extraído mais os metadados de origem: mecanismo, qualidade solicitada e real, dispositivo, provedor, estado de degradação, avisos e versões de tempo de execução/modelo precisos, quando aplicável. Solicitações de qualidade explícitas nunca voltam para outro nível. Se `balanced` ou `best` não estiver disponível, API retornará `FEATURE_NOT_INSTALLED` ou `FEATURE_INCOMPATIBLE` em vez de executar `fast` silenciosamente. Fast explícito ou o legado `tesseract` com coreano ou árabe retorna `FEATURE_INCOMPATIBLE`, `compatibilityReason: "fast-korean-unsupported"` e orientação sobre o pacote preciso antes que um job seja enfileirado.
+Retorna o texto extraído mais os metadados de origem: mecanismo, qualidade solicitada e real, dispositivo, provedor, estado de degradação, avisos e versões de tempo de execução/modelo precisos, quando aplicável. Solicitações de qualidade explícitas nunca voltam para outro nível. Se `balanced` ou `best` não estiver disponível, API retornará `FEATURE_NOT_INSTALLED` ou `FEATURE_INCOMPATIBLE` em vez de executar `fast` silenciosamente. Fast explícito ou o legado `tesseract` com coreano ou árabe retorna `FEATURE_INCOMPATIBLE`, `compatibilityReason`: `fast-korean-unsupported` ou `fast-arabic-unsupported` e orientação sobre o pacote preciso antes que um job seja enfileirado.
 
 ## OCR de PDF {#pdf-ocr}
 
@@ -205,13 +204,13 @@ Extrai texto de documentos PDF digitalizados usando OCR com IA, página por pág
 
 | Parâmetro | Tipo | Padrão | Descrição |
 |-----------|------|---------|-------------|
-| `quality` | `"fast"` \| `"balanced"` \| `"best"` | Dinâmico | Quando `quality` e `engine` são omitidos, o SnapOtter escolhe o melhor nível disponível nesta ordem: `best`, `balanced`, `fast`. Para coreano e árabe, `fast` nunca é escolhido; usa-se `best`, depois `balanced`, ou é retornado o erro de instalação ou compatibilidade do runtime preciso. |
-| `language` | string | `"auto"` | Idioma: `auto`, `en`, `de`, `fr`, `es`, `zh`, `ja`, `ko`, `ar` |
+| `quality` | `"fast"` \| `"balanced"` \| `"best"` | Dinâmico | Nível de processamento. Omitir quality seleciona o nível mais alto disponível nesta ordem: `best`, `balanced`, `fast`. Coreano e árabe nunca selecionam `fast`; sem um nível preciso, retorna o erro de instalação ou de compatibilidade do runtime preciso |
+| `language` | string | `"auto"` | Idioma: `auto`, `en`, `de`, `fr`, `es`, `zh`, `ja`, `ko`, `ar`. O Fast não oferece suporte a `ko` nem a `ar` |
 | `pages` | string | `"all"` | Seleção de páginas: `"all"`, `"1-3"`, `"1,3,5"` |
 | `enhance` | booleano | Dependente do nível | Melhore o contraste local. Fast aplica-o diretamente; níveis precisos mantêm a variante somente quando a pontuação calibrada melhora OCR. O padrão é Melhor |
 | `engine` | corda | - | Alias ​​de compatibilidade obsoleta. Mapeia `tesseract` para `fast` e o valor herdado de `paddleocr` para `balanced`; não carrega PaddlePaddle |
 
-As mesmas regras de não downgrade e de compatibilidade com coreano e árabe se aplicam ao OCR de PDF. As páginas PDF são rasterizadas antes do reconhecimento e uma solicitação pode selecionar no máximo 50 páginas.
+As mesmas regras de não downgrade e de compatibilidade com coreano e árabe se aplicam ao OCR de PDF. As páginas PDF são rasterizadas antes do reconhecimento e uma solicitação pode selecionar no máximo `MAX_OCR_PDF_PAGES` páginas (50 por padrão; 0 significa ilimitado).
 
 ## Desfoque de Rosto / PII {#face-pii-blur}
 
@@ -327,6 +326,9 @@ Aceita um corpo JSON com os resultados da Fase 1 mais as configurações de gera
 | `landmarks` | object | (obrigatório) | Marcos faciais da Fase 1 |
 | `imageWidth` | number | (obrigatório) | Largura da imagem da Fase 1 |
 | `imageHeight` | number | (obrigatório) | Altura da imagem da Fase 1 |
+| `clientJobId` | string | (gerado) | Seu próprio ID de job para o fluxo de progresso |
+
+A geração é executada como um job enfileirado: `200` com o resultado dentro da janela de espera síncrona, `202` com um ID de job depois dela. Veja [Passport Photo](/pt-BR/tools/image/passport-photo#phase-2-generate) para os detalhes.
 
 ## Apagar Objetos (Inpainting) {#object-erasing-inpainting}
 

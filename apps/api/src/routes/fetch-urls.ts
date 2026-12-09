@@ -3,7 +3,7 @@
  *
  * POST /api/v1/fetch-urls
  *
- * Accepts a JSON body with { urls: string[] } (1-50 URLs).
+ * Accepts a JSON body with { urls: string[] } (up to MAX_URLS_PER_REQUEST).
  * Fetches each URL server-side with SSRF protection, validates as an image,
  * saves to object storage, generates a preview for non-browser formats, and
  * returns results with download URLs.
@@ -15,6 +15,7 @@ import type { FastifyBaseLogger, FastifyInstance } from "fastify";
 import PQueue from "p-queue";
 import sharp from "sharp";
 import { z } from "zod";
+import { env } from "../config.js";
 import { deleteRecordedToolJob, recordCompletedToolJob } from "../lib/completed-job.js";
 import { reportEngineUnavailable } from "../lib/engine-unavailable.js";
 import { reportError } from "../lib/error-report.js";
@@ -27,14 +28,15 @@ import {
   decodeToSharpCompat,
   isDecoderUnavailable,
   needsCliDecode,
+  noteDecoderFallback,
 } from "../lib/format-decoders.js";
 import { decodeHeic } from "../lib/heic-converter.js";
+import { rasterizeSanitizedSvg } from "../lib/image-input-prep.js";
 import { logger } from "../lib/logger.js";
 import { deletePrefix, normalizeOperationalWriteError, putObject } from "../lib/object-storage.js";
 import {
   FETCH_TIMEOUT_MS,
   MAX_URL_FETCH_SIZE,
-  MAX_URLS_PER_REQUEST,
   safeFetch,
   URL_FETCH_CONCURRENCY,
 } from "../lib/ssrf.js";
@@ -44,6 +46,7 @@ import {
   isSvgClientError,
   isSvgzClientError,
   sanitizeSvg,
+  svgClientErrorFields,
 } from "../lib/svg-sanitize.js";
 import { engineUnavailable } from "../modality/image-input.js";
 import { requireFileAccess } from "../permissions.js";
@@ -90,12 +93,17 @@ const FORMAT_TO_MIME: Record<string, string> = {
   pfm: "image/x-portable-floatmap",
 };
 
-const fetchUrlsSchema = z.object({
-  urls: z
+/** Build the request schema for a URL cap; 0 lifts it, matching the other MAX_* vars. */
+export function buildFetchUrlsSchema(maxUrls: number) {
+  const urls = z
     .array(z.string().url("Each entry must be a valid URL"))
-    .min(1, "At least one URL is required")
-    .max(MAX_URLS_PER_REQUEST, `Maximum ${MAX_URLS_PER_REQUEST} URLs per request`),
-});
+    .min(1, "At least one URL is required");
+  return z.object({
+    urls: maxUrls > 0 ? urls.max(maxUrls, `Maximum ${maxUrls} URLs per request`) : urls,
+  });
+}
+
+const fetchUrlsSchema = buildFetchUrlsSchema(env.MAX_URLS_PER_REQUEST);
 
 interface SuccessResult {
   success: true;
@@ -363,7 +371,12 @@ async function fetchSingleUrl(
           safeBuffer = buffer;
         } else if (isSvgzClientError(err)) {
           log.warn({ err, filename: rawFilename }, "SVGZ decompression failed");
-          return { success: false, url, error: (err as Error).message };
+          return {
+            success: false,
+            url,
+            error: (err as Error).message,
+            ...svgClientErrorFields(err),
+          };
         } else {
           const oom = asDecoderOutOfMemory(err);
           if (oom instanceof DecoderOutOfMemoryError) throw oom;
@@ -401,7 +414,12 @@ async function fetchSingleUrl(
       } catch (err) {
         if (isSvgClientError(err)) {
           log.warn({ err, filename: rawFilename }, "SVGZ decompression failed");
-          return { success: false, url, error: (err as Error).message };
+          return {
+            success: false,
+            url,
+            error: (err as Error).message,
+            ...svgClientErrorFields(err),
+          };
         }
         const oom = asDecoderOutOfMemory(err);
         if (oom instanceof DecoderOutOfMemoryError) throw oom;
@@ -422,7 +440,7 @@ async function fetchSingleUrl(
       : unverifiedMime(responseContentType || "application/octet-stream");
     const downloadUrl = `/api/v1/download/${jobId}/${encodeURIComponent(filename)}`;
 
-    // Formats in CLI_DECODED_FORMATS (HEIC, RAW, PSD, TGA, ...) validate
+    // Formats in SKIPS_SHARP_METADATA (HEIC, RAW, PSD, TGA, ...) validate
     // successfully without Sharp ever decoding pixels: validateImageBuffer
     // reports width/height as 0 for them by design. Decode once here (to a
     // Sharp-compatible PNG buffer) so both the preview and the real
@@ -461,6 +479,7 @@ async function fetchSingleUrl(
               if (fallbackFormat !== "svg") {
                 await sharp(safeBuffer).resize(1).raw().toBuffer();
               }
+              noteDecoderFallback(decodeErr, validation.format, log);
             } catch (rawProbeErr) {
               const probeErr = asDecoderOutOfMemory(rawProbeErr);
               if (probeErr instanceof DecoderOutOfMemoryError) {
@@ -494,7 +513,12 @@ async function fetchSingleUrl(
       } catch (err) {
         if (isSvgClientError(err)) {
           log.warn({ err, filename: rawFilename }, "SVGZ decompression failed");
-          return { success: false, url, error: (err as Error).message };
+          return {
+            success: false,
+            url,
+            error: (err as Error).message,
+            ...svgClientErrorFields(err),
+          };
         }
         const oom = asDecoderOutOfMemory(err);
         if (oom instanceof DecoderOutOfMemoryError) throw oom;
@@ -556,7 +580,11 @@ async function fetchSingleUrl(
     let previewUrl: string | null = null;
     if (decodedBuffer && isValidImage && !BROWSER_PREVIEWABLE.has(contentType)) {
       try {
-        const previewBuffer = await sharp(decodedBuffer).webp({ quality: 80 }).toBuffer();
+        // An SVG stored under a CLI-decoded type reaches here sanitized but
+        // undecoded; render it in the deadline-bound child, not in sharp.
+        const previewSource =
+          fallbackFormat === "svg" ? await rasterizeSanitizedSvg(decodedBuffer) : decodedBuffer;
+        const previewBuffer = await sharp(previewSource).webp({ quality: 80 }).toBuffer();
         if (!hooks?.isAborted?.()) {
           const previewFilename = `preview-${filename.replace(/\.[^.]+$/, "")}.webp`;
           await putObject(`outputs/${jobId}/${previewFilename}`, previewBuffer);

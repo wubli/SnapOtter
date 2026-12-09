@@ -26,7 +26,7 @@ Translation is a three-step handoff, not a headless API call. There is no
    into `.i18n-batches/<surface>.<locale>.done.json`, a flat
    `{ [id]: translatedMaskedText }` map. Every `⸤I18N…⸥` mask token must survive
    verbatim; the import step validates this and rejects a unit that drops or
-   reorders one.
+   reorders one, or that drops a paragraph.
 3. **Import.** `--import` reads the done files, restores each mask token to its
    original code/URL/placeholder, validates structure, and writes the result
    through the surface adapters (landing JSON + `.meta.json`, per-locale docs
@@ -108,12 +108,16 @@ source and exits non-zero if any locale is missing a unit or carries a stale
 source hash. It is the build-time mirror of the app's TypeScript key-parity
 guarantee, and it imports the same `adapters/registry.mjs` the CLI does.
 
-Run it before committing regenerated translations. It is documented as a local
-and optional gate rather than wired as an always-on required status check: on
-this repo, a required context that never reports a conclusion deadlocks
-docs-only and landing-only PRs (see the header of `.github/workflows/ci.yml`).
-The first surface plan that needs a hard gate can add a non-required
-`pull_request` job that runs `pnpm i18n:check`.
+Run it before committing regenerated translations. `--surface=<key>` (or a comma
+list) checks only those surfaces, and an unknown key exits 2 instead of passing.
+
+CI runs `pnpm i18n:check --surface=api,docs` as the required `API translations`
+job in `ci.yml`, on PRs that touch `apps/api/src/openapi*.yaml`, `apps/docs/`,
+`scripts/i18n/` or the locale list. On other PRs the job skips at job level,
+which reports "skipped" and satisfies the required check (a workflow-level path
+filter would not; see the header of `.github/workflows/ci.yml`). Landing still
+reports problems on main, so it isn't gated. The job is a required context in
+the `main` ruleset, so renaming it needs the ruleset updated first.
 
 ## Deliberately no translation CI job
 

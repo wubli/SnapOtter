@@ -5,7 +5,7 @@
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fixtures, readFixture } from "../../../fixtures/index.js";
-import { pythonWith } from "../../../helpers/python-gate.js";
+import { hasWeasyprint, pythonWith } from "../../../helpers/python-gate.js";
 import { waitForDownloadedJobArtifact } from "../../settle-job.js";
 import {
   buildTestApp,
@@ -16,7 +16,6 @@ import {
 
 const MD = readFixture(fixtures.document.tiny("md"));
 
-const hasWeasyprint = pythonWith("weasyprint");
 const hasMarkdownMod = pythonWith("markdown");
 
 let testApp: TestApp;
@@ -67,6 +66,15 @@ describe.skipIf(!hasWeasyprint || !hasMarkdownMod)(
       const note = Buffer.from("# Notes\n\nSee [the docs](https://example.com) for more.\n");
       const artifact = await convertToPdf("linked.md", note);
       expect(artifact.buffer.subarray(0, 5).toString()).toBe("%PDF-");
+    }, 90_000);
+
+    it("reports a refused remote image in the job result (#5699)", async () => {
+      // The fetcher refuses by scheme before any DNS or connection work, so
+      // this makes no outbound request.
+      const note = Buffer.from("# Cover\n\n![cover](https://cdn.invalid/cover.png)\n");
+      const artifact = await convertToPdf("cover.md", note);
+      expect(artifact.result.warnings).toHaveLength(1);
+      expect(artifact.result.warnings?.[0]).toContain("https://cdn.invalid/cover.png");
     }, 90_000);
   },
 );

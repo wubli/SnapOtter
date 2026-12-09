@@ -1,5 +1,6 @@
 import { isSafeMessageError, toolInputErrorCode } from "@snapotter/shared";
 import type { FastifyInstance, FastifyRequest } from "fastify";
+import { dropIfClientGone } from "../lib/client-disconnect-signal.js";
 import { markUpstreamError, reportError } from "../lib/error-report.js";
 import { stripInternalPaths } from "../lib/errors.js";
 import { multipartFailure } from "../lib/multipart-parts.js";
@@ -123,6 +124,9 @@ export function addResponseEnvelope(app: FastifyInstance): void {
 export function registerErrorHandler(app: FastifyInstance): void {
   addResponseEnvelope(app);
   app.setErrorHandler((error: Error & { statusCode?: number }, request, reply) => {
+    // A render aborted because its client hung up is a cancel, not a fault: no
+    // error log, no Sentry, no reply to a closed socket (#5363).
+    if (dropIfClientGone(request, reply, error, request.routeOptions?.url ?? request.url)) return;
     const statusCode = logAndReportRequestError(error, request);
     // A send that raced one already answered lands here as ERR_HTTP_HEADERS_SENT
     // after the client has its response; sending again only adds a warning (#4348).
@@ -142,12 +146,20 @@ export function registerErrorHandler(app: FastifyInstance): void {
     // An input fault raised outside a job (intake decode, say) keeps its code
     // too, so the web app can translate it (#4679).
     const inputCode = statusCode < 500 ? toolInputErrorCode(error) : undefined;
+    // A rate limiter's countdown rides the thrown error (the login route's
+    // builder sets it), so the 429 body carries the same field as the route's
+    // own throttle reply (#4358). The per-IP builder names its own limit in
+    // the message and code (#4429).
+    const retryAfter = (error as { retryAfter?: unknown }).retryAfter;
     reply.status(statusCode).send({
       error:
         statusCode >= 500 && !safe ? "Internal server error" : stripInternalPaths(error.message),
       ...(statusCode < 500 && { details: stripInternalPaths(error.message) }),
       ...(safe && error.code ? { code: error.code } : {}),
       ...(inputCode && { code: inputCode }),
+      ...(typeof retryAfter === "number" && Number.isFinite(retryAfter) && retryAfter > 0
+        ? { retryAfter }
+        : {}),
     });
   });
 }

@@ -8,12 +8,13 @@
  *
  * The "face" mode requires the Python sidecar. "subject" and "trim" are
  * Sharp-only and always work. The tool goes through createToolRoute which
- * checks TOOL_BUNDLE_MAP, so 501 is possible when the bundle is not installed.
+ * checks TOOL_BUNDLE_MAP, so 409 is possible when the bundle is not installed.
  */
 
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fixtures, readFixture } from "../../../fixtures/index.js";
+import { expectOutcomeOrSkip } from "../../../helpers/response-oracle.js";
 import {
   buildTestApp,
   createMultipartPayload,
@@ -43,7 +44,7 @@ afterAll(async () => {
 describe("Smart Crop", () => {
   // ── Processing ───────────────────────────────────────────────────
 
-  it("route exists and responds to POST", async () => {
+  it("route exists and responds to POST", async (context) => {
     const { body, contentType } = createMultipartPayload([
       { name: "file", filename: "test.png", contentType: "image/png", content: PNG },
       { name: "settings", content: JSON.stringify({}) },
@@ -59,10 +60,10 @@ describe("Smart Crop", () => {
       body,
     });
 
-    expect([200, 202, 501]).toContain(res.statusCode);
+    expectOutcomeOrSkip(res, [200, 202, 409], context);
   }, 60_000);
 
-  it("accepts default settings (subject mode)", async () => {
+  it("accepts default settings (subject mode)", async (context) => {
     const { body, contentType } = createMultipartPayload([
       { name: "file", filename: "test.png", contentType: "image/png", content: PNG },
       { name: "settings", content: JSON.stringify({}) },
@@ -78,7 +79,7 @@ describe("Smart Crop", () => {
       body,
     });
 
-    expect([200, 202, 501]).toContain(res.statusCode);
+    expectOutcomeOrSkip(res, [200, 202, 409], context);
 
     if (res.statusCode === 200) {
       const result = JSON.parse(res.body);
@@ -86,13 +87,13 @@ describe("Smart Crop", () => {
       expect(result.processedSize).toBeGreaterThan(0);
     }
 
-    if (res.statusCode === 501) {
+    if (res.statusCode === 409) {
       const result = JSON.parse(res.body);
       expect(result.code).toBe("FEATURE_NOT_INSTALLED");
     }
   }, 60_000);
 
-  it("subject mode with explicit dimensions", async () => {
+  it("subject mode with explicit dimensions", async (context) => {
     const { body, contentType } = createMultipartPayload([
       { name: "file", filename: "test.png", contentType: "image/png", content: PNG },
       {
@@ -111,7 +112,7 @@ describe("Smart Crop", () => {
       body,
     });
 
-    expect([200, 202, 501]).toContain(res.statusCode);
+    expectOutcomeOrSkip(res, [200, 202, 409], context);
 
     if (res.statusCode === 200) {
       const result = JSON.parse(res.body);
@@ -126,7 +127,7 @@ describe("Smart Crop", () => {
     }
   }, 60_000);
 
-  it("subject mode with entropy strategy", async () => {
+  it("subject mode with entropy strategy", async (context) => {
     const { body, contentType } = createMultipartPayload([
       { name: "file", filename: "test.png", contentType: "image/png", content: PNG },
       {
@@ -150,10 +151,10 @@ describe("Smart Crop", () => {
       body,
     });
 
-    expect([200, 202, 501]).toContain(res.statusCode);
+    expectOutcomeOrSkip(res, [200, 202, 409], context);
   }, 60_000);
 
-  it("subject mode with padding", async () => {
+  it("subject mode with padding", async (context) => {
     const { body, contentType } = createMultipartPayload([
       { name: "file", filename: "test.png", contentType: "image/png", content: PNG },
       {
@@ -172,7 +173,7 @@ describe("Smart Crop", () => {
       body,
     });
 
-    expect([200, 202, 501]).toContain(res.statusCode);
+    expectOutcomeOrSkip(res, [200, 202, 409], context);
 
     if (res.statusCode === 200) {
       const result = JSON.parse(res.body);
@@ -187,7 +188,7 @@ describe("Smart Crop", () => {
     }
   }, 60_000);
 
-  it("face mode (AI-dependent, falls back to subject)", async () => {
+  it("face mode (AI-dependent, falls back to subject)", async (context) => {
     const { body, contentType } = createMultipartPayload([
       { name: "file", filename: "test.png", contentType: "image/png", content: PNG },
       {
@@ -211,10 +212,10 @@ describe("Smart Crop", () => {
       body,
     });
 
-    expect([200, 202, 501]).toContain(res.statusCode);
+    expectOutcomeOrSkip(res, [200, 202, 409], context);
   }, 60_000);
 
-  it("trim mode removes whitespace", async () => {
+  it("trim mode removes whitespace", async (context) => {
     const BLANK = readFixture(fixtures.image.edge.blank);
     const { body, contentType } = createMultipartPayload([
       { name: "file", filename: "test-blank.png", contentType: "image/png", content: BLANK },
@@ -235,10 +236,10 @@ describe("Smart Crop", () => {
     });
 
     // trim on a blank image may 422 or succeed with a tiny result
-    expect([200, 202, 422, 501]).toContain(res.statusCode);
+    expectOutcomeOrSkip(res, [200, 202, 422, 409], context);
   }, 60_000);
 
-  it("trim mode with padToSquare and targetSize", async () => {
+  it("trim mode with padToSquare and targetSize", async (context) => {
     const { body, contentType } = createMultipartPayload([
       { name: "file", filename: "test.png", contentType: "image/png", content: PNG },
       {
@@ -262,7 +263,7 @@ describe("Smart Crop", () => {
       body,
     });
 
-    expect([200, 202, 501]).toContain(res.statusCode);
+    expectOutcomeOrSkip(res, [200, 202, 409], context);
 
     if (res.statusCode === 200) {
       const result = JSON.parse(res.body);
@@ -324,7 +325,7 @@ describe("Smart Crop", () => {
     }
   }, 60_000);
 
-  it("handles HEIC input", { timeout: 120_000 }, async () => {
+  it("handles HEIC input", { timeout: 120_000 }, async (context) => {
     const { body, contentType } = createMultipartPayload([
       { name: "file", filename: "photo.heic", contentType: "image/heic", content: HEIC },
       {
@@ -343,10 +344,10 @@ describe("Smart Crop", () => {
       body,
     });
 
-    expect([200, 202, 501]).toContain(res.statusCode);
+    expectOutcomeOrSkip(res, [200, 202, 409], context);
   });
 
-  it("handles 1x1 pixel input", async () => {
+  it("handles 1x1 pixel input", async (context) => {
     const { body, contentType } = createMultipartPayload([
       { name: "file", filename: "tiny.png", contentType: "image/png", content: TINY },
       { name: "settings", content: JSON.stringify({}) },
@@ -362,7 +363,7 @@ describe("Smart Crop", () => {
       body,
     });
 
-    expect([200, 202, 422, 501]).toContain(res.statusCode);
+    expectOutcomeOrSkip(res, [200, 202, 422, 409], context);
   }, 60_000);
 
   // ── Validation (always testable) ─────────────────────────────────

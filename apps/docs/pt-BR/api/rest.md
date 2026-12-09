@@ -1,8 +1,9 @@
 ---
 description: "Referência completa da API REST. Endpoints de ferramentas, processamento em lote, pipelines, biblioteca de arquivos, autenticação, times e operações administrativas."
-i18n_output_hash: c8d7e73291c7
-i18n_source_hash: 73d17e904bb2
+i18n_source_hash: aaf2dd713e34
 i18n_provenance: human
+i18n_output_hash: 7ec53e22bb8d
+i18n_hash_version: 2
 ---
 
 # Referência da API REST {#rest-api-reference}
@@ -13,6 +14,10 @@ Especificações legíveis por máquina:
 - `/api/v1/openapi.yaml` - Especificação OpenAPI 3.1
 - `/llms.txt` - Resumo amigável para LLM
 - `/llms-full.txt` - Documentação completa amigável para LLM
+
+## Limites de taxa {#rate-limits}
+
+Todas as operações passam pelo limitador global, então qualquer endpoint pode retornar `429` quando um cliente excede sua janela, mesmo que a operação não defina um limite próprio. Operações com limite próprio também listam `429` nas respostas. O cabeçalho `Retry-After` indica quando tentar novamente.
 
 ## Autenticação {#authentication}
 
@@ -83,7 +88,7 @@ As chaves têm o prefixo `si_` e são armazenadas como hashes scrypt. A chave br
 | `PUT` | `/api/auth/users/:id` | Admin (`users:manage`; autoridade sobre o alvo) | Atualizar o papel ou o time do usuário |
 | `POST` | `/api/auth/users/:id/reset-password` | Admin (`users:manage`; autoridade sobre o alvo) | Redefinir a senha do usuário |
 | `DELETE` | `/api/auth/users/:id` | Admin (`users:manage`; autoridade sobre o alvo) | Excluir um usuário |
-| `GET` | `/api/v1/config/auth` | Público | Verificar se a autenticação está habilitada (`{ authEnabled: bool }`) |
+| `GET` | `/api/v1/config/auth` | Público | Verificar se a autenticação está habilitada e quais métodos SSO são oferecidos |
 | `POST` | `/api/auth/mfa/enroll` | Autenticado | Iniciar o cadastro de MFA TOTP. Requer o recurso enterprise `mfa` |
 | `POST` | `/api/auth/mfa/verify` | Autenticado | Confirmar o cadastro de MFA com um código TOTP |
 | `POST` | `/api/auth/mfa/complete` | Público | Concluir um desafio de login MFA pendente |
@@ -96,6 +101,8 @@ As chaves têm o prefixo `si_` e são armazenadas como hashes scrypt. A chave br
 | `POST` | `/api/auth/saml/callback` | Público | Serviço consumidor de asserções SAML |
 
 Quando o MFA está habilitado para um usuário, `POST /api/auth/login` retorna `{"requiresMfa":true,"mfaToken":"..."}` em vez de um token de sessão. Envie esse `mfaToken` junto com um código TOTP ou de recuperação para `/api/auth/mfa/complete`.
+
+`GET /api/v1/config/auth` retorna `authEnabled` e `ssoEnforced` em todas as instâncias. O OIDC adiciona `oidcEnabled`, `oidcProviderName` (null quando não definido) e `oidcLoginUrl` apenas quando o OIDC está habilitado. O SAML adiciona `samlEnabled`, `samlProviderName` e `samlLoginUrl` apenas quando o SAML está habilitado e licenciado. `defaultCredentialsActive` está presente apenas quando a autenticação está habilitada. `ssoEnforced` permanece false, a menos que a instância tenha licença para aplicar o SSO.
 
 ### Permissões {#permissions}
 
@@ -120,19 +127,19 @@ Quando o MFA está habilitado para um usuário, `POST /api/auth/login` retorna `
 
 Toda ferramenta segue o mesmo padrão:
 
-```bash
+```bash example
 # Single file
-curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId> \
+curl -X POST http://localhost:1349/api/v1/tools/image/resize \
   -H "Authorization: Bearer <token>" \
   -F "file=@input.jpg" \
   -F 'settings={"width":800,"height":600}'
 
 # Batch (returns ZIP)
-curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
+curl -X POST http://localhost:1349/api/v1/tools/image/resize/batch \
   -H "Authorization: Bearer <token>" \
   -F "files=@a.jpg" \
   -F "files=@b.jpg" \
-  -F 'settings={...}'
+  -F 'settings={"width":800}'
 ```
 
 `<section>` é um de `image`, `video`, `audio`, `pdf` ou `files`.
@@ -142,7 +149,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 - `clientJobId` é um campo de formulário opcional para correlação de progresso fornecida pelo chamador.
 - `fileId` é um campo de formulário opcional que referencia um item existente da biblioteca de arquivos. Quando presente, a saída processada é salva como uma nova versão e a resposta inclui `savedFileId`.
 - **Ferramentas rápidas** normalmente retornam 200 JSON: `{"jobId":"...","downloadUrl":"/api/v1/download/<jobId>/<filename>","originalSize":1234,"processedSize":567}`. Obtenha o arquivo processado em `downloadUrl`.
-- **Qualquer ferramenta enfileirada** pode retornar 202 JSON se for de longa duração ou exceder a janela de espera síncrona: `{"jobId":"...","async":true}`. Conecte-se ao SSE para acompanhar o progresso e faça o download quando concluído (consulte [Acompanhamento de progresso](#progress-tracking)).
+- **Qualquer ferramenta enfileirada** pode retornar 202 JSON se for de longa duração ou exceder a janela de espera síncrona: `{"jobId":"...","async":true,"statusUrl":"/api/v1/jobs/<jobId>","progressUrl":"/api/v1/jobs/<jobId>/progress"}`. O cabeçalho `Location` traz o mesmo `statusUrl`. Conecte-se ao SSE para acompanhar o progresso ou consulte periodicamente o [Status do trabalho](#job-status) e faça o download quando concluído (consulte [Acompanhamento de progresso](#progress-tracking)).
 - **As rotas de lote** retornam um arquivo ZIP transmitido diretamente (com o cabeçalho `X-Job-Id`) para ferramentas registradas no registro genérico de lote.
 
 ## Referência de ferramentas {#tools-reference}
@@ -155,7 +162,7 @@ O catálogo compartilhado inclui 121 endpoints dedicados a presets de conversão
 
 Cada preset trava o formato de saída e delega a uma ferramenta base como `convert`, `convert-video`, `extract-audio`, `convert-audio`, `image-to-pdf`, `pdf-to-image`, `svg-to-raster` ou `convert-spreadsheet`. Consulte [Presets de conversão](/pt-BR/tools/conversion-presets) para a tabela completa de rotas e as configurações opcionais.
 
-Os presets de compressão funcionam da mesma forma. `compress-image-to-20kb`, `compress-image-to-50kb`, `compress-image-to-100kb`, `compress-image-to-200kb` e `compress-image-to-500kb` executam `compress`; `compress-pdf-to-100kb`, `compress-pdf-to-200kb`, `compress-pdf-to-500kb`, `compress-pdf-to-1mb` e `compress-pdf-to-2mb` executam `compress-pdf`. Cada um trava `mode` em `targetSize` e `targetSizeKb` no tamanho indicado no nome.
+Os presets de compressão funcionam da mesma forma. `compress-image-to-20kb`, `compress-image-to-50kb`, `compress-image-to-100kb`, `compress-image-to-200kb` e `compress-image-to-500kb` executam `compress`; `compress-pdf-to-100kb`, `compress-pdf-to-200kb`, `compress-pdf-to-500kb`, `compress-pdf-to-1mb` e `compress-pdf-to-2mb` executam `compress-pdf`. Cada um trava `mode` em `targetSize` e `targetSizeKb` no tamanho indicado no nome. Os cinco caminhos `compress-image-to-*kb` estão obsoletos, mas ainda funcionam. Chame `compress` com `{"mode":"targetSize","targetSizeKb":N}` no lugar.
 
 ### Essenciais {#essentials}
 
@@ -163,7 +170,7 @@ Os presets de compressão funcionam da mesma forma. `compress-image-to-20kb`, `c
 |---------|------|-------------|
 | `resize` | Redimensionar | `width`, `height`, `fit` (cover/contain/fill/inside/outside), `percentage`, `withoutEnlargement`, mais 23 presets de redes sociais |
 | `crop` | Recortar | `left`, `top`, `width`, `height`, `unit` (px/percent) |
-| `rotate` | Girar e Espelhar | `angle`, `horizontal` (bool), `vertical` (bool) |
+| `rotate` | Girar e Espelhar | `angle`, `horizontal` (bool), `vertical` (bool), `transparent` (bool; somente PNG/WebP/AVIF/TIFF/JXL, JPEG/GIF continuam pretos) |
 | `convert` | Converter | `format` (jpg/png/webp/avif/tiff/gif/heic/heif), `quality` |
 | `compress` | Comprimir | `mode` (quality/targetSize), `quality` (1–100), `targetSizeKb` |
 
@@ -172,6 +179,7 @@ Os presets de compressão funcionam da mesma forma. `compress-image-to-20kb`, `c
 | ID da ferramenta | Nome | Principais configurações |
 |---------|------|-------------|
 | `optimize-for-web` | Otimizar para Web | `format` (webp/jpeg/avif/png), `quality`, `maxWidth`, `maxHeight`, `progressive`, `stripMetadata` |
+| `optimize-svg` | Otimizar SVG | `precision` (0-8), `multipass` (bool), `removeMetadata` (bool), `pretty` (bool) |
 | `strip-metadata` | Remover Metadados | - |
 | `edit-metadata` | Editar Metadados | `title`, `description`, `author`, `copyright`, `keywords`, `gps` (lat/lon), `dateTime` |
 | `bulk-rename` | Renomear em Massa | `pattern` (suporta `{n}`, `{date}`, `{original}`), `startIndex`, `padding` |
@@ -247,7 +255,7 @@ Todas as ferramentas de IA rodam no seu hardware: CPU por padrão ou NVIDIA CUDA
 
 | ID da ferramenta | Nome | Principais configurações |
 |---------|------|-------------|
-| `collage` | Colagem / Grade | `template` (25+ layouts), `gap`, `backgroundColor`, `borderRadius` - múltiplos arquivos |
+| `collage` | Colagem / Grade | `template`, `gap`, `backgroundColor`, `borderRadius` - múltiplos arquivos |
 | `stitch` | Costurar / Combinar | `direction` (horizontal/vertical/grid), `gap`, `backgroundColor`, `alignment` - múltiplos arquivos |
 | `split` | Dividir Imagem | `mode` (grid/rows/cols), `rows`, `cols`, `tileWidth`, `tileHeight` |
 | `border` | Borda e Moldura | `width`, `color`, `style` (solid/gradient/pattern), `borderRadius`, `padding`, `shadow` |
@@ -281,7 +289,7 @@ Todas as ferramentas de IA rodam no seu hardware: CPU por padrão ou NVIDIA CUDA
 | `change-fps` | Alterar FPS | `fps` (1-120) |
 | `video-color` | Cor de Vídeo | `brightness`, `contrast`, `saturation`, `gamma` |
 | `video-speed` | Velocidade de Vídeo | `factor` (0.25-4), `keepPitch` (bool) |
-| `reverse-video` | Inverter Vídeo | - (máx. 5 minutos) |
+| `reverse-video` | Inverter Vídeo | - (máx. 5 minutos por padrão; `REVERSE_VIDEO_MAX_DURATION_S`) |
 | `video-loudnorm` | Normalizar Áudio | - (EBU R128) |
 | `aspect-pad` | Preenchimento por Proporção | `target` (16:9/9:16/1:1/4:3/3:4), `color` (hex) |
 | `blur-pad` | Preenchimento com Desfoque | `target` (16:9/9:16/1:1/4:3/3:4), `blur` (2-50) |
@@ -310,7 +318,7 @@ Todas as ferramentas de IA rodam no seu hardware: CPU por padrão ou NVIDIA CUDA
 | `trim-audio` | Cortar Áudio | `mode` (range/ends), `startS`, `endS`, `cutStartS`, `cutEndS` |
 | `volume-adjust` | Ajustar Volume | `gainDb` (-30 a 30) |
 | `normalize-audio` | Normalizar Áudio | - (EBU R128, -16 LUFS) |
-| `fade-audio` | Fade de Áudio | `fadeInS` (0-30), `fadeOutS` (0-30) |
+| `fade-audio` | Fade de Áudio | `fadeInS` (0-30), `fadeOutS` (0-30); pelo menos um dos dois deve ser maior que 0 |
 | `reverse-audio` | Inverter Áudio | - |
 | `audio-speed` | Velocidade de Áudio | `factor` (0.25-4) |
 | `pitch-shift` | Alterar Tom | `semitones` (-12 a 12) |
@@ -342,7 +350,7 @@ Todas as ferramentas de IA rodam no seu hardware: CPU por padrão ou NVIDIA CUDA
 | `linearize-pdf` | Otimizar PDF para Web | - (lineariza para visualização web rápida) |
 | `grayscale-pdf` | PDF em Tons de Cinza | - |
 | `pdfa-convert` | Converter para PDF/A | - (PDF/A-2 para arquivamento) |
-| `crop-pdf` | Recortar PDF | `margin` (0-2000 pontos) |
+| `crop-pdf` | Recortar PDF | `mode` (uniform/sides/region), `margin` (0-2000 pontos), `top`/`right`/`bottom`/`left`, `x`/`y`/`width`/`height` |
 | `resize-pdf-pages` | Redimensionar páginas PDF | `pageSize` (`4x6in`, `100x150mm`, `a4`, `a5`, `a6`, `letter`, `legal`, `custom`), `width`, `height`, `unit` (`in`, `mm`), `keepOrientation` |
 | `nup-pdf` | PDF N-up | `perSheet` (2/3/4/8/9/12/16) |
 | `booklet-pdf` | PDF em Livreto | `perSheet` (2/4/6/8) |
@@ -470,7 +478,7 @@ Aplica uma ferramenta genérica habilitada para lote a vários arquivos de uma v
 
 A ferramenta `ocr-pdf` oferece suporte a esta rota genérica `/batch`.
 
-```bash
+```bash example
 curl -X POST http://localhost:1349/api/v1/tools/image/compress/batch \
   -H "Authorization: Bearer <token>" \
   -F "files=@a.jpg" \
@@ -485,7 +493,7 @@ A concorrência é controlada por `CONCURRENT_JOBS` (padrão: detectado automati
 
 ### Executar um pipeline {#execute-a-pipeline}
 
-```bash
+```bash example
 # Single file
 curl -X POST http://localhost:1349/api/v1/pipeline/execute \
   -H "Authorization: Bearer <token>" \
@@ -512,8 +520,10 @@ A saída de cada etapa é a entrada da etapa seguinte. Os pipelines permitem 20 
 |--------|------|-------------|
 | `POST` | `/api/v1/pipeline/save` | Salva um pipeline nomeado (`name`, `description`, `steps[]`) |
 | `GET` | `/api/v1/pipeline/list` | Lista os pipelines salvos (admins veem todos; usuários veem os próprios) |
+| `GET` | `/api/v1/pipeline/:id` | Ler um pipeline salvo (dono, admin ou pipeline legado sem dono) |
+| `PUT` | `/api/v1/pipeline/:id` | Atualizar o nome, a descrição e as etapas de um pipeline (dono ou admin) |
 | `DELETE` | `/api/v1/pipeline/:id` | Exclui (proprietário ou admin) |
-| `GET` | `/api/v1/pipeline/tools` | Lista os IDs de ferramentas válidos para etapas de pipeline |
+| `GET` | `/api/v1/pipeline/tools` | Lista os IDs de ferramentas válidos para etapas de pipeline, com nome, modalidade e entradas aceitas quando a ferramenta tem metadados de catálogo |
 
 ## Acompanhamento de Progresso {#progress-tracking}
 
@@ -530,6 +540,8 @@ Formato do evento:
 data: {"jobId":"...","type":"single","phase":"processing","stage":"Upscaling","percent":42}
 data: {"jobId":"...","type":"single","phase":"complete","percent":100,"result":{"downloadUrl":"/api/v1/download/..."}}
 data: {"jobId":"...","type":"batch","status":"processing","completedFiles":2,"totalFiles":5,"failedFiles":0,"errors":[]}
+data: {"jobId":"...","type":"batch","status":"failed","completedFiles":0,"totalFiles":5,"failedFiles":5,"errors":[{"filename":"","error":"FFmpeg is not available: Check FFMPEG_PATH"}],"code":"ENGINE_UNAVAILABLE","details":"Check FFMPEG_PATH"}
+data: {"jobId":"...","type":"batch","status":"completed","completedFiles":5,"totalFiles":5,"failedFiles":0,"errors":[],"result":{"downloadUrl":"/api/v1/download/...","fileResults":{}}}
 ```
 
 Você pode solicitar o cancelamento de um trabalho enfileirado ou em execução com `POST /api/v1/jobs/:jobId/cancel`. A resposta é `{"canceled":true|false}`.
@@ -673,7 +685,7 @@ curl -X POST http://localhost:1349/api/v1/admin/features/import \
   -F "archive=@ocr-linux-amd64-cpu-py312.tar.gz"
 ```
 
-Use o arquivo `linux-arm64-cpu-py311` em arm64. Um artefato assinado para outro destino é rejeitado em vez de instalado.
+Use o arquivo `linux-arm64-cpu-py312` em arm64. Um artefato assinado para outro destino é rejeitado em vez de instalado.
 
 ## Operações Administrativas {#admin-operations}
 
@@ -772,5 +784,5 @@ Todos os erros retornam JSON:
 | 413 | Arquivo grande demais (consulte `MAX_UPLOAD_SIZE_MB`) |
 | 422 | O processamento falhou após a validação |
 | 429 | Limite de taxa atingido (consulte `RATE_LIMIT_PER_MIN`) |
-| 501 | O pacote de recursos de IA necessário não está instalado (`FEATURE_NOT_INSTALLED`) |
+| 409 | O pacote de recursos de IA necessário não está instalado (`FEATURE_NOT_INSTALLED`) |
 | 500 | Erro interno do servidor |

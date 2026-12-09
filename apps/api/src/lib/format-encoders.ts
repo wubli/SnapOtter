@@ -5,10 +5,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { qoiEncode } from "@snapotter/image-engine";
+import { wrapWithMemoryLimit } from "@snapotter/shared";
 import sharp from "sharp";
 import {
   asDecoderOutOfMemory,
   asDecoderUnavailable,
+  asEncoderOutOfMemory,
+  DecoderOutOfMemoryError,
   DecoderUnavailableError,
 } from "./format-decoders.js";
 
@@ -85,9 +88,10 @@ export async function encodeJp2(inputBuffer: Buffer, quality?: number): Promise<
     await writeFile(inputPath, pngBuffer);
     try {
       const rate = quality ? String(Math.max(1, Math.round(quality / 10))) : "5";
-      await execFileAsync("opj_compress", ["-i", inputPath, "-o", outputPath, "-r", rate], {
-        timeout: 60_000,
-      });
+      await execFileAsync(
+        ...wrapWithMemoryLimit("opj_compress", ["-i", inputPath, "-o", outputPath, "-r", rate]),
+        { timeout: 60_000 },
+      );
       return await readFile(outputPath);
     } catch {
       /* fall back to ImageMagick */
@@ -138,9 +142,25 @@ export async function encodeEps(inputBuffer: Buffer): Promise<Buffer> {
   try {
     const pngBuffer = await sharp(inputBuffer).png().toBuffer();
     await writeFile(inputPath, pngBuffer);
-    await execFileAsync(cmd, magickArgs(cmd, [inputPath, `eps:${outputPath}`]), {
-      timeout: 60_000,
-    });
+    // sharp writes PNG resolution as an integer pixels-per-metre pHYs chunk, so
+    // 72 dpi comes back as 2834 px/m (71.98 dpi). ImageMagick then scales the
+    // EPS page by 72/71.98, and a 4000px image becomes a 4001pt page (#4448).
+    // Hand it the source density directly, defaulting to 72 so a raster with no
+    // density maps 1px to 1pt, and the page matches the pixel dimensions.
+    const { density } = await sharp(inputBuffer).metadata();
+    const epsDensity = density && Number.isFinite(density) ? density : 72;
+    await execFileAsync(
+      cmd,
+      magickArgs(cmd, [
+        "-density",
+        String(epsDensity),
+        "-units",
+        "PixelsPerInch",
+        inputPath,
+        `eps:${outputPath}`,
+      ]),
+      { timeout: 60_000 },
+    );
     return await readFile(outputPath);
   } finally {
     await rm(inputPath, { force: true }).catch(() => {});
@@ -210,16 +230,21 @@ export async function encodeJxl(inputBuffer: Buffer, quality?: number): Promise<
     await writeFile(inputPath, pngBuffer);
     try {
       const q = String(cjxlQuality(quality));
-      await execFileAsync("cjxl", [inputPath, outputPath, "-q", q], {
+      await execFileAsync(...wrapWithMemoryLimit("cjxl", [inputPath, outputPath, "-q", q]), {
         timeout: 120_000,
       }).catch((err: unknown) => {
-        throw asDecoderUnavailable(asDecoderOutOfMemory(err));
+        throw asDecoderUnavailable(asEncoderOutOfMemory(err));
       });
       return await readFile(outputPath).catch((err: unknown) => {
         throw asDecoderOutOfMemory(err);
       });
     } catch (err: unknown) {
-      if (err instanceof DecoderUnavailableError === false) {
+      // Only a cjxl that can't start falls back. One that ran out of memory
+      // would most likely leave ImageMagick short of memory too (#5263).
+      if (
+        err instanceof DecoderUnavailableError === false ||
+        err instanceof DecoderOutOfMemoryError
+      ) {
         throw err;
       }
       /* cjxl not available, fall back to ImageMagick */

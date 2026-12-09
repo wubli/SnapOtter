@@ -71,7 +71,7 @@ function previewDirPath(): string {
  */
 function staleAfterMs(): number {
   const encodeS = env.PREVIEW_TIMEOUT_S || 86_400;
-  const convertS = env.LIBREOFFICE_TIMEOUT_S || 120;
+  const convertS = env.LIBREOFFICE_TIMEOUT_S || 86_400;
   return Math.max(encodeS, convertS) * 1000;
 }
 
@@ -364,9 +364,13 @@ const OFFICE_MIMES = new Set([
 ]);
 
 export async function filePreviewRoutes(app: FastifyInstance): Promise<void> {
+  // No route-level limit. It would replace the global RATE_LIMIT_PER_MIN
+  // limiter and pin 60/min regardless of the operator setting (#5623). A
+  // generated preview is cached on disk and served with immutable headers, so
+  // only the first request for a file pays for the encode; the global limiter
+  // still caps a genuinely abusive rate.
   app.get(
     "/api/v1/files/:id/preview",
-    { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } },
     async (request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
       const user = requireAuth(request, reply);
       if (!user) return reply;
@@ -476,7 +480,7 @@ export async function filePreviewRoutes(app: FastifyInstance): Promise<void> {
           }
 
           await convertDocument(tempInput, stagedDir, "pdf", {
-            timeoutMs: (env.LIBREOFFICE_TIMEOUT_S || 120) * 1000,
+            timeoutMs: env.LIBREOFFICE_TIMEOUT_S * 1000,
           });
 
           // convertDocument outputs next to the temp file: input.pdf

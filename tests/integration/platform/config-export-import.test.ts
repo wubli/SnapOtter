@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { db, schema } from "../../../apps/api/src/db/index.js";
+import { ENTERPRISE_REQUIRED_CODE } from "../../../apps/api/src/lib/enterprise-feature.js";
 import { raceInserts } from "../../helpers/pg-race.js";
 import { buildTestApp, loginAsAdmin, type TestApp } from "../test-server.js";
 
@@ -48,6 +49,7 @@ describe("config export and import without enterprise license", () => {
       expect(res.statusCode).toBe(403);
       const body = JSON.parse(res.body);
       expect(body.error).toContain("enterprise");
+      expect(body.code).toBe(ENTERPRISE_REQUIRED_CODE);
     });
 
     it("returns 401 without authentication", async () => {
@@ -73,6 +75,7 @@ describe("config export and import without enterprise license", () => {
       expect(res.statusCode).toBe(403);
       const body = JSON.parse(res.body);
       expect(body.error).toContain("enterprise");
+      expect(body.code).toBe(ENTERPRISE_REQUIRED_CODE);
     });
 
     it("returns 401 without authentication", async () => {
@@ -1400,12 +1403,7 @@ describe("config import with enterprise license", () => {
     process.env.ANALYTICS_BAKED_OVERRIDE = "on";
 
     try {
-      // Start from an admin's yes: with no stored answer a fresh database
-      // reads as undecided, which is off (#4910).
-      await db
-        .insert(schema.settings)
-        .values({ key: "analyticsEnabled", value: "true" })
-        .onConflictDoUpdate({ target: schema.settings.key, set: { value: "true" } });
+      await db.delete(schema.settings).where(eq(schema.settings.key, "analyticsEnabled"));
       __resetGateForTests();
       await refreshAnalyticsGate();
       expect(analyticsEnabled()).toBe(true);

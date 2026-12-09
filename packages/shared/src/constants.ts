@@ -12,6 +12,19 @@ import type { CategoryInfo, SocialMediaPreset, Tool } from "./types.js";
 export const PDF_MULTI_TOOL_LIMITS = { documents: 20, outputPages: 1200 } as const;
 
 /**
+ * Longest page specification the page-range tools accept, in characters.
+ *
+ * A spec is a comma list such as "1,3,5-9", so 2048 characters cover roughly
+ * 600 explicit single pages, far more than a person selects by hand. The cap
+ * stays on the raw string because the route schema must reject garbage before
+ * it reaches the parser. The limits that actually protect the worker are the
+ * per-document page ceiling (MAX_PDF_PAGES in the API config) and the bounds
+ * check in parsePageSpec. This was 200, which refused about 60 single pages
+ * (#4440).
+ */
+export const MAX_PAGE_SPEC_LENGTH = 2048;
+
+/**
  * Largest width or height, in pixels, the resize-style tools accept. The API schemas
  * enforce it (image-engine re-exports it for them); web panels import it from here
  * to bound their inputs.
@@ -31,9 +44,11 @@ export const MAX_RESIZE_OUTPUT_PIXELS = 67_108_864;
 export const MAX_RESIZE_PERCENTAGE = 1000;
 
 /**
- * Largest width x height product the content-aware resize route accepts, in pixels
- * (25 MP). Seam carving is far more expensive than a plain resize, so it cannot use
- * the full MAX_RESIZE_OUTPUT_PIXELS budget.
+ * Default largest width x height product the content-aware resize route accepts,
+ * in pixels (25 MP). Seam carving is far more expensive than a plain resize, so
+ * it cannot use the full MAX_RESIZE_OUTPUT_PIXELS budget. The API reads
+ * CONTENT_AWARE_MAX_PIXELS, which can raise this or lift it with 0 (#4365); the
+ * shared value remains the default and bounds the web panels.
  */
 export const MAX_CONTENT_AWARE_RESIZE_PIXELS = 25_000_000;
 
@@ -914,7 +929,7 @@ export const PRINT_LAYOUTS: PrintLayout[] = [
   { id: "none", label: "None", width: 0, height: 0 },
 ];
 
-export const APP_VERSION = "2.3.0";
+export const APP_VERSION = "2.4.0";
 
 /**
  * Tool IDs that require the Python sidecar (AI/ML tools).

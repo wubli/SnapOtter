@@ -71,6 +71,12 @@ export interface ResultNotes {
   unreadablePages?: { count: number; total: number };
   /** PDF to Text pages that read, but also hold text in a font that didn't (#4947). */
   partlyUnreadablePages?: { count: number; total: number };
+  /**
+   * Non-fatal notices the tool attached to this result, one line each (#5699).
+   * A document conversion that refused to fetch remote images reports them
+   * here instead of failing the job.
+   */
+  warnings?: string[];
 }
 
 export interface FileEntry {
@@ -108,6 +114,13 @@ export interface FileEntry {
    * a re-run can't inherit the last failure's category.
    */
   errorCategory?: FeedbackErrorCategory | null;
+  /**
+   * The server's machine-readable code for `error` when this file failed inside
+   * a batch, such as NO_TEXT_LAYER. A panel keys its next step on the code, not
+   * the message, which may be translated (#4199). Cleared by the same patch
+   * that sets `error` without naming a code, like `errorCategory`.
+   */
+  errorCode?: string | null;
   serverFileId?: string;
   modality: Modality;
   previewKind: PreviewKind;
@@ -497,10 +510,12 @@ export const useFileStore = create<FileState>((set, get) => ({
     if (!entries[index]) return;
     // Enforces the claim invariant; see the `claimed` field on FileEntry.
     const claimReset = "processedUrl" in patch ? { claimed: false } : null;
-    // Same shape for the error's category; see `errorCategory` on FileEntry.
+    // Same shape for the error's category and code; see `errorCategory` and
+    // `errorCode` on FileEntry. A re-run must not inherit the last failure's.
     const categoryReset =
       "error" in patch && !("errorCategory" in patch) ? { errorCategory: null } : null;
-    entries[index] = { ...entries[index], ...patch, ...claimReset, ...categoryReset };
+    const codeReset = "error" in patch && !("errorCode" in patch) ? { errorCode: null } : null;
+    entries[index] = { ...entries[index], ...patch, ...claimReset, ...categoryReset, ...codeReset };
     const idx = get().selectedIndex;
     set({ entries, files: deriveFiles(entries), ...deriveSelected(entries, idx) });
   },
@@ -629,6 +644,7 @@ export const useFileStore = create<FileState>((set, get) => ({
       claimed: false,
       error: null,
       errorCategory: null,
+      errorCode: null,
     }));
     set({
       entries: resetEntries,

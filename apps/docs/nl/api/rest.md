@@ -1,8 +1,9 @@
 ---
 description: "Volledige REST API-referentie. Tool-endpoints, batchverwerking, pipelines, bestandsbibliotheek, authenticatie, teams en beheerbewerkingen."
-i18n_output_hash: 22829087a148
-i18n_source_hash: 73d17e904bb2
+i18n_source_hash: aaf2dd713e34
 i18n_provenance: human
+i18n_output_hash: 1e56e379b022
+i18n_hash_version: 2
 ---
 
 # REST API-referentie {#rest-api-reference}
@@ -13,6 +14,10 @@ Machineleesbare specificaties:
 - `/api/v1/openapi.yaml` - OpenAPI 3.1-spec
 - `/llms.txt` - LLM-vriendelijke samenvatting
 - `/llms-full.txt` - Volledige LLM-vriendelijke documentatie
+
+## Snelheidslimieten {#rate-limits}
+
+Elke bewerking valt onder de globale snelheidsbegrenzer, dus elk endpoint kan `429` teruggeven zodra een client zijn venster overschrijdt, ook als de bewerking geen eigen limiet instelt. Bewerkingen met een eigen limiet vermelden `429` ook in hun responses. De header `Retry-After` geeft aan wanneer je het opnieuw kunt proberen.
 
 ## Authenticatie {#authentication}
 
@@ -83,7 +88,7 @@ Sleutels krijgen het voorvoegsel `si_` en worden opgeslagen als scrypt-hashes. D
 | `PUT` | `/api/auth/users/:id` | Admin (`users:manage`; doelbevoegdheid) | Rol of team van gebruiker bijwerken |
 | `POST` | `/api/auth/users/:id/reset-password` | Admin (`users:manage`; doelbevoegdheid) | Wachtwoord van gebruiker opnieuw instellen |
 | `DELETE` | `/api/auth/users/:id` | Admin (`users:manage`; doelbevoegdheid) | Een gebruiker verwijderen |
-| `GET` | `/api/v1/config/auth` | Publiek | Controleren of authenticatie is ingeschakeld (`{ authEnabled: bool }`) |
+| `GET` | `/api/v1/config/auth` | Publiek | Controleren of authenticatie is ingeschakeld en welke SSO-methoden worden aangeboden |
 | `POST` | `/api/auth/mfa/enroll` | Auth | TOTP MFA-registratie starten. Vereist de enterprise-functie `mfa` |
 | `POST` | `/api/auth/mfa/verify` | Auth | MFA-registratie bevestigen met een TOTP-code |
 | `POST` | `/api/auth/mfa/complete` | Publiek | Een openstaande MFA-inlogverificatie voltooien |
@@ -96,6 +101,8 @@ Sleutels krijgen het voorvoegsel `si_` en worden opgeslagen als scrypt-hashes. D
 | `POST` | `/api/auth/saml/callback` | Publiek | SAML assertion consumer service |
 
 Wanneer MFA is ingeschakeld voor een gebruiker, retourneert `POST /api/auth/login` een `{"requiresMfa":true,"mfaToken":"..."}` in plaats van een sessietoken. Stuur die `mfaToken` samen met een TOTP- of herstelcode naar `/api/auth/mfa/complete`.
+
+`GET /api/v1/config/auth` retourneert `authEnabled` en `ssoEnforced` op elke instantie. OIDC voegt `oidcEnabled`, `oidcProviderName` (null wanneer niet ingesteld) en `oidcLoginUrl` alleen toe wanneer OIDC is ingeschakeld. SAML voegt `samlEnabled`, `samlProviderName` en `samlLoginUrl` alleen toe wanneer SAML is ingeschakeld en gelicentieerd. `defaultCredentialsActive` is alleen aanwezig wanneer authenticatie is ingeschakeld. `ssoEnforced` blijft false tenzij de instantie is gelicentieerd voor SSO-afdwinging.
 
 ### Permissies {#permissions}
 
@@ -120,19 +127,19 @@ Wanneer MFA is ingeschakeld voor een gebruiker, retourneert `POST /api/auth/logi
 
 Elke tool volgt hetzelfde patroon:
 
-```bash
+```bash example
 # Single file
-curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId> \
+curl -X POST http://localhost:1349/api/v1/tools/image/resize \
   -H "Authorization: Bearer <token>" \
   -F "file=@input.jpg" \
   -F 'settings={"width":800,"height":600}'
 
 # Batch (returns ZIP)
-curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
+curl -X POST http://localhost:1349/api/v1/tools/image/resize/batch \
   -H "Authorization: Bearer <token>" \
   -F "files=@a.jpg" \
   -F "files=@b.jpg" \
-  -F 'settings={...}'
+  -F 'settings={"width":800}'
 ```
 
 `<section>` is een van `image`, `video`, `audio`, `pdf` of `files`.
@@ -142,7 +149,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 - `clientJobId` is een optioneel formulierveld voor door de aanroeper aangeleverde voortgangscorrelatie.
 - `fileId` is een optioneel formulierveld dat verwijst naar een bestaand item in de bestandsbibliotheek. Wanneer aanwezig, wordt de verwerkte uitvoer opgeslagen als een nieuwe versie en bevat de response `savedFileId`.
 - **Snelle tools** retourneren meestal 200 JSON: `{"jobId":"...","downloadUrl":"/api/v1/download/<jobId>/<filename>","originalSize":1234,"processedSize":567}`. Haal het verwerkte bestand op via `downloadUrl`.
-- **Elke tool in de wachtrij** kan 202 JSON retourneren als deze langlopend is of het synchrone wachtvenster overschrijdt: `{"jobId":"...","async":true}`. Verbind met SSE voor voortgang en download bij voltooiing (zie [Voortgang volgen](#progress-tracking)).
+- **Elke tool in de wachtrij** kan 202 JSON retourneren als deze langlopend is of het synchrone wachtvenster overschrijdt: `{"jobId":"...","async":true,"statusUrl":"/api/v1/jobs/<jobId>","progressUrl":"/api/v1/jobs/<jobId>/progress"}`. De `Location`-header bevat dezelfde `statusUrl`. Verbind met SSE voor voortgang of vraag [Taakstatus](#job-status) periodiek op, en download bij voltooiing (zie [Voortgang volgen](#progress-tracking)).
 - **Batch**-routes retourneren een ZIP-archief dat rechtstreeks wordt gestreamd (met `X-Job-Id`-header) voor tools die zijn geregistreerd in het generieke batchregister.
 
 ## Tools-referentie {#tools-reference}
@@ -155,7 +162,7 @@ De gedeelde catalogus bevat 121 speciale conversiepreset-endpoints zoals `jpg-to
 
 Elke preset vergrendelt het uitvoerformaat en delegeert naar een basistool zoals `convert`, `convert-video`, `extract-audio`, `convert-audio`, `image-to-pdf`, `pdf-to-image`, `svg-to-raster` of `convert-spreadsheet`. Zie [Conversiepresets](/nl/tools/conversion-presets) voor de volledige routetabel en optionele instellingen.
 
-Compressiepresets werken op dezelfde manier. `compress-image-to-20kb`, `compress-image-to-50kb`, `compress-image-to-100kb`, `compress-image-to-200kb` en `compress-image-to-500kb` draaien `compress`; `compress-pdf-to-100kb`, `compress-pdf-to-200kb`, `compress-pdf-to-500kb`, `compress-pdf-to-1mb` en `compress-pdf-to-2mb` draaien `compress-pdf`. Elk vergrendelt `mode` op `targetSize` en `targetSizeKb` op de grootte uit de naam.
+Compressiepresets werken op dezelfde manier. `compress-image-to-20kb`, `compress-image-to-50kb`, `compress-image-to-100kb`, `compress-image-to-200kb` en `compress-image-to-500kb` draaien `compress`; `compress-pdf-to-100kb`, `compress-pdf-to-200kb`, `compress-pdf-to-500kb`, `compress-pdf-to-1mb` en `compress-pdf-to-2mb` draaien `compress-pdf`. Elk vergrendelt `mode` op `targetSize` en `targetSizeKb` op de grootte uit de naam. De vijf `compress-image-to-*kb`-paden zijn verouderd, maar werken nog. Roep in plaats daarvan `compress` aan met `{"mode":"targetSize","targetSizeKb":N}`.
 
 ### Essentials {#essentials}
 
@@ -163,7 +170,7 @@ Compressiepresets werken op dezelfde manier. `compress-image-to-20kb`, `compress
 |---------|------|-------------|
 | `resize` | Formaat wijzigen | `width`, `height`, `fit` (cover/contain/fill/inside/outside), `percentage`, `withoutEnlargement`, plus 23 social media-presets |
 | `crop` | Bijsnijden | `left`, `top`, `width`, `height`, `unit` (px/percent) |
-| `rotate` | Roteren & spiegelen | `angle`, `horizontal` (bool), `vertical` (bool) |
+| `rotate` | Roteren & spiegelen | `angle`, `horizontal` (bool), `vertical` (bool), `transparent` (bool; alleen PNG/WebP/AVIF/TIFF/JXL, JPEG/GIF blijven zwart) |
 | `convert` | Converteren | `format` (jpg/png/webp/avif/tiff/gif/heic/heif), `quality` |
 | `compress` | Comprimeren | `mode` (quality/targetSize), `quality` (1–100), `targetSizeKb` |
 
@@ -172,6 +179,7 @@ Compressiepresets werken op dezelfde manier. `compress-image-to-20kb`, `compress
 | Tool-ID | Naam | Belangrijkste instellingen |
 |---------|------|-------------|
 | `optimize-for-web` | Optimaliseren voor web | `format` (webp/jpeg/avif/png), `quality`, `maxWidth`, `maxHeight`, `progressive`, `stripMetadata` |
+| `optimize-svg` | SVG optimaliseren | `precision` (0-8), `multipass` (bool), `removeMetadata` (bool), `pretty` (bool) |
 | `strip-metadata` | Metadata verwijderen | - |
 | `edit-metadata` | Metadata bewerken | `title`, `description`, `author`, `copyright`, `keywords`, `gps` (lat/lon), `dateTime` |
 | `bulk-rename` | Bulk hernoemen | `pattern` (ondersteunt `{n}`, `{date}`, `{original}`), `startIndex`, `padding` |
@@ -247,7 +255,7 @@ Alle AI-tools draaien op je eigen hardware: standaard op CPU, of op NVIDIA CUDA 
 
 | Tool-ID | Naam | Belangrijkste instellingen |
 |---------|------|-------------|
-| `collage` | Collage / raster | `template` (25+ layouts), `gap`, `backgroundColor`, `borderRadius` - meerdere bestanden |
+| `collage` | Collage / raster | `template`, `gap`, `backgroundColor`, `borderRadius` - meerdere bestanden |
 | `stitch` | Aan elkaar plakken / combineren | `direction` (horizontal/vertical/grid), `gap`, `backgroundColor`, `alignment` - meerdere bestanden |
 | `split` | Afbeelding opsplitsen | `mode` (grid/rows/cols), `rows`, `cols`, `tileWidth`, `tileHeight` |
 | `border` | Rand & kader | `width`, `color`, `style` (solid/gradient/pattern), `borderRadius`, `padding`, `shadow` |
@@ -281,7 +289,7 @@ Alle AI-tools draaien op je eigen hardware: standaard op CPU, of op NVIDIA CUDA 
 | `change-fps` | FPS wijzigen | `fps` (1-120) |
 | `video-color` | Videokleur | `brightness`, `contrast`, `saturation`, `gamma` |
 | `video-speed` | Videosnelheid | `factor` (0.25-4), `keepPitch` (bool) |
-| `reverse-video` | Video omkeren | - (max 5 minuten) |
+| `reverse-video` | Video omkeren | - (standaard max 5 minuten; `REVERSE_VIDEO_MAX_DURATION_S`) |
 | `video-loudnorm` | Audio normaliseren | - (EBU R128) |
 | `aspect-pad` | Aspect-opvulling | `target` (16:9/9:16/1:1/4:3/3:4), `color` (hex) |
 | `blur-pad` | Blur-opvulling | `target` (16:9/9:16/1:1/4:3/3:4), `blur` (2-50) |
@@ -310,7 +318,7 @@ Alle AI-tools draaien op je eigen hardware: standaard op CPU, of op NVIDIA CUDA 
 | `trim-audio` | Audio inkorten | `mode` (range/ends), `startS`, `endS`, `cutStartS`, `cutEndS` |
 | `volume-adjust` | Volume aanpassen | `gainDb` (-30 tot 30) |
 | `normalize-audio` | Audio normaliseren | - (EBU R128, -16 LUFS) |
-| `fade-audio` | Audio faden | `fadeInS` (0-30), `fadeOutS` (0-30) |
+| `fade-audio` | Audio faden | `fadeInS` (0-30), `fadeOutS` (0-30); ten minste één van de twee moet boven 0 liggen |
 | `reverse-audio` | Audio omkeren | - |
 | `audio-speed` | Audiosnelheid | `factor` (0.25-4) |
 | `pitch-shift` | Toonhoogte verschuiven | `semitones` (-12 tot 12) |
@@ -342,7 +350,7 @@ Alle AI-tools draaien op je eigen hardware: standaard op CPU, of op NVIDIA CUDA 
 | `linearize-pdf` | PDF web-optimaliseren | - (lineariseren voor snelle weergave op het web) |
 | `grayscale-pdf` | PDF grijswaarden | - |
 | `pdfa-convert` | PDF/A-conversie | - (archief-PDF/A-2) |
-| `crop-pdf` | PDF bijsnijden | `margin` (0-2000 punten) |
+| `crop-pdf` | PDF bijsnijden | `mode` (uniform/sides/region), `margin` (0-2000 punten), `top`/`right`/`bottom`/`left`, `x`/`y`/`width`/`height` |
 | `resize-pdf-pages` | PDF-paginaformaat wijzigen | `pageSize` (`4x6in`, `100x150mm`, `a4`, `a5`, `a6`, `letter`, `legal`, `custom`), `width`, `height`, `unit` (`in`, `mm`), `keepOrientation` |
 | `nup-pdf` | N-up-PDF | `perSheet` (2/3/4/8/9/12/16) |
 | `booklet-pdf` | Boekje-PDF | `perSheet` (2/4/6/8) |
@@ -470,7 +478,7 @@ Pas een generieke batch-geschikte tool tegelijk toe op meerdere bestanden. Retou
 
 De tool `ocr-pdf` ondersteunt deze generieke `/batch`-route.
 
-```bash
+```bash example
 curl -X POST http://localhost:1349/api/v1/tools/image/compress/batch \
   -H "Authorization: Bearer <token>" \
   -F "files=@a.jpg" \
@@ -485,7 +493,7 @@ Concurrency wordt bepaald door `CONCURRENT_JOBS` (standaard: automatisch gedetec
 
 ### Een pipeline uitvoeren {#execute-a-pipeline}
 
-```bash
+```bash example
 # Single file
 curl -X POST http://localhost:1349/api/v1/pipeline/execute \
   -H "Authorization: Bearer <token>" \
@@ -512,8 +520,10 @@ De uitvoer van elke stap is de invoer van de volgende stap. Pipelines staan stan
 |--------|------|-------------|
 | `POST` | `/api/v1/pipeline/save` | Een benoemde pipeline opslaan (`name`, `description`, `steps[]`) |
 | `GET` | `/api/v1/pipeline/list` | Opgeslagen pipelines weergeven (admins zien alles; gebruikers zien de eigen) |
+| `GET` | `/api/v1/pipeline/:id` | Een opgeslagen pipeline lezen (eigenaar, admin of een oudere pipeline zonder eigenaar) |
+| `PUT` | `/api/v1/pipeline/:id` | De naam, beschrijving en stappen van een pipeline bijwerken (eigenaar of admin) |
 | `DELETE` | `/api/v1/pipeline/:id` | Verwijderen (eigenaar of admin) |
-| `GET` | `/api/v1/pipeline/tools` | Tool-ID's weergeven die geldig zijn voor pipelinestappen |
+| `GET` | `/api/v1/pipeline/tools` | Tool-ID's weergeven die geldig zijn voor pipelinestappen, met naam, modaliteit en geaccepteerde invoer wanneer de tool catalogusmetadata heeft |
 
 ## Voortgang volgen {#progress-tracking}
 
@@ -530,6 +540,8 @@ Event-formaat:
 data: {"jobId":"...","type":"single","phase":"processing","stage":"Upscaling","percent":42}
 data: {"jobId":"...","type":"single","phase":"complete","percent":100,"result":{"downloadUrl":"/api/v1/download/..."}}
 data: {"jobId":"...","type":"batch","status":"processing","completedFiles":2,"totalFiles":5,"failedFiles":0,"errors":[]}
+data: {"jobId":"...","type":"batch","status":"failed","completedFiles":0,"totalFiles":5,"failedFiles":5,"errors":[{"filename":"","error":"FFmpeg is not available: Check FFMPEG_PATH"}],"code":"ENGINE_UNAVAILABLE","details":"Check FFMPEG_PATH"}
+data: {"jobId":"...","type":"batch","status":"completed","completedFiles":5,"totalFiles":5,"failedFiles":0,"errors":[],"result":{"downloadUrl":"/api/v1/download/...","fileResults":{}}}
 ```
 
 Je kunt annulering aanvragen voor een taak in de wachtrij of een lopende taak met `POST /api/v1/jobs/:jobId/cancel`. De response is `{"canceled":true|false}`.
@@ -673,7 +685,7 @@ curl -X POST http://localhost:1349/api/v1/admin/features/import \
   -F "archive=@ocr-linux-amd64-cpu-py312.tar.gz"
 ```
 
-Gebruik het `linux-arm64-cpu-py311`-archief op arm64. Een ondertekend artefact voor een ander doel wordt afgewezen in plaats van geïnstalleerd.
+Gebruik het `linux-arm64-cpu-py312`-archief op arm64. Een ondertekend artefact voor een ander doel wordt afgewezen in plaats van geïnstalleerd.
 
 ## Beheerbewerkingen {#admin-operations}
 
@@ -772,5 +784,5 @@ Alle fouten retourneren JSON:
 | 413 | Bestand te groot (zie `MAX_UPLOAD_SIZE_MB`) |
 | 422 | Verwerking mislukt na validatie |
 | 429 | Rate-limited (zie `RATE_LIMIT_PER_MIN`) |
-| 501 | Vereiste AI-feature-bundel is niet geïnstalleerd (`FEATURE_NOT_INSTALLED`) |
+| 409 | Vereiste AI-feature-bundel is niet geïnstalleerd (`FEATURE_NOT_INSTALLED`) |
 | 500 | Interne serverfout |

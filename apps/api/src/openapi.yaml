@@ -14,6 +14,10 @@ info:
     2. **API key** - Generate a key via the Settings UI or `POST /api/v1/api-keys`. Keys are prefixed with `si_`. Pass as `Authorization: Bearer si_...`.
 
     Endpoints marked with a lock icon require authentication. Admin-only endpoints are noted in their description.
+
+    ## Rate limits
+
+    Every operation sits behind the global rate limiter, so any endpoint can return 429 once a client exceeds its window, even where the operation does not set a limit of its own. Operations with their own limit also list 429 in their responses.
   license:
     name: AGPL-3.0
     url: https://github.com/snapotter-hq/snapotter/blob/main/LICENSE
@@ -105,6 +109,22 @@ components:
             $ref: "#/components/schemas/Error"
           example:
             error: File exceeds the 100 MB upload limit
+    PdfBatchArchive:
+      description: ZIP archive holding one ZIP of page images per input, in upload order.
+      headers:
+        X-Job-Id:
+          description: Job identifier for progress tracking and cancel.
+          schema:
+            type: string
+        X-File-Results:
+          description: URL-encoded JSON object mapping each input index to its output ZIP filename.
+          schema:
+            type: string
+      content:
+        application/zip:
+          schema:
+            type: string
+            format: binary
 
   schemas:
     Error:
@@ -562,6 +582,7 @@ paths:
                     - `angle` (number, default 0) - Rotation angle in degrees
                     - `horizontal` (boolean, default false) - Flip horizontally
                     - `vertical` (boolean, default false) - Flip vertically
+                    - `transparent` (boolean, default false) - Fill the corners a non-right-angle rotation adds with transparency. PNG, WebP, AVIF, TIFF, and JXL outputs carry the alpha channel; JPEG and GIF have none and stay opaque black. An explicit background color still wins.
             example:
               file: photo.png
               settings: '{}'
@@ -1158,7 +1179,7 @@ paths:
                   type: string
                   description: |
                     JSON string with options:
-                    - `borderWidth` (number 0-2000, default 10) - Border thickness in pixels
+                    - `borderWidth` (number 0-16383, default 10) - Border thickness in pixels
                     - `borderColor` (hex string, default "#000000") - Border color
                     - `padding` (number 0-200, default 0) - Inner padding in pixels
                     - `paddingColor` (hex string, default "#FFFFFF") - Padding fill color
@@ -1319,7 +1340,7 @@ paths:
                     - `saturation` (number -100 to 100, default 0) - Color saturation
                     - `temperature` (number -100 to 100, default 0) - Color temperature (cool to warm)
                     - `tint` (number -100 to 100, default 0) - Tint shift (green to magenta)
-                    - `hue` (number -180 to 180, default 0) - Hue rotation in degrees
+                    - `hue` (integer, default 0) - Hue rotation in degrees. Any integer is accepted and wrapped into -180 to 180
                     - `sharpness` (number 0 to 100, default 0) - Sharpness enhancement
                     - `red` (number 0-200, default 100) - Red channel multiplier
                     - `green` (number 0-200, default 100) - Green channel multiplier
@@ -1388,7 +1409,7 @@ paths:
                     - `x1` (number 0-10, default 2.0) - Flat/jagged threshold (adaptive)
                     - `y2` (number 0-50, default 12) - Maximum brightening (adaptive)
                     - `y3` (number 0-50, default 20) - Maximum darkening (adaptive)
-                    - `amount` (number 0-1000, default 100) - Sharpen amount (unsharp-mask)
+                    - `amount` (number 0-100000000, default 100) - Sharpen amount (unsharp-mask)
                     - `radius` (number 0.1-5, default 1.0) - Blur radius (unsharp-mask)
                     - `threshold` (number 0-255, default 0) - Luminance threshold (unsharp-mask)
                     - `strength` (number 0-100, default 50) - Blend strength (high-pass)
@@ -1553,6 +1574,71 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+
+  /api/v1/tools/image/optimize-svg:
+    post:
+      operationId: optimizeSvg
+      tags: [Image]
+      summary: Optimize SVG
+      description: |
+        Minify SVG markup with svgo and return SVG, not a raster. The input is
+        sanitized before optimization and again after. `.svgz` input is
+        inflated first and the result is written as plain `.svg`. viewBox and
+        `<title>` are always kept. Input over 2 MB, measured after inflating,
+        is refused with 400 `SVG_TOO_LARGE`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: SVG or SVGZ file to optimize
+                settings:
+                  type: string
+                  description: |
+                    JSON string with options:
+                    - `precision` (integer 0-8, default 3) - Decimal places kept in coordinates and numbers
+                    - `multipass` (boolean, default true) - Repeat optimization passes until the output stops shrinking
+                    - `removeMetadata` (boolean, default true) - Remove comments, `<metadata>`, `<desc>`, and editor namespaces
+                    - `pretty` (boolean, default false) - Indent the output instead of minifying it onto one line
+            example:
+              file: logo.svg
+              settings: '{}'
+      responses:
+        "200":
+          description: Optimized SVG
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ToolResponse"
+              example:
+                jobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                downloadUrl: /api/v1/download/abc123/logo.svg
+                originalSize: 1
+                processedSize: 1
+                previewUrl: example
+                savedFileId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+        "400":
+          description: Invalid input, including a file that is not SVG
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnauthorizedError"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
 
   /api/v1/tools/image/image-enhancement:
     post:
@@ -1770,7 +1856,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-        "501":
+        "409":
           description: Feature not installed
           content:
             application/json:
@@ -1866,7 +1952,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-        "501":
+        "409":
           description: Feature not installed
           content:
             application/json:
@@ -1965,7 +2051,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-        "501":
+        "409":
           description: Feature not installed
           content:
             application/json:
@@ -2134,7 +2220,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-        "501":
+        "409":
           description: Feature not installed
           content:
             application/json:
@@ -2438,7 +2524,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-        "501":
+        "409":
           description: Feature not installed
           content:
             application/json:
@@ -2534,7 +2620,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-        "501":
+        "409":
           description: Feature not installed
           content:
             application/json:
@@ -2677,7 +2763,7 @@ paths:
                   description: |
                     JSON string with options:
                     - `text` (string 1-500, required) - Watermark text
-                    - `fontSize` (number 8-1000, default 48) - Font size in pixels
+                    - `fontSize` (number 8-16383, default 48) - Font size in pixels
                     - `color` (hex string, default "#000000") - Text color
                     - `opacity` (number 0-100, default 50) - Opacity percentage
                     - `position` (string, default "center") - One of: center, top-left, top-right, bottom-left, bottom-right, tiled
@@ -2738,7 +2824,7 @@ paths:
                   type: string
                   description: |
                     JSON string with options:
-                    - `text` (string 1-500, required) - Overlay text
+                    - `text` (string, required) - Overlay text. There is no fixed length limit; the settings payload size is the bound
                     - `fontSize` (number 8-200, default 48) - Font size in pixels
                     - `color` (hex string, default "#FFFFFF") - Text color
                     - `position` (string, default "bottom") - One of: top, center, bottom, custom
@@ -3544,6 +3630,82 @@ paths:
                 $ref: "#/components/schemas/UnauthorizedError"
         "413":
           $ref: "#/components/responses/PayloadTooLarge"
+
+  /api/v1/tools/pdf/pdf-to-image/batch:
+    post:
+      operationId: pdfToImageBatch
+      tags: [PDF]
+      summary: PDF to image (batch)
+      description: >-
+        Convert several PDFs in one request. Each input produces a ZIP of its
+        page images, and the response is a ZIP holding one archive per input, in
+        upload order. Use the single-file endpoint for a JSON result.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+                  description: PDF files to convert (one or more).
+                settings:
+                  type: string
+                  description: Same settings as the single-file endpoint. The output format is locked on preset paths.
+                clientJobId:
+                  type: string
+                  pattern: '^(?!\d+$)(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$'
+                  maxLength: 128
+                  description: Optional client-generated job ID for progress tracking.
+            example:
+              file:
+                - photo.pdf
+              settings: '{}'
+              clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+      responses:
+        "200":
+          $ref: "#/components/responses/PdfBatchArchive"
+        "400":
+          description: Invalid input or settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnauthorizedError"
+        "403":
+          description: Insufficient permissions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForbiddenError"
+        "409":
+          description: clientJobId is already in use
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConflictError"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "422":
+          description: All files failed processing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   /api/v1/tools/pdf/pdf-to-image/info:
     post:
@@ -4385,7 +4547,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-        "501":
+        "409":
           description: Feature not installed
           content:
             application/json:
@@ -4487,7 +4649,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-        "501":
+        "409":
           description: Feature not installed
           content:
             application/json:
@@ -4734,7 +4896,7 @@ paths:
                 $ref: "#/components/schemas/UnauthorizedError"
         "413":
           $ref: "#/components/responses/PayloadTooLarge"
-        "501":
+        "409":
           description: Feature not installed
           content:
             application/json:
@@ -4827,7 +4989,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-        "501":
+        "409":
           description: Feature not installed
           content:
             application/json:
@@ -4998,7 +5160,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-        "501":
+        "409":
           description: Feature not installed
           content:
             application/json:
@@ -5093,7 +5255,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-        "501":
+        "409":
           description: Feature not installed
           content:
             application/json:
@@ -5184,7 +5346,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-        "501":
+        "409":
           description: Feature not installed
           content:
             application/json:
@@ -5288,8 +5450,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "409":
+          description: Requested Balanced/Best runtime is not installed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeatureNotInstalledError"
         "501":
-          description: Requested Balanced/Best runtime is not installed or is incompatible
+          description: Requested Balanced/Best runtime is incompatible with this host
           content:
             application/json:
               schema:
@@ -5739,8 +5907,8 @@ paths:
               properties:
                 text:
                   type: string
-                  maxLength: 2000
-                  description: Text to encode in the QR code
+                  maxLength: 7089
+                  description: Text to encode in the QR code (up to 7089 characters; actual capacity depends on the error correction level and encoding)
                 size:
                   type: integer
                   minimum: 100
@@ -5797,7 +5965,7 @@ paths:
       operationId: captureWebpage
       tags: [Image]
       summary: Capture webpage as image
-      description: Capture a webpage as a high-quality screenshot image. Accepts a JSON body with a URL and capture options. The capture runs as a queued job. A capture that finishes inside the sync window answers 200 with the result; a slower one answers 202 with a job id, and the result arrives on the job's progress stream at /api/v1/jobs/{jobId}/progress. Releases up to 2.3.0 always held the request open and answered 200.
+      description: Capture a webpage or an inline HTML document as a high-quality screenshot image. Accepts a JSON body with either a URL or HTML, plus capture options. Inline HTML is limited to 5 MB, and the viewport is 320-3840 pixels wide and 320-2160 pixels tall. The capture runs as a queued job. A capture that finishes inside the sync window answers 200 with the result; a slower one answers 202 with a job id, and the result arrives on the job's progress stream at /api/v1/jobs/{jobId}/progress. Releases up to 2.3.0 always held the request open and answered 200.
       security:
         - bearerAuth: []
       requestBody:
@@ -5806,12 +5974,19 @@ paths:
           application/json:
             schema:
               type: object
-              required: [url]
+              oneOf:
+                - required: [url]
+                - required: [html]
               properties:
                 url:
                   type: string
                   format: uri
-                  description: URL to capture (http/https only)
+                  description: URL to capture (http/https only). Provide either url or html, not both.
+                html:
+                  type: string
+                  minLength: 1
+                  maxLength: 5000000
+                  description: HTML document to render instead of a URL, up to 5 MB (5,000,000 characters). Provide either url or html, not both.
                 format:
                   type: string
                   enum: [jpg, png, webp]
@@ -5917,6 +6092,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   /api/v1/tools/image/strip-metadata/inspect:
     post:
@@ -6208,6 +6385,20 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "409":
+          description: Feature not installed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeatureNotInstalledError"
+        "501":
+          description: Feature incompatible with this host
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeatureNotInstalledError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   # --- Pipelines ------------------------------------------------------------
 
@@ -6294,12 +6485,20 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-        "501":
+        "409":
           description: Feature not installed
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/FeatureNotInstalledError"
+        "501":
+          description: Feature incompatible with this host
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeatureNotInstalledError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   /api/v1/pipeline/save:
     post:
@@ -6378,6 +6577,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/UnauthorizedError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   /api/v1/pipeline/list:
     get:
@@ -6434,8 +6635,178 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/UnauthorizedError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   /api/v1/pipeline/{id}:
+    get:
+      operationId: getPipeline
+      tags: [Pipelines]
+      summary: Get a pipeline
+      description: Retrieve one saved pipeline by its ID. The owner or an admin can read it, and a legacy pipeline without an owner is readable by any pipeline user.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Pipeline UUID
+          schema:
+            type: string
+          example: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+      responses:
+        "200":
+          description: Saved pipeline
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  name:
+                    type: string
+                  description:
+                    type: string
+                    description: Human-readable description of the pipeline
+                  steps:
+                    type: array
+                    items:
+                      type: object
+                  createdAt:
+                    type: string
+                    format: date-time
+              example:
+                id: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                name: example
+                description: example
+                steps:
+                  - {}
+                createdAt: '2026-11-04T09:00:00.000Z'
+        "403":
+          description: Not authorized to view this pipeline
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForbiddenError"
+        "404":
+          description: Pipeline not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnauthorizedError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+    put:
+      operationId: updatePipeline
+      tags: [Pipelines]
+      summary: Update a pipeline
+      description: Replace a saved pipeline's name, description, and steps by its ID. The body uses the same schema and step validation as save, and only the owner or an admin can update it.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Pipeline UUID
+          schema:
+            type: string
+          example: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, steps]
+              properties:
+                name:
+                  type: string
+                description:
+                  type: string
+                  description: Optional human-readable description of the pipeline
+                steps:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      toolId:
+                        type: string
+                      settings:
+                        type: object
+            example:
+              name: example
+              description: example
+              steps:
+                - toolId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                  settings: {}
+      responses:
+        "200":
+          description: Pipeline updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  name:
+                    type: string
+                  description:
+                    type: string
+                    description: Human-readable description of the pipeline
+                  steps:
+                    type: array
+                    items:
+                      type: object
+                  createdAt:
+                    type: string
+                    format: date-time
+              example:
+                id: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                name: example
+                description: example
+                steps:
+                  - {}
+                createdAt: '2026-11-04T09:00:00.000Z'
+        "403":
+          description: Not authorized to update this pipeline
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForbiddenError"
+        "404":
+          description: Pipeline not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnauthorizedError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
     delete:
       operationId: deletePipeline
       tags: [Pipelines]
@@ -6487,17 +6858,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/UnauthorizedError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   /api/v1/pipeline/tools:
     get:
       operationId: listPipelineTools
       tags: [Pipelines]
       summary: List pipeline-compatible tools
-      description: Returns all tool IDs that can be used as pipeline steps.
+      description: Returns every tool ID that can be used as a pipeline step, plus the shared name, modality, and accepted input extensions for the tools that carry catalog metadata.
       security: []
       responses:
         "200":
-          description: Tool IDs
+          description: Tool IDs and metadata
           content:
             application/json:
               schema:
@@ -6507,9 +6880,33 @@ paths:
                     type: array
                     items:
                       type: string
+                  tools:
+                    type: array
+                    description: Catalog metadata for the subset of toolIds that has it; converters are listed only in toolIds.
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        name:
+                          type: string
+                        modality:
+                          type: string
+                          enum: [image, video, audio, document, file]
+                        acceptedInputs:
+                          type: array
+                          items:
+                            type: string
               example:
                 toolIds:
-                  - example
+                  - resize
+                tools:
+                  - id: resize
+                    name: Resize Image
+                    modality: image
+                    acceptedInputs:
+                      - .jpg
+                      - .png
 
   /api/v1/pipeline/batch:
     post:
@@ -6593,6 +6990,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   # --- Files ----------------------------------------------------------------
 
@@ -6656,8 +7055,16 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/UnauthorizedError"
+        "403":
+          description: Insufficient permissions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForbiddenError"
         "413":
           $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   /api/v1/download/{jobId}/{filename}:
     get:
@@ -6703,7 +7110,8 @@ paths:
       tags: [Files]
       summary: Generate image preview
       description: Convert any image (including HEIC/HEIF) to a WebP preview, resized to fit within 1200x1200 pixels.
-      security: []
+      security:
+        - bearerAuth: []
       requestBody:
         required: true
         content:
@@ -6820,6 +7228,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/UnauthorizedError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
     delete:
       operationId: bulkDeleteFiles
       tags: [Files]
@@ -6868,6 +7278,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/UnauthorizedError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   /api/v1/files/download:
     post:
@@ -7000,6 +7412,8 @@ paths:
               example:
                 error: Storage quota exceeded. Used 1030.0MB of 1024.0MB
                 code: STORAGE_QUOTA_EXCEEDED
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   /api/v1/files/save-result:
     post:
@@ -7156,6 +7570,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   /api/v1/files/{id}/download:
     get:
@@ -7194,6 +7610,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   /api/v1/files/{id}/thumbnail:
     get:
@@ -7232,6 +7650,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
 
   /api/v1/fetch-urls:
@@ -7259,8 +7679,10 @@ paths:
                     type: string
                     format: uri
                   minItems: 1
-                  maxItems: 50
-                  description: URLs of images to fetch (1-50)
+                  description: >-
+                    URLs of images to fetch (at least 1). The maximum per request
+                    is set by the server's MAX_URLS_PER_REQUEST environment
+                    variable (default 50).
             example:
               urls:
                 - https://example.com/
@@ -7322,6 +7744,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/UnauthorizedError"
+        "403":
+          description: Insufficient permissions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForbiddenError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   /api/v1/config/locale:
     get:
@@ -7343,6 +7773,33 @@ paths:
                     example: en
               example:
                 defaultLocale: en
+
+  /api/v1/config/limits:
+    get:
+      operationId: getUploadLimits
+      tags: [System]
+      summary: Get upload limits
+      description: |
+        The instance's per-file upload cap, shown before an upload is attempted.
+        `maxUploadSizeMb` is 0 when the operator set `MAX_UPLOAD_SIZE_MB=0`
+        (unlimited). Public endpoint; the value is not sensitive.
+      security: []
+      responses:
+        "200":
+          description: Upload limits
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - maxUploadSizeMb
+                properties:
+                  maxUploadSizeMb:
+                    type: number
+                    description: Per-file upload cap in MB. 0 means unlimited.
+                    example: 100
+              example:
+                maxUploadSizeMb: 100
 
   # --- Auth -----------------------------------------------------------------
 
@@ -7932,6 +8389,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/UnauthorizedError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
     get:
       operationId: listApiKeys
       tags: [API Keys]
@@ -7984,6 +8443,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/UnauthorizedError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   /api/v1/api-keys/{id}:
     delete:
@@ -8019,6 +8480,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/UnauthorizedError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   # --- Settings -------------------------------------------------------------
 
@@ -8050,6 +8513,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/UnauthorizedError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
     put:
       operationId: updateSettings
       tags: [Settings]
@@ -8099,6 +8564,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ForbiddenError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   /api/v1/settings/{key}:
     get:
@@ -8147,6 +8614,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   # --- Teams ----------------------------------------------------------------
 
@@ -8175,6 +8644,16 @@ paths:
                           type: string
                         name:
                           type: string
+                        storageQuota:
+                          type: [integer, "null"]
+                          minimum: 1
+                          maximum: 9007199254740991
+                          description: Team-wide limit on library storage, in bytes, counted across all members. null removes the limit.
+                        retentionHours:
+                          type: [integer, "null"]
+                          minimum: 1
+                          maximum: 2147483647
+                          description: Hours to keep the team's job results before they are deleted. null uses the instance default (FILE_MAX_AGE_HOURS). Only applies when the team_retention_overrides enterprise feature is on.
                         memberCount:
                           type: integer
                         createdAt:
@@ -8184,6 +8663,8 @@ paths:
                 teams:
                   - id: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
                     name: example
+                    storageQuota: 1
+                    retentionHours: 1
                     memberCount: 1
                     createdAt: '2026-11-04T09:00:00.000Z'
         "401":
@@ -8216,8 +8697,20 @@ paths:
               properties:
                 name:
                   type: string
+                storageQuota:
+                  type: [integer, "null"]
+                  minimum: 1
+                  maximum: 9007199254740991
+                  description: Team-wide limit on library storage, in bytes, counted across all members. null removes the limit.
+                retentionHours:
+                  type: [integer, "null"]
+                  minimum: 1
+                  maximum: 2147483647
+                  description: Hours to keep the team's job results before they are deleted. null uses the instance default (FILE_MAX_AGE_HOURS). Only applies when the team_retention_overrides enterprise feature is on.
             example:
               name: example
+              storageQuota: 1
+              retentionHours: 1
       responses:
         "201":
           description: Team created
@@ -8230,9 +8723,21 @@ paths:
                     type: string
                   name:
                     type: string
+                  storageQuota:
+                    type: [integer, "null"]
+                    minimum: 1
+                    maximum: 9007199254740991
+                    description: Team-wide limit on library storage, in bytes, counted across all members. null removes the limit.
+                  retentionHours:
+                    type: [integer, "null"]
+                    minimum: 1
+                    maximum: 2147483647
+                    description: Hours to keep the team's job results before they are deleted. null uses the instance default (FILE_MAX_AGE_HOURS). Only applies when the team_retention_overrides enterprise feature is on.
               example:
                 id: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
                 name: example
+                storageQuota: 1
+                retentionHours: 1
         "400":
           description: Invalid input
           content:
@@ -8394,7 +8899,10 @@ paths:
       operationId: getAuthConfig
       tags: [System]
       summary: Auth configuration
-      description: Check whether authentication is enabled on this instance. Public endpoint used by the frontend to determine login flow.
+      description: |
+        Check whether authentication is enabled on this instance and which sign-in methods the login page should offer. Public endpoint used by the frontend to determine the login flow.
+
+        `authEnabled` and `ssoEnforced` are always present. The OIDC keys (`oidcEnabled`, `oidcProviderName`, `oidcLoginUrl`) appear only when OIDC is enabled, and `oidcProviderName` is null when no provider name is set. The SAML keys (`samlEnabled`, `samlProviderName`, `samlLoginUrl`) appear only when SAML is enabled and licensed. `defaultCredentialsActive` appears only when authentication is enabled. `ssoEnforced` is false unless the instance is licensed for SSO enforcement.
       security: []
       responses:
         "200":
@@ -8403,11 +8911,33 @@ paths:
             application/json:
               schema:
                 type: object
+                required:
+                  - authEnabled
+                  - ssoEnforced
                 properties:
                   authEnabled:
                     type: boolean
+                  oidcEnabled:
+                    type: boolean
+                  oidcProviderName:
+                    type:
+                      - string
+                      - "null"
+                  oidcLoginUrl:
+                    type: string
+                  samlEnabled:
+                    type: boolean
+                  samlProviderName:
+                    type: string
+                  samlLoginUrl:
+                    type: string
+                  ssoEnforced:
+                    type: boolean
+                  defaultCredentialsActive:
+                    type: boolean
               example:
                 authEnabled: true
+                ssoEnforced: false
 
   /api/v1/jobs/{jobId}:
     get:
@@ -8458,6 +8988,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   /api/v1/jobs/{jobId}/progress:
     get:
@@ -8481,8 +9013,9 @@ paths:
         "200":
           description: >
             SSE stream of job progress frames. Single-file frames use `phase`, `percent`,
-            optional `stage`, and terminal `result` or `error` fields. Batch frames use
-            `status`, file counters, and `errors`. Heartbeat frames keep idle connections alive.
+            optional `stage`, and terminal `result`, `error`, `code`, `details`, or
+            `httpStatus` fields. Batch frames use `status`, file counters, `errors`, and
+            terminal `result`, `code`, or `details`. Heartbeat frames keep idle connections alive.
           content:
             text/event-stream:
               schema:
@@ -8508,6 +9041,23 @@ paths:
                       error:
                         type: string
                         description: Present on terminal failed frames
+                      code:
+                        type: string
+                        description: >
+                          Machine-readable reason on terminal failed frames, such as
+                          ENGINE_UNAVAILABLE when a processing engine (ffmpeg, qpdf, or
+                          LibreOffice) is missing or crashed. Matches the code a synchronous
+                          HTTP error reply carries.
+                      details:
+                        type: string
+                        description: >
+                          Operator hint that goes with code, such as a missing binary path.
+                          Absent when there is no hint.
+                      httpStatus:
+                        type: integer
+                        description: >
+                          HTTP status for rejected input (for example 413 or 422) when the
+                          job was answered asynchronously. Absent otherwise.
                       result:
                         type: object
                         additionalProperties: true
@@ -8535,6 +9085,25 @@ paths:
                         minimum: 0
                       currentFile:
                         type: string
+                      code:
+                        type: string
+                        description: >
+                          Terminal failed frames only. The shared fault the whole batch
+                          failed on, such as ENGINE_UNAVAILABLE when a processing engine is
+                          missing or crashed. Matches the code a synchronous HTTP error reply
+                          carries; absent when the failure had no single cause.
+                      details:
+                        type: string
+                        description: >
+                          Operator hint that goes with code, such as a missing binary path.
+                          The blank-name errors entry already reads "<message>: <hint>".
+                      result:
+                        type: object
+                        additionalProperties: true
+                        description: >
+                          Terminal frames only. The durable batch result (downloadUrl,
+                          fileResults) so a client that lost its HTTP response can settle
+                          from the stream.
                       errors:
                         type: array
                         items:
@@ -8572,6 +9141,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   # --- Admin ---------------------------------------------------------------
 
@@ -8666,7 +9237,7 @@ paths:
                     type: string
                   deployMode:
                     type: string
-                    enum: [embedded, external, native]
+                    enum: [embedded, external, native, desktop]
               example:
                 enabled: true
                 posthogApiKey: example
@@ -8782,6 +9353,13 @@ paths:
                       GPU before reducing it first (0 means no cap). Null when a
                       GPU may run the upscale. Boot-time guess until the AI
                       sidecar reports; the upscale result stays authoritative.
+                  canReseedVenv:
+                    type: boolean
+                    description: >-
+                      True when this install can rebuild the shared Python environment from a
+                      packaged base, so Reset also clears it. False on a native install, where
+                      Reset keeps the environment and clears only the models, the download cache
+                      and the install records.
               example:
                 bundles:
                   - id: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
@@ -8808,12 +9386,15 @@ paths:
                       stage: example
                     error: example
                 upscaleCpuMaxMp: 4
+                canReseedVenv: true
         "401":
           description: Authentication required
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/UnauthorizedError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   /api/v1/feedback:
     post:
@@ -8975,6 +9556,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   /api/v1/admin/tools/{toolId}/features/install:
     post:
@@ -9051,6 +9634,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   /api/v1/admin/features/{bundleId}/install:
     post:
@@ -9153,6 +9738,73 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /api/v1/admin/features/{bundleId}/install/cancel:
+    post:
+      operationId: cancelFeatureInstall
+      tags: [Features]
+      summary: Cancel a feature bundle install
+      description: |
+        Cancel a queued or running install for an AI feature bundle. Returns
+        canceled=true with the job id when an install was stopped. Returns 409
+        when nothing is installing, or when the install is in a phase it cannot
+        be interrupted (code FEATURE_INSTALL_BUSY). Requires features:manage permission.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: bundleId
+          in: path
+          required: true
+          description: Feature bundle identifier
+          schema:
+            type: string
+          example: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+      responses:
+        "200":
+          description: Install canceled
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  canceled:
+                    type: boolean
+                  jobId:
+                    type: string
+                    description: Job ID of the canceled install. Absent when nothing was running.
+              example:
+                canceled: true
+                jobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnauthorizedError"
+        "403":
+          description: Insufficient permissions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForbiddenError"
+        "404":
+          description: Unknown bundle ID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: >-
+            No install is in progress for this bundle, or the install is in a
+            phase that cannot be stopped (code FEATURE_INSTALL_BUSY)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConflictError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   /api/v1/admin/features/{bundleId}/uninstall:
     post:
@@ -9208,6 +9860,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ConflictError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   /api/v1/admin/features/disk-usage:
     get:
@@ -9268,11 +9922,13 @@ paths:
           example: 1
         - name: limit
           in: query
-          description: Results per page (1-100, default 50)
+          description: >-
+            Results per page (minimum 1, default 50). Capped at
+            AUDIT_LOG_MAX_LIMIT, which defaults to 100 and can be raised, or set
+            to 0 for no cap. A value over the cap returns 400 naming it.
           schema:
             type: integer
             minimum: 1
-            maximum: 100
             default: 50
           example: 50
         - name: action
@@ -10406,7 +11062,7 @@ paths:
       operationId: reverseVideo
       tags: [Video]
       summary: Reverse Video
-      description: Play a video clip backwards. Limited to clips up to 5 minutes.
+      description: Play a video clip backwards. Limited to clips up to 5 minutes by default; set `REVERSE_VIDEO_MAX_DURATION_S` to raise the limit, or to 0 for unlimited.
       security:
         - bearerAuth: []
       requestBody:
@@ -10457,7 +11113,7 @@ paths:
       operationId: videoLoudnorm
       tags: [Video]
       summary: Normalize Video Audio
-      description: Normalize video audio volume to broadcast standard (EBU R128).
+      description: Normalize video audio to -16 LUFS for streaming and podcast playback (EBU R128 loudness measurement).
       security:
         - bearerAuth: []
       requestBody:
@@ -11637,7 +12293,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-        "501":
+        "409":
           description: Feature not installed
           content:
             application/json:
@@ -11878,7 +12534,7 @@ paths:
       operationId: normalizeAudio
       tags: [Audio]
       summary: Normalize Audio
-      description: Even out loudness to broadcast standard levels (EBU R128, -16 LUFS).
+      description: Normalize audio to -16 LUFS for streaming and podcast playback (EBU R128 loudness measurement).
       security:
         - bearerAuth: []
       requestBody:
@@ -11950,6 +12606,7 @@ paths:
                     JSON string with options:
                     - `fadeInS` (number 0-30, default 1) - Fade-in duration in seconds
                     - `fadeOutS` (number 0-30, default 1) - Fade-out duration in seconds
+                    At least one of `fadeInS` or `fadeOutS` must be above 0.
             example:
               file: photo.png
               settings: '{}'
@@ -12709,7 +13366,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-        "501":
+        "409":
           description: Feature not installed
           content:
             application/json:
@@ -13918,7 +14575,7 @@ paths:
       operationId: cropPdf
       tags: [PDF]
       summary: Crop PDF
-      description: Crop all pages with a uniform margin.
+      description: Crop all pages by margins or to a region.
       security:
         - bearerAuth: []
       requestBody:
@@ -13936,8 +14593,12 @@ paths:
                 settings:
                   type: string
                   description: |
-                    JSON string with options:
-                    - `margin` (number 0-2000, default 20) - Uniform crop margin in points
+                    JSON string with options (all values in points):
+                    - `mode` ("uniform" | "sides" | "region", default "uniform") - How to crop. Each mode reads only its own fields
+                    - `margin` (number 0-2000, default 20) - `uniform`: crop margin for every edge
+                    - `top`, `right`, `bottom`, `left` (number 0-2000, default 0) - `sides`: crop margin for each edge
+                    - `x`, `y` (number 0-14400, default 0) - `region`: offset from each page's left and top edges
+                    - `width`, `height` (number 1-14400, default 288 and 432) - `region`: size of the region, which must fit inside every page
             example:
               file: photo.png
               settings: '{}'
@@ -15560,7 +16221,8 @@ paths:
         Extract text from scanned PDF documents page by page. Fast uses the
         built-in Tesseract runtime. Balanced and Best use the optional signed
         RapidOCR runtime with pinned PP-OCR ONNX models. Explicit tier requests
-        never silently downgrade. A request can select at most 50 pages.
+        never silently downgrade. A request can select at most
+        MAX_OCR_PDF_PAGES pages (default 50; 0 means unlimited).
       security:
         - bearerAuth: []
       requestBody:
@@ -15656,8 +16318,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "409":
+          description: Requested Balanced/Best runtime is not installed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeatureNotInstalledError"
         "501":
-          description: Requested Balanced/Best runtime is not installed or is incompatible
+          description: Requested Balanced/Best runtime is incompatible with this host
           content:
             application/json:
               schema:
@@ -16648,7 +17316,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-        "501":
+        "409":
           description: Feature not installed
           content:
             application/json:
@@ -16743,7 +17411,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-        "501":
+        "409":
           description: Feature not installed
           content:
             application/json:
@@ -16769,8 +17437,7 @@ paths:
                 text:
                   type: string
                   minLength: 1
-                  maxLength: 256
-                  description: Text to encode in the barcode
+                  description: Text to encode in the barcode. There is no fixed limit; each format rejects text it cannot hold
                 type:
                   type: string
                   enum: [code128, ean13, upca, code39, itf14, datamatrix]
@@ -16936,7 +17603,7 @@ paths:
                     - `borderWidth` (integer 0-200, default 0) - Border width in pixels
                     - `borderColor` (string, default "#ffffff") - Border hex color
                     - `background` (string, default "transparent") - "transparent" or a hex color for corners
-                    - `outputSize` (integer 16-4096, optional) - Final square dimension in pixels
+                    - `outputSize` (integer 16-16383, optional) - Final square dimension in pixels
             example:
               file: photo.png
               settings: '{}'
@@ -17543,7 +18210,7 @@ paths:
                   type: string
                   description: |
                     JSON string with options:
-                    - `width` (integer 4-64, default 16) - Target width in pixels
+                    - `width` (integer 4-16383, default 16) - Target width in pixels
                     - `blur` (number 0-20, default 2) - Blur radius (for blur strategy)
                     - `strategy` (string, default "blur") - One of: blur, pixelate, solid
                     - `format` (string, default "webp") - One of: webp, png, jpeg
@@ -17739,7 +18406,7 @@ paths:
         `/api/v1/tools/image/passport-photo/analyze` to analyze an image,
         then `/api/v1/tools/image/passport-photo/generate` to create the final
         passport photo. This base route returns a 400 guidance error when the
-        required feature bundles are installed, or 501 when they are missing.
+        required feature bundles are installed, or 409 when they are missing.
       security:
         - bearerAuth: []
       responses:
@@ -17755,7 +18422,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/UnauthorizedError"
-        "501":
+        "409":
           description: Feature not installed
           content:
             application/json:
@@ -20809,6 +21476,82 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /api/v1/tools/pdf/pdf-to-jpg/batch:
+    post:
+      operationId: pdfToJpgBatch
+      tags: [PDF]
+      summary: PDF to JPG (batch)
+      description: >-
+        Convert several PDFs to JPG in one request. Each input produces a ZIP of
+        its page images, and the response is a ZIP holding one archive per
+        input, in upload order. The output format is locked to JPG.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+                  description: PDF files to convert (one or more).
+                settings:
+                  type: string
+                  description: Same settings as the single-file endpoint. The output format is locked on preset paths.
+                clientJobId:
+                  type: string
+                  pattern: '^(?!\d+$)(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$'
+                  maxLength: 128
+                  description: Optional client-generated job ID for progress tracking.
+            example:
+              file:
+                - photo.pdf
+              settings: '{}'
+              clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+      responses:
+        "200":
+          $ref: "#/components/responses/PdfBatchArchive"
+        "400":
+          description: Invalid input or settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnauthorizedError"
+        "403":
+          description: Insufficient permissions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForbiddenError"
+        "409":
+          description: clientJobId is already in use
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConflictError"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "422":
+          description: All files failed processing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
   /api/v1/tools/pdf/pdf-to-png:
     post:
       operationId: pdfToPngTool
@@ -20874,6 +21617,82 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /api/v1/tools/pdf/pdf-to-png/batch:
+    post:
+      operationId: pdfToPngBatch
+      tags: [PDF]
+      summary: PDF to PNG (batch)
+      description: >-
+        Convert several PDFs to PNG in one request. Each input produces a ZIP of
+        its page images, and the response is a ZIP holding one archive per
+        input, in upload order. The output format is locked to PNG.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+                  description: PDF files to convert (one or more).
+                settings:
+                  type: string
+                  description: Same settings as the single-file endpoint. The output format is locked on preset paths.
+                clientJobId:
+                  type: string
+                  pattern: '^(?!\d+$)(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$'
+                  maxLength: 128
+                  description: Optional client-generated job ID for progress tracking.
+            example:
+              file:
+                - photo.pdf
+              settings: '{}'
+              clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+      responses:
+        "200":
+          $ref: "#/components/responses/PdfBatchArchive"
+        "400":
+          description: Invalid input or settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnauthorizedError"
+        "403":
+          description: Insufficient permissions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForbiddenError"
+        "409":
+          description: clientJobId is already in use
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConflictError"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "422":
+          description: All files failed processing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
   /api/v1/tools/pdf/pdf-to-tiff:
     post:
       operationId: pdfToTiffTool
@@ -20938,6 +21757,82 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+
+  /api/v1/tools/pdf/pdf-to-tiff/batch:
+    post:
+      operationId: pdfToTiffBatch
+      tags: [PDF]
+      summary: PDF to TIFF (batch)
+      description: >-
+        Convert several PDFs to TIFF in one request. Each input produces a ZIP of
+        its page images, and the response is a ZIP holding one archive per
+        input, in upload order. The output format is locked to TIFF.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+                  description: PDF files to convert (one or more).
+                settings:
+                  type: string
+                  description: Same settings as the single-file endpoint. The output format is locked on preset paths.
+                clientJobId:
+                  type: string
+                  pattern: '^(?!\d+$)(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$'
+                  maxLength: 128
+                  description: Optional client-generated job ID for progress tracking.
+            example:
+              file:
+                - photo.pdf
+              settings: '{}'
+              clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+      responses:
+        "200":
+          $ref: "#/components/responses/PdfBatchArchive"
+        "400":
+          description: Invalid input or settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnauthorizedError"
+        "403":
+          description: Insufficient permissions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForbiddenError"
+        "409":
+          description: clientJobId is already in use
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConflictError"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "422":
+          description: All files failed processing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   /api/v1/tools/video/mov-to-mp4:
     post:
@@ -26709,6 +27604,8 @@ paths:
           description: Cancellation request result
         "401":
           description: Authentication required
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   /api/v1/preferences:
     get:
@@ -26723,6 +27620,8 @@ paths:
           description: Preference map
         "401":
           description: Authentication required
+        "429":
+          $ref: "#/components/responses/RateLimited"
     put:
       operationId: updatePreferences
       tags: [Settings]
@@ -26744,6 +27643,8 @@ paths:
           description: Invalid preferences body
         "401":
           description: Authentication required
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   /api/auth/mfa/enroll:
     post:
@@ -27015,6 +27916,8 @@ paths:
           description: File not found
         "422":
           description: Could not generate preview
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   /api/v1/preview/generate:
     post:
@@ -27022,7 +27925,8 @@ paths:
       tags: [Files]
       summary: Generate upload preview
       description: Generate an on-demand MP4 or MP3 preview for an uploaded media file.
-      security: []
+      security:
+        - bearerAuth: []
       requestBody:
         required: true
         content:
@@ -27045,6 +27949,8 @@ paths:
           $ref: "#/components/responses/PayloadTooLarge"
         "422":
           description: Could not generate preview
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   /api/v1/admin/log-level:
     get:
@@ -27239,6 +28145,8 @@ paths:
             limits; `MAX_UPLOAD_SIZE_MB` doesn't apply to it.
         "507":
           description: Insufficient storage for the authenticated archive and expanded runtime
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   /api/v1/enterprise/scim/token:
     post:
@@ -27317,6 +28225,8 @@ paths:
       responses:
         "200":
           description: SCIM user list
+        "429":
+          $ref: "#/components/responses/RateLimited"
     post:
       operationId: createScimUser
       security:
@@ -27327,6 +28237,8 @@ paths:
       responses:
         "201":
           description: SCIM user created
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   /api/v1/scim/v2/Users/{id}:
     get:
@@ -27346,6 +28258,8 @@ paths:
       responses:
         "200":
           description: SCIM user
+        "429":
+          $ref: "#/components/responses/RateLimited"
     put:
       operationId: updateScimUser
       security:
@@ -27363,6 +28277,8 @@ paths:
       responses:
         "200":
           description: SCIM user updated
+        "429":
+          $ref: "#/components/responses/RateLimited"
     delete:
       operationId: deleteScimUser
       security:
@@ -27380,6 +28296,8 @@ paths:
       responses:
         "200":
           description: SCIM user deactivated
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
     patch:
       operationId: patchScimUser
@@ -27447,6 +28365,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   /api/v1/scim/v2/Groups:
     get:
@@ -27459,6 +28379,8 @@ paths:
       responses:
         "200":
           description: SCIM group list
+        "429":
+          $ref: "#/components/responses/RateLimited"
     post:
       operationId: createScimGroup
       security:
@@ -27469,6 +28391,8 @@ paths:
       responses:
         "201":
           description: SCIM group created
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   /api/v1/scim/v2/Groups/{id}:
     get:
@@ -27488,6 +28412,8 @@ paths:
       responses:
         "200":
           description: SCIM group
+        "429":
+          $ref: "#/components/responses/RateLimited"
     put:
       operationId: updateScimGroup
       security:
@@ -27505,6 +28431,8 @@ paths:
       responses:
         "200":
           description: SCIM group updated
+        "429":
+          $ref: "#/components/responses/RateLimited"
     delete:
       operationId: deleteScimGroup
       security:
@@ -27522,6 +28450,8 @@ paths:
       responses:
         "204":
           description: SCIM group deleted
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
     patch:
       operationId: patchScimGroup
@@ -27589,6 +28519,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   /api/v1/enterprise/audit/export:
     get:
@@ -27993,6 +28925,8 @@ paths:
           description: Upgrade readiness result
         "403":
           description: Feature not licensed or insufficient permissions
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   /llms.txt:
     get:
@@ -28039,6 +28973,25 @@ paths:
               schema:
                 type: string
               example: example
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /api/v1/openapi.json:
+    get:
+      operationId: getOpenApiJson
+      tags: [System]
+      summary: OpenAPI JSON
+      description: Machine-readable OpenAPI 3.1 specification as JSON, for OpenAPI tool servers such as OpenWebUI.
+      security: []
+      responses:
+        "200":
+          description: OpenAPI JSON document
+          content:
+            application/json:
+              schema:
+                type: object
+              example: {}
+        "429":
+          $ref: "#/components/responses/RateLimited"
   /api/v1/tools/popular:
     get:
       operationId: getPopularTools

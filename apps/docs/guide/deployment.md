@@ -247,6 +247,16 @@ docker logs SnapOtter 2>&1 | head -20
 
 If AI tools run on CPU even though `--gpus all` and the NVIDIA Container Toolkit are set up correctly, reinstall the affected bundle (for example Background Removal) from **Settings → AI Features**. The installer restores the GPU build of ONNX Runtime, which a CPU-only build pulled in by another bundle (such as transcription) can otherwise shadow in the shared AI environment. If reinstalling from the UI doesn't restore GPU on an older image, see the manual repair in [issue #490](https://github.com/snapotter-hq/SnapOtter/issues/490).
 
+## Proxmox LXC {#proxmox-lxc}
+
+The Proxmox LXC installer is maintained in the [community-scripts](https://community-scripts.org) project, not in this repository. It doesn't use the `admin` / `admin` defaults from the Docker examples. The install generates a random 20 character password for the `admin` user and saves it inside the container. Open a shell in the container and run:
+
+```bash
+cat ~/snapotter.creds
+```
+
+The same value sits in `DEFAULT_PASSWORD` in `/opt/snapotter_data/.env`. That variable only seeds the account on first run, so if you've since changed the password in the app, the file no longer matches it.
+
 ## Hardware Requirements {#hardware-requirements}
 
 These numbers come from benchmarks across a range of systems, from a modern amd64 workstation with an NVIDIA RTX 4070 down to a Raspberry Pi, running the whole tool catalog on each and sweeping Docker resource limits to find the real floor.
@@ -262,6 +272,8 @@ Running at the small end of these tiers (a Pi, an old laptop, a 2 GB VPS)? [Low-
 | Full | Everything at speed incl. GPU AI; large batches; many users | 6-8 cores | 8 GB | NVIDIA 8 GB+ VRAM (12 GB comfortable) | ~35 GB |
 
 **Architecture: 64-bit only** (`linux/amd64` or `linux/arm64`). SnapOtter runs natively on Intel/AMD servers, Apple Silicon Macs, and 64-bit ARM boards including the **Raspberry Pi 4 and 5** (4-8 GB). It does **not** run on 32-bit ARM (`armv7`/`armhf`; no image is built for it), nor on 512 MB-class boards such as the Pi Zero, which are below the memory floor (see below).
+
+Since 2.4.0 the `linux/arm64` image runs Ubuntu 24.04 with Python 3.12, the same as `linux/amd64`. If you had AI features installed on arm64, reinstall them from **Settings → AI Features** after upgrading. The app warns you when a feature needs it.
 
 ### Minimum (image, files, and light PDF tools; no AI) {#minimum-image-files-and-light-pdf-tools-no-ai}
 
@@ -314,10 +326,10 @@ Some tools depend on more than one shared bundle. For example, Passport Photo ne
 
 Optional AI pack storage and CPU memory floors (SnapOtter checks available memory before dispatching to the Python sidecar and refuses runs below the bundle's free-memory floor immediately):
 
-| Bundle | Disk Size | CPU Memory Floor |
+| Bundle | Download Size | CPU Memory Floor |
 |---|---|---|
-| Face detection | 200-300 MB | 2 GB host RAM (~0.5 GB free) |
-| Transcription | ~600 MB | 4 GB host RAM (~2 GB free) |
+| Face detection | 30-60 MB | 2 GB host RAM (~0.5 GB free) |
+| Transcription | 800-900 MB | 4 GB host RAM (~2 GB free) |
 | Object eraser + Colorize | 1-2 GB | 4 GB host RAM (~2 GB free) |
 | Accurate OCR (`balanced`/`best`) | ~208-234 MiB download / ~409-488 MiB installed | 4 GiB configured effective memory (`fast` runs on 2 GB) |
 | Background removal | 4-5 GB | 4 GB host RAM (~2.5 GB free) |
@@ -409,6 +421,10 @@ See the [complete format list](/guide/supported-formats) for details on every su
 
 Change AI bundles with only one replica running. Installing a bundle, importing one offline, or resetting the AI environment rewrites the shared Python environment in `/data/ai/venv`. An install waits for AI jobs on its own replica and every one of these restarts that replica's sidecar afterwards, but none of them can see AI jobs on the other replicas. Their sidecars keep torch and ONNX Runtime loaded from that directory while it's rewritten, and can crash mid-job. Scale the deployment down to one replica (or stop the others), make the change, then scale back up.
 
+### AI bundles after an image upgrade {#ai-bundles-after-an-image-upgrade}
+
+AI bundles live inside the Python environment at `/data/ai/venv`, which the container seeds from the image on first start. When an update changes the image's base Python packages, the `/opt/venv/.venv-version` stamp (a hash of the interpreter version and `pip freeze`) stops matching the copy on the volume. The next start rebuilds `/data/ai/venv` from the image and resets `/data/ai/installed.json`, so installed bundles stop working until you reinstall them from **Settings → AI Features**. If bundles were installed, the container log prints `WARNING: Installed AI feature bundles were reset after base venv upgrade. Reinstall them from the Settings page.`, which is expected on those releases and not a failure. Models under `/data/ai/models` are kept, and only an update that moves the stamp triggers this, so most upgrades leave your bundles in place.
+
 ## Volumes {#volumes}
 
 | Mount / Volume | Purpose | Required? |
@@ -436,7 +452,7 @@ volumes:
   - SnapOtter-data:/data
 ```
 
-**Bind mounts**: you manage permissions. Set `PUID`/`PGID` to match your host user:
+**Bind mounts**: you manage permissions. Set [`PUID`](/guide/configuration#env-puid)/[`PGID`](/guide/configuration#env-pgid) to match your host user:
 ```yaml
 volumes:
   - ./SnapOtter-data:/data
@@ -477,24 +493,69 @@ The image's writable directories are group-owned by GID 0 and group-writable, so
 
 The startup error names the exact UID to use, so the quickest path is to start the app once, read the message, then `chown` (or adjust the user) accordingly.
 
+### Podman and SELinux {#podman-selinux}
+
+These steps were tested with rootless Podman 6.1 and podman-compose 1.6 on Fedora 45 with SELinux enforcing.
+
+The Compose files in these docs run as they are with `podman compose up -d` (or `podman-compose up -d`). Write the image with its registry, `docker.io/snapotter/snapotter:latest`, so Podman doesn't have to resolve a short name.
+
+**Named volumes** need no changes. Podman labels them for SELinux itself.
+
+**Bind mounts** need `:Z` on each one. Without it, SELinux stops the container writing to the directory, and it restarts in a loop logging `mkdir: cannot create directory '/data/ai': Permission denied`. `:Z` relabels the directory for this container only. Use lowercase `:z` instead if another container has to share the same directory. Only point either at a directory made for SnapOtter, never your home directory or a system path, because Podman changes its SELinux label.
+
+```yaml
+services:
+  snapotter:
+    image: docker.io/snapotter/snapotter:latest
+    container_name: SnapOtter
+    ports:
+      - "1349:1349"
+    volumes:
+      - ./data:/data:Z
+      - ./workspace:/tmp/workspace:Z
+    environment:
+      - DEFAULT_USERNAME=admin
+      - DEFAULT_PASSWORD=admin
+    restart: unless-stopped
+```
+
+**File ownership.** Rootless Podman maps the container's users into your subordinate ID range, so files SnapOtter writes to a bind mount show up on the host owned by a high number such as `525286`, not by you. Setting `PUID`/`PGID` alone doesn't change that. You can still list or remove them through the same mapping:
+
+```bash
+podman unshare ls -l data
+podman unshare rm -rf data
+```
+
+To have the files owned by your own user, map your UID into the container, keep the entrypoint starting as root so it can set up the volumes, and pass your IDs:
+
+```yaml
+    userns_mode: keep-id
+    user: "0:0"
+    environment:
+      - PUID=1000    # your UID (run: id -u)
+      - PGID=1000    # your GID (run: id -g)
+```
+
+If your UID isn't 1000 but your GID is, `PGID` isn't applied yet ([#5392](https://github.com/snapotter-hq/SnapOtter/issues/5392)).
+
 ## Environment Variables {#environment-variables}
 
 | Variable | Default | Description |
 |---|---|---|
-| `AUTH_ENABLED` | `true` | Enable/disable login requirement |
-| `DEFAULT_USERNAME` | `admin` | Initial admin username |
-| `DEFAULT_PASSWORD` | `admin` | Initial admin password (forced change on first login) |
-| `MAX_UPLOAD_SIZE_MB` | `0` (unlimited) | Per-file upload limit in MB. The image ships `0`; a source build starts at 100 |
-| `MAX_BATCH_SIZE` | `0` (unlimited) | Max files per batch request. The image ships `0`; a source build starts at 100 |
-| `RATE_LIMIT_PER_MIN` | `1000` | API requests per minute per IP (set 0 to disable) |
-| `MAX_USERS` | `0` (unlimited) | Maximum user accounts |
-| `TRUST_PROXY` | `loopback,linklocal,uniquelocal` | Which peers may set the client IP through `X-Forwarded-For`. Private networks only by default |
+| [`AUTH_ENABLED`](/guide/configuration#env-auth-enabled) | `true` | Enable/disable login requirement |
+| [`DEFAULT_USERNAME`](/guide/configuration#env-default-username) | `admin` | Initial admin username |
+| [`DEFAULT_PASSWORD`](/guide/configuration#env-default-password) | `admin` | Initial admin password (forced change on first login) |
+| [`MAX_UPLOAD_SIZE_MB`](/guide/configuration#env-max-upload-size-mb) | `0` (unlimited) | Per-file upload limit in MB. The image ships `0`; a source build starts at 100 |
+| [`MAX_BATCH_SIZE`](/guide/configuration#env-max-batch-size) | `0` (unlimited) | Max files per batch request. The image ships `0`; a source build starts at 100 |
+| [`RATE_LIMIT_PER_MIN`](/guide/configuration#env-rate-limit-per-min) | `1000` | API requests per minute per IP (set 0 to disable) |
+| [`MAX_USERS`](/guide/configuration#env-max-users) | `0` (unlimited) | Maximum user accounts |
+| [`TRUST_PROXY`](/guide/configuration#env-trust-proxy) | `loopback,linklocal,uniquelocal` | Which peers may set the client IP through `X-Forwarded-For`. Private networks only by default |
 | `PUID` | `999` | Run as this UID (for bind mount permissions). Needs a writable root filesystem; see the [security guide](/guide/security#why-read-only-is-not-set) |
 | `PGID` | `999` | Run as this GID (for bind mount permissions). Needs a writable root filesystem; see the [security guide](/guide/security#why-read-only-is-not-set) |
-| `LOG_LEVEL` | `info` | Log verbosity: fatal, error, warn, info, debug, trace |
-| `CONCURRENT_JOBS` | `0` (auto) | Max parallel AI processing jobs |
-| `SESSION_DURATION_HOURS` | `168` | Login session lifetime (7 days) |
-| `CORS_ORIGIN` | (empty) | Comma-separated allowed origins, or empty for same-origin |
+| [`LOG_LEVEL`](/guide/configuration#env-log-level) | `info` | Log verbosity: fatal, error, warn, info, debug, trace |
+| [`CONCURRENT_JOBS`](/guide/configuration#env-concurrent-jobs) | `0` (auto) | Max parallel AI processing jobs |
+| [`SESSION_DURATION_HOURS`](/guide/configuration#env-session-duration-hours) | `168` | Login session lifetime (7 days) |
+| [`CORS_ORIGIN`](/guide/configuration#env-cors-origin) | (empty) | Comma-separated allowed origins, or empty for same-origin |
 
 ### Outbound proxy and private CA {#outbound-proxy-and-private-ca}
 
@@ -576,7 +637,7 @@ server {
 
 ### Deploying under a subpath {#subpath}
 
-To serve `https://example.com/snapotter`, set `BASE_PATH=/snapotter` in the
+To serve `https://example.com/snapotter`, set [`BASE_PATH=/snapotter`](/guide/configuration#env-base-path) in the
 SnapOtter container environment and restart it. The official CPU and GPU Compose
 files also accept `BASE_PATH` from your shell or Compose `.env` file. The same
 image works at any path; no frontend rebuild is needed.
@@ -607,7 +668,7 @@ location /snapotter/ {
 This example preserves the prefix. Proxies that strip `/snapotter` before
 forwarding are supported too. Internal health checks can keep using
 `/api/v1/health`. For OIDC or SAML, also set
-`EXTERNAL_URL=https://example.com/snapotter` and update the identity provider's
+[`EXTERNAL_URL=https://example.com/snapotter`](/guide/oidc#env-external-url) and update the identity provider's
 callback URLs to include `/snapotter/api/auth/oidc/callback` or
 `/snapotter/api/auth/saml/callback` respectively.
 
@@ -718,11 +779,13 @@ Semantic-release determines the version from commit history. The `latest` Docker
 
 ## Analytics {#analytics}
 
-SnapOtter includes anonymous product analytics (tool usage patterns, error reports) to help catch bugs and improve features. A new instance asks its administrator on first run and sends nothing until answered. Your files, file names, and personal data are never part of this. SnapOtter works normally with analytics disabled.
+SnapOtter includes anonymous product analytics (tool usage patterns, error reports) to help catch bugs and improve features. It is on by default, and an admin can turn it off in Settings. Your files, file names, and personal data are never part of this. SnapOtter works normally with analytics disabled.
 
 ### Disabling analytics {#disabling-analytics}
 
 The runtime opt-out is a one-click admin toggle. Open Settings > System > Privacy and turn off Anonymous Product Analytics. It stops immediately for the whole instance, no rebuild required.
+
+To start a new instance with analytics already off, set [`SNAPOTTER_ANALYTICS_DEFAULT=off`](/guide/configuration#env-snapotter-analytics-default) on the app service before its first boot. It only sets the starting value, so an admin can still turn analytics on later.
 
 For an image that can never emit analytics, set the build-time hard-off by cloning the repository and rebuilding:
 

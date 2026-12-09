@@ -20,6 +20,8 @@ interface ToolDropzoneProps {
   onUrlImport?: (file: File) => boolean | undefined;
   bulkModalOpen?: boolean;
   onBulkModalOpenChange?: (open: boolean) => void;
+  /** The tool's AI bundle finished installing on this page; say it's ready for a file. */
+  justInstalled?: boolean;
 }
 
 const FORMATS_LIMIT = 8;
@@ -37,6 +39,12 @@ export function formatToolAcceptedInputs(
   return `${visible} ${format(andMoreLabel, { count: formatted.length - FORMATS_LIMIT })}`;
 }
 
+/** The complete accepted-format list, for the hint's "and N more" disclosure. */
+export function formatToolAcceptedInputsFull(inputs: readonly string[] | undefined): string | null {
+  if (!inputs || inputs.length === 0) return null;
+  return inputs.map((ext) => ext.replace(/^\./, "").toUpperCase()).join(", ");
+}
+
 export function ToolDropzone({
   tool,
   accept,
@@ -47,6 +55,7 @@ export function ToolDropzone({
   onUrlImport,
   bulkModalOpen,
   onBulkModalOpenChange,
+  justInstalled = false,
 }: ToolDropzoneProps) {
   const { t } = useTranslation();
 
@@ -58,6 +67,17 @@ export function ToolDropzone({
 
   const formatsDisplay = useMemo(
     () => formatToolAcceptedInputs(tool.acceptedInputs, t.toolPage.andMore),
+    [tool.acceptedInputs, t.toolPage.andMore],
+  );
+  const formatsFull = useMemo(
+    () => formatToolAcceptedInputsFull(tool.acceptedInputs),
+    [tool.acceptedInputs],
+  );
+  const formatsMore = useMemo(
+    () =>
+      tool.acceptedInputs && tool.acceptedInputs.length > FORMATS_LIMIT
+        ? format(t.toolPage.andMore, { count: tool.acceptedInputs.length - FORMATS_LIMIT })
+        : undefined,
     [tool.acceptedInputs, t.toolPage.andMore],
   );
 
@@ -76,6 +96,15 @@ export function ToolDropzone({
         </p>
       </div>
 
+      {justInstalled && (
+        <p
+          role="status"
+          className="w-full rounded-lg border border-border bg-background px-4 py-2 text-center text-sm font-medium text-foreground"
+        >
+          {format(t.toolPage.installedReady, { tool: getToolName(t, tool.id, tool.name) })}
+        </p>
+      )}
+
       {/* Dropzone */}
       <Dropzone
         onFiles={onFiles}
@@ -84,6 +113,9 @@ export function ToolDropzone({
         multiple={resolvedMultiple}
         fileFilter={fileFilter}
         acceptDescription={formatsDisplay ?? undefined}
+        fullAcceptDescription={formatsFull ?? undefined}
+        acceptDescriptionMore={formatsMore}
+        resetKey={tool.id}
         cameraCapture={toolAcceptsCameraPhotos(tool.acceptedInputs)}
         enablePaste={enablePaste}
         bulkModalOpen={bulkModalOpen}

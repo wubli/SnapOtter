@@ -1,3 +1,5 @@
+import { verbAliasFor } from "./verb-aliases.js";
+
 /** Format synonyms: canonical -> equivalent spellings. Used both ways during normalization. */
 export const FORMAT_ALIASES: Record<string, string[]> = {
   jpg: ["jpeg", "jpe"],
@@ -7,6 +9,7 @@ export const FORMAT_ALIASES: Record<string, string[]> = {
   excel: ["xls", "xlsx", "spreadsheet"],
   powerpoint: ["ppt", "pptx"],
   markdown: ["md"],
+  aiff: ["aif"],
   image: ["photo", "pic", "picture", "img"],
 };
 
@@ -134,6 +137,11 @@ const BARE_MODALITY_WORDS = new Set([
   "documents",
 ]);
 
+/** Whether the query normalizes to one, so "photo" and "picture" count too. */
+export function isBareModalityQuery(raw: string): boolean {
+  return BARE_MODALITY_WORDS.has(normalizeSearchQuery(raw));
+}
+
 /** Filler words stripped from queries so "convert mp4 to mp3 file" reduces to "mp4 to mp3". */
 const FILLER = new Set([
   "convert",
@@ -151,10 +159,11 @@ const FILLER = new Set([
 /**
  * Normalize a search query to a canonical token string. Lowercases, collapses
  * separators, splits joined forms (jpg2png, jpgtopng), maps the standalone
- * digit 2 to "to", expands synonyms and fixes misspellings, drops filler.
- * Returns a space-joined token string (filler-stripped except the connective).
+ * digit 2 to "to", expands format and verb synonyms, fixes misspellings and
+ * drops filler. Returns a space-joined token string (filler-stripped except
+ * the connective). `locale` selects the verb table; only English has one today.
  */
-export function normalizeSearchQuery(raw: string): string {
+export function normalizeSearchQuery(raw: string, locale = "en"): string {
   let s = raw.toLowerCase().trim();
   // "jpg2png", "mp42mp3" -> "jpg to png", "mp4 to mp3", only between known formats (#1366).
   s = s.replace(JOINED_CONVERSION_DIGIT, "$1$2 to $3");
@@ -176,6 +185,8 @@ export function normalizeSearchQuery(raw: string): string {
       // known alias loses its "s": "ts" and "ass" are formats in their own right.
       tok = ALIAS_TO_CANONICAL[tok.slice(0, -1)];
     }
+    const verb = verbAliasFor(tok, locale);
+    if (verb) tok = verb;
     if (tok === "to") {
       out.push("to");
       continue;

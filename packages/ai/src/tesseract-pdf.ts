@@ -11,6 +11,7 @@ import {
   type TesseractRuntimeMetadata,
 } from "./tesseract.js";
 
+/** Default page cap for the OCR PDF tool. The API derives this from MAX_OCR_PDF_PAGES. */
 export const MAX_PDF_OCR_PAGES = 50;
 /** Shared Fast/accurate UTF-8 text ceiling, including PDF page headings. */
 export const MAX_PDF_OCR_OUTPUT_BYTES = 1_000_000;
@@ -37,6 +38,11 @@ export interface RunTesseractPdfOptions {
   enhance?: boolean;
   /** Requested raster resolution. Oversized pages are automatically rendered lower. */
   dpi?: number;
+  /**
+   * Most pages a selection may span. Omitted keeps MAX_PDF_OCR_PAGES; 0 lifts
+   * the cap, though the output byte cap and timeout still bound a run.
+   */
+  maxPages?: number;
   timeoutMs?: number;
   signal?: AbortSignal;
   onProgress?: (progress: number, stage: string) => void;
@@ -92,67 +98,96 @@ function validatePositiveInteger(value: number, label: string, maximum?: number)
  * Parse a strict 1-based page list such as `all`, `1-3,5`, or `2,4-6`.
  *
  * Rejections are ToolInputError: the spec is user-typed and only checkable
- * against the real page count here in the worker, long after Zod. As plain
- * Errors these were reported to Sentry as bug-class events and reached the
- * user as opaque failures (NODE-55).
+ * against the real page count. The route calls this before queueing so a
+ * too-large selection is a 400; the worker calls it again as a backstop. As
+ * plain Errors these were reported to Sentry as bug-class events and reached
+ * the user as opaque failures (NODE-55).
  */
-export function parsePdfPageSpec(spec: string, totalPages: number): number[] {
+export function parsePdfPageSpec(
+  spec: string,
+  totalPages: number,
+  maxPages: number = MAX_PDF_OCR_PAGES,
+): number[] {
   validatePositiveInteger(totalPages, "PDF page count");
+  if (!Number.isInteger(maxPages) || maxPages < 0) {
+    throw new Error("PDF OCR page cap must be a non-negative integer");
+  }
   const normalized = spec.trim();
   if (!normalized) throw new ToolInputError("No pages specified", { code: "INVALID_PAGE_RANGE" });
 
+  const ranges: Array<{ start: number; end: number }> = [];
   if (normalized.toLowerCase() === "all") {
-    if (totalPages > MAX_PDF_OCR_PAGES) {
-      throw new ToolInputError(`Too many pages for OCR (max ${MAX_PDF_OCR_PAGES})`, {
-        code: "TOO_MANY_PAGES",
-      });
+    ranges.push({ start: 1, end: totalPages });
+  } else {
+    for (const rawPart of normalized.split(",")) {
+      const part = rawPart.trim();
+      if (!part)
+        throw new ToolInputError(`Invalid page selection: "${spec}"`, {
+          code: "INVALID_PAGE_RANGE",
+        });
+
+      const match = /^(\d+)(?:\s*-\s*(\d+))?$/.exec(part);
+      if (!match)
+        throw new ToolInputError(`Invalid page selection: "${part}"`, {
+          code: "INVALID_PAGE_RANGE",
+        });
+
+      const start = Number(match[1]);
+      const end = match[2] === undefined ? start : Number(match[2]);
+      if (start < 1 || end < 1) {
+        throw new ToolInputError(`Invalid page selection: "${part}" (pages start at 1)`, {
+          code: "INVALID_PAGE_RANGE",
+        });
+      }
+      if (start > end) {
+        throw new ToolInputError(
+          `Invalid page selection: "${part}" (range start is after range end)`,
+          { code: "INVALID_PAGE_RANGE" },
+        );
+      }
+      if (end > totalPages) {
+        throw new ToolInputError(
+          `Invalid page selection: "${part}" (document has ${totalPages} pages)`,
+          { code: "PAGE_OUT_OF_RANGE" },
+        );
+      }
+      ranges.push({ start, end });
     }
-    return Array.from({ length: totalPages }, (_, index) => index + 1);
+  }
+
+  if (maxPages > 0) {
+    const selectedCount = countSelectedPages(ranges);
+    if (selectedCount > maxPages) {
+      throw new ToolInputError(
+        `Too many pages for OCR (max ${maxPages}), selection has ${selectedCount}`,
+        { code: "TOO_MANY_PAGES" },
+      );
+    }
   }
 
   const selected = new Set<number>();
-  for (const rawPart of normalized.split(",")) {
-    const part = rawPart.trim();
-    if (!part)
-      throw new ToolInputError(`Invalid page selection: "${spec}"`, { code: "INVALID_PAGE_RANGE" });
+  for (const { start, end } of ranges) {
+    for (let page = start; page <= end; page += 1) selected.add(page);
+  }
+  return [...selected].sort((left, right) => left - right);
+}
 
-    const match = /^(\d+)(?:\s*-\s*(\d+))?$/.exec(part);
-    if (!match)
-      throw new ToolInputError(`Invalid page selection: "${part}"`, { code: "INVALID_PAGE_RANGE" });
-
-    const start = Number(match[1]);
-    const end = match[2] === undefined ? start : Number(match[2]);
-    if (start < 1 || end < 1) {
-      throw new ToolInputError(`Invalid page selection: "${part}" (pages start at 1)`, {
-        code: "INVALID_PAGE_RANGE",
-      });
-    }
-    if (start > end) {
-      throw new ToolInputError(
-        `Invalid page selection: "${part}" (range start is after range end)`,
-        { code: "INVALID_PAGE_RANGE" },
-      );
-    }
-    if (end > totalPages) {
-      throw new ToolInputError(
-        `Invalid page selection: "${part}" (document has ${totalPages} pages)`,
-        { code: "PAGE_OUT_OF_RANGE" },
-      );
-    }
-
-    for (let page = start; page <= end; page += 1) {
-      selected.add(page);
-      if (selected.size > MAX_PDF_OCR_PAGES) {
-        throw new ToolInputError(`Too many pages for OCR (max ${MAX_PDF_OCR_PAGES})`, {
-          code: "TOO_MANY_PAGES",
-        });
-      }
+function countSelectedPages(ranges: Array<{ start: number; end: number }>): number {
+  const sorted = [...ranges].sort((left, right) => left.start - right.start);
+  let total = 0;
+  let activeStart = 0;
+  let activeEnd = -1;
+  for (const range of sorted) {
+    if (range.start > activeEnd + 1) {
+      if (activeEnd >= activeStart) total += activeEnd - activeStart + 1;
+      activeStart = range.start;
+      activeEnd = range.end;
+    } else if (range.end > activeEnd) {
+      activeEnd = range.end;
     }
   }
-
-  if (selected.size === 0)
-    throw new ToolInputError("No pages specified", { code: "INVALID_PAGE_RANGE" });
-  return [...selected].sort((left, right) => left - right);
+  if (activeEnd >= activeStart) total += activeEnd - activeStart + 1;
+  return total;
 }
 
 function appendDiagnostic(current: string, chunk: Buffer | string): string {
@@ -397,7 +432,7 @@ export async function preparePdfOcrPages(
   scratchDir: string,
   options: Pick<
     RunTesseractPdfOptions,
-    "pages" | "dpi" | "timeoutMs" | "signal" | "onProgress" | "ghostscriptPath"
+    "pages" | "dpi" | "maxPages" | "timeoutMs" | "signal" | "onProgress" | "ghostscriptPath"
   > = {},
 ): Promise<PreparedPdfOcrPages> {
   if (options.signal?.aborted) throw abortError();
@@ -428,7 +463,7 @@ export async function preparePdfOcrPages(
       options.signal,
     );
     const totalPages = parsePageCount(countResult.stdout);
-    const pageNumbers = parsePdfPageSpec(options.pages ?? "all", totalPages);
+    const pageNumbers = parsePdfPageSpec(options.pages ?? "all", totalPages, options.maxPages);
     const pages: PreparedPdfOcrPage[] = [];
     let retainedRasterBytes = 0n;
 
@@ -527,7 +562,7 @@ export async function runTesseractPdf(
       options.signal,
     );
     const totalPages = parsePageCount(pageCountResult.stdout);
-    const pageNumbers = parsePdfPageSpec(options.pages ?? "all", totalPages);
+    const pageNumbers = parsePdfPageSpec(options.pages ?? "all", totalPages, options.maxPages);
     const pageTexts: string[] = [];
     let retainedOutputBytes = 0;
 

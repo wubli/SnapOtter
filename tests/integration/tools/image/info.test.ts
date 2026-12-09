@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { fixtures, readFixture } from "../../../fixtures/index.js";
+import { expectOutcome } from "../../../helpers/response-oracle.js";
 import {
   buildTestApp,
   createMultipartPayload,
@@ -349,6 +350,48 @@ describe("Info", () => {
     expect(result.hasExif).toBe(false);
   });
 
+  it("returns 400 'Unrecognized image format' for a garbage .jpg without leaking the HEIF decoder error (#4407)", async () => {
+    const GARBAGE = readFixture(fixtures.image.hostile.garbage);
+    const { body, contentType } = createMultipartPayload([
+      { name: "file", filename: "garbage.jpg", contentType: "image/jpeg", content: GARBAGE },
+    ]);
+
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/v1/tools/image/info",
+      headers: {
+        authorization: `Bearer ${adminToken}`,
+        "content-type": contentType,
+      },
+      body,
+    });
+
+    expect(res.statusCode, res.body).toBe(400);
+    const result = JSON.parse(res.body);
+    expect(result.error).toBe("Unrecognized image format");
+    // Never forward the internal converter's command line or stderr.
+    expect(JSON.stringify(result)).not.toMatch(/heif-(?:convert|dec)|valid box length/i);
+  });
+
+  it("keeps succeeding on a valid image after the garbage-image rejection (#4407)", async () => {
+    const { body, contentType } = createMultipartPayload([
+      { name: "file", filename: "valid.png", contentType: "image/png", content: PNG },
+    ]);
+
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/v1/tools/image/info",
+      headers: {
+        authorization: `Bearer ${adminToken}`,
+        "content-type": contentType,
+      },
+      body,
+    });
+
+    expect(res.statusCode, res.body).toBe(200);
+    expect(JSON.parse(res.body).format).toBe("png");
+  });
+
   it("returns 422 for corrupt/unreadable image data", async () => {
     // Create a buffer that passes magic-number validation but fails Sharp parsing
     // A JPEG starts with FF D8 FF, then garbage
@@ -371,7 +414,7 @@ describe("Info", () => {
     });
 
     // Should return 422 (metadata read failure) or 400 (validation rejection)
-    expect([400, 422]).toContain(res.statusCode);
+    expectOutcome(res, [400, 422]);
   });
 
   it("returns 400 for empty file upload", async () => {
@@ -690,7 +733,7 @@ describe("Info", () => {
     });
 
     // BMP may need CLI decoding; accept success or processing error
-    expect([200, 422]).toContain(res.statusCode);
+    expectOutcome(res, [200, 422]);
     if (res.statusCode === 200) {
       const result = JSON.parse(res.body);
       expect(result.width).toBeGreaterThan(0);
@@ -941,7 +984,7 @@ describe("Info", () => {
     });
 
     // PDF may not be supported -- accept success or processing error
-    expect([200, 400, 422]).toContain(res.statusCode);
+    expectOutcome(res, [200, 400, 422]);
     if (res.statusCode === 200) {
       const result = JSON.parse(res.body);
       expect(result.width).toBeGreaterThan(0);

@@ -4,10 +4,10 @@ export const de: TranslationKeys = {
   migrationBanner: {
     successTitle: "SnapOtter 1.x-Daten importiert.",
     successBody:
-      "{users} Benutzer und {files} gespeicherte Dateien aus deiner vorherigen Version übernommen.",
+      "{users} Benutzer und {files} gespeicherte Dateien aus Ihrer vorherigen Version übernommen.",
     warningTitle: "1.x-Datenbank gefunden, aber nicht importiert.",
     warningBody:
-      "Diese Instanz enthält bereits Daten, daher wurde deine 1.x-Datenbank nicht importiert. Der Import erfordert eine leere Instanz. Siehe die Upgrade-Anleitung.",
+      "Diese Instanz enthält bereits Daten, daher wurde Ihre 1.x-Datenbank nicht importiert. Der Import erfordert eine leere Instanz. Siehe die Upgrade-Anleitung.",
     dismiss: "Schließen",
   },
   common: {
@@ -15,6 +15,7 @@ export const de: TranslationKeys = {
     process: "Verarbeiten",
     download: "Herunterladen",
     cancel: "Abbrechen",
+    typeToConfirm: 'Geben Sie "{text}" zur Bestätigung ein',
     save: "Speichern",
     delete: "Löschen",
     settings: "Einstellungen",
@@ -51,6 +52,17 @@ export const de: TranslationKeys = {
     pageNotFound: "Seite nicht gefunden",
     pageNotFoundDescription: "Die gesuchte Seite existiert nicht oder wurde verschoben.",
   },
+  toolSubmit: {
+    enterWidthOrHeight: "Breite oder Höhe eingeben",
+    enterPercentage: "Skalierungsprozentsatz eingeben",
+    percentageTooLarge: "Der Skalierungsprozentsatz überschreitet das Maximum",
+    enterTargetSize: "Zielgröße eingeben",
+    enterCropSize: "Zuschnittbreite und -höhe eingeben",
+    enterPageRange: "Seitenbereich eingeben",
+    invalidDimensions: "Breite oder Höhe im zulässigen Bereich eingeben",
+    areaTooLarge: "Breite und Höhe umfassen zu viele Pixel",
+    enterContentAwareSize: "Breite oder Höhe eingeben oder quadratische Größenanpassung aktivieren",
+  },
   feedback: {
     navLabel: "Feedback geben",
     navButtonLabel: "Feedback",
@@ -60,31 +72,32 @@ export const de: TranslationKeys = {
     adminDialogTitle: "Wie lief die Einrichtung?",
     closeLabel: "Feedback-Dialog schließen",
     privacyNote:
-      "Feedback wird nur gesendet, wenn du es absendest. SnapOtter überträgt dabei keine Dateien, Dateiinhalte, Dateinamen oder privaten Ergebnisse.",
+      "Feedback wird nur gesendet, wenn Sie es absenden. SnapOtter überträgt dabei keine Dateien, Dateiinhalte, Dateinamen oder privaten Ergebnisse.",
     typeLabel: "Art des Feedbacks",
     sentimentLabel: "Schnellbewertung",
     messageLabel: "Feedback",
     messagePlaceholder:
-      "Sag uns, was gut lief, was nicht funktioniert hat oder was SnapOtter besser machen würde.",
+      "Sagen Sie uns, was gut lief, was nicht funktioniert hat oder was SnapOtter besser machen würde.",
     improveFirstLabel: "Was sollten wir zuerst verbessern?",
-    improveFirstPlaceholder: "Sag uns, was die Einrichtung schwieriger gemacht hat als nötig.",
-    contactOkLabel: "Ihr dürft mich zu diesem Feedback kontaktieren.",
+    improveFirstPlaceholder:
+      "Sagen Sie uns, was die Einrichtung schwieriger gemacht hat als nötig.",
+    contactOkLabel: "Sie dürfen mich zu diesem Feedback kontaktieren.",
     emailPlaceholder: "E-Mail (optional)",
     namePlaceholder: "Name (optional)",
     companyPlaceholder: "Firma oder Organisation (optional)",
     submit: "Feedback senden",
     submitting: "Wird gesendet...",
-    submitFailed: "Feedback konnte nicht gesendet werden. Bitte versuche es erneut.",
+    submitFailed: "Feedback konnte nicht gesendet werden. Bitte versuchen Sie es erneut.",
     searchMissTitle: "Tool anfragen",
-    searchMissContext: "Du hast gesucht nach: {query}",
+    searchMissContext: "Sie haben gesucht nach: {query}",
     searchMissDiscussionsFallback:
-      "Das konnten wir nicht speichern. Stelle eine Anfrage in Discussions.",
+      "Das konnten wir nicht speichern. Stellen Sie eine Anfrage in Discussions.",
     offlineDescription:
-      "Diese Instanz kann derzeit kein Feedback erfassen. Du kannst das SnapOtter-Team weiterhin direkt erreichen.",
+      "Diese Instanz kann derzeit kein Feedback erfassen. Sie können das SnapOtter-Team weiterhin direkt erreichen.",
     offlinePublicNote: "GitHub-Issues sind öffentlich.",
     offlineGithubButton: "Ein GitHub-Issue öffnen",
-    offlineEmailButton: "Schreib uns",
-    thanksTitle: "Danke für dein Feedback.",
+    offlineEmailButton: "Schreiben Sie uns",
+    thanksTitle: "Danke für Ihr Feedback.",
     thanksDescription:
       "Es hilft uns, SnapOtter zu verbessern, ohne Dateien oder private Inhalte zu erfassen.",
     quickThanks: "Danke für die Rückmeldung.",
@@ -174,20 +187,12 @@ export const de: TranslationKeys = {
     },
   },
   onboarding: {
-    usageSurveyTitle: "Wie nutzt du SnapOtter?",
-    priorToolLabel: "Was hast du vorher verwendet?",
+    usageSurveyTitle: "Wie nutzen Sie SnapOtter?",
+    priorToolLabel: "Was haben Sie vorher verwendet?",
     selfHostMotivationLabel: "Warum selbst hosten?",
-    discoverySourceLabel: "Wie hast du von uns erfahren?",
+    discoverySourceLabel: "Wie haben Sie von uns erfahren?",
     optionalHint: "(optional)",
     continueLabel: "Weiter",
-    analyticsConsentTitle: "Anonyme Nutzungsstatistiken und Absturzberichte senden?",
-    analyticsConsentBody:
-      "Die Nutzungsanalyse enthält keine Dateien. Du kannst diese Auswahl später in den Einstellungen ändern.",
-    analyticsConsentLearnMore: "Was gesendet wird",
-    analyticsConsentYes: "Senden",
-    analyticsConsentNo: "Nicht senden",
-    analyticsConsentSaveFailed:
-      "Deine Auswahl konnte nicht gespeichert werden. Bitte versuche es erneut.",
   },
   categories: {
     essentials: "Grundlagen",
@@ -760,6 +765,10 @@ export const de: TranslationKeys = {
       description:
         "Bilder für das Web optimieren mit Formatkonvertierung, Qualitätssteuerung und Vorschau",
     },
+    "optimize-svg": {
+      name: "SVG optimieren",
+      description: "SVG-Code mit svgo verkleinern und als Vektor-SVG behalten",
+    },
     "strip-metadata": {
       name: "Bildmetadaten entfernen",
       description: "EXIF-, GPS- und Kamerainformationen entfernen",
@@ -1025,8 +1034,7 @@ export const de: TranslationKeys = {
     },
     "chart-maker": {
       name: "Diagramm-Ersteller",
-      description:
-        "Balken-, Linien- oder Kreisdiagramme aus CSV- oder JSON-Daten erstellen, bis zu 100 Zeilen",
+      description: "Balken-, Linien- oder Kreisdiagramme aus CSV- oder JSON-Daten erstellen",
     },
     "convert-video": {
       name: "Video konvertieren",
@@ -1078,7 +1086,7 @@ export const de: TranslationKeys = {
     },
     "video-loudnorm": {
       name: "Videoaudio normalisieren",
-      description: "Audio-Lautstärke des Videos auf Sendestandard normalisieren",
+      description: "Videoaudio auf -16 LUFS für Streaming und Podcasts normalisieren",
     },
     "aspect-pad": {
       name: "Seitenverhältnis auffüllen",
@@ -1163,7 +1171,7 @@ export const de: TranslationKeys = {
     },
     "normalize-audio": {
       name: "Audio normalisieren",
-      description: "Lautstärke auf Sendestandard-Pegel angleichen",
+      description: "Audio auf -16 LUFS für Streaming und Podcasts normalisieren",
     },
     "fade-audio": {
       name: "Audio ein-/ausblenden",
@@ -1314,7 +1322,7 @@ export const de: TranslationKeys = {
     },
     "crop-pdf": {
       name: "PDF zuschneiden",
-      description: "Alle Seiten mit einheitlichem Rand zuschneiden",
+      description: "Seiten über Ränder oder auf einen Bereich zuschneiden",
     },
     "resize-pdf-pages": {
       name: "PDF-Seitengröße ändern",
@@ -1663,8 +1671,8 @@ export const de: TranslationKeys = {
       submit: "Größe ändern",
       submitBatch: "Größe ändern ({count} Dateien)",
       progressLabel: "Größe wird geändert",
-      maxDimensionExceeded: "Verwende eine Größe von 1 bis {max} px.",
-      maxPercentageExceeded: "Verwende eine Skalierung von 1 bis {max} %.",
+      maxDimensionExceeded: "Verwenden Sie eine Größe von 1 bis {max} px.",
+      maxPercentageExceeded: "Verwenden Sie eine Skalierung von 1 bis {max} %.",
     },
     crop: {
       width: "Breite",
@@ -1702,6 +1710,7 @@ export const de: TranslationKeys = {
       flip: "Spiegeln",
       horizontal: "Horizontal",
       vertical: "Vertikal",
+      transparentBackground: "Transparenter Hintergrund",
       resetAllChanges: "Alle Änderungen zurücksetzen",
       submit: "Anwenden",
       submitBatch: "Anwenden ({count} Dateien)",
@@ -1734,6 +1743,17 @@ export const de: TranslationKeys = {
       larger: "{percent}% größer",
       submit: "Verarbeiten & Herunterladen",
       submitBatch: "Verarbeiten & Herunterladen ({count} Dateien)",
+      progressLabel: "Wird optimiert",
+    },
+    "optimize-svg": {
+      precision: "Dezimalgenauigkeit",
+      precisionHint:
+        "Nachkommastellen in Koordinaten. Weniger Stellen ergeben eine kleinere Datei.",
+      removeMetadata: "Kommentare und Metadaten entfernen",
+      multipass: "Mehrere Durchläufe ausführen",
+      pretty: "Ausgabe lesbar formatieren",
+      submit: "SVG optimieren",
+      submitBatch: "SVG optimieren ({count} Dateien)",
       progressLabel: "Wird optimiert",
     },
     "strip-metadata": {
@@ -2220,9 +2240,9 @@ export const de: TranslationKeys = {
       enhanceHint:
         "Verbessert den lokalen Kontrast vor der Erkennung. Schnell wendet dies direkt an; Ausgewogen und Beste Qualität übernehmen die Variante nur, wenn die kalibrierte Bewertung das Ergebnis verbessert.",
       fastKoreanUnsupported:
-        "Schnelles OCR unterstützt Koreanisch nicht. Installiere das Paket für präzises OCR und wähle Ausgewogen oder Beste Qualität.",
+        "Schnelles OCR unterstützt Koreanisch nicht. Installieren Sie das Paket für präzises OCR und wählen Sie Ausgewogen oder Beste Qualität.",
       fastArabicUnsupported:
-        "Schnelles OCR unterstützt Arabisch nicht. Installiere das Paket für präzises OCR und wähle Ausgewogen oder Beste Qualität.",
+        "Schnelles OCR unterstützt Arabisch nicht. Installieren Sie das Paket für präzises OCR und wählen Sie Ausgewogen oder Beste Qualität.",
       language: "Sprache",
       autoDetect: "Automatisch erkennen",
       extractedText: "Extrahierter Text",
@@ -2321,9 +2341,9 @@ export const de: TranslationKeys = {
       submitSubject: "Intelligenter Zuschnitt",
       submitFace: "Gesichtszuschnitt",
       submitTrim: "Ränder beschneiden",
-      maxDimensionExceeded: "Verwende eine Größe von 1 bis {max} px.",
+      maxDimensionExceeded: "Verwenden Sie eine Größe von 1 bis {max} px.",
       cropAreaExceeded:
-        "Dieser Zuschnitt überschreitet das Limit von {max} Pixeln. Verringere Breite, Höhe oder Abstand.",
+        "Dieser Zuschnitt überschreitet das Limit von {max} Pixeln. Verringern Sie Breite, Höhe oder Abstand.",
     },
     imageEnhancement: {
       enhancementMode: "Verbesserungsmodus",
@@ -2456,9 +2476,9 @@ export const de: TranslationKeys = {
       submit: "Größe ändern",
       submitBatch: "Größe ändern ({count} Dateien)",
       progressLabel: "Inhaltsabhängige Größenänderung",
-      maxDimensionExceeded: "Verwende eine Größe von 1 bis {max} px.",
+      maxDimensionExceeded: "Verwenden Sie eine Größe von 1 bis {max} px.",
       areaExceeded:
-        "Die inhaltsabhängige Größenänderung ist auf insgesamt {max} Pixel begrenzt. Verringere Breite oder Höhe.",
+        "Die inhaltsabhängige Größenänderung ist auf insgesamt {max} Pixel begrenzt. Verringern Sie Breite oder Höhe.",
     },
     "ai-canvas-expand": {
       quality: "Qualität",
@@ -2757,6 +2777,12 @@ export const de: TranslationKeys = {
       progressLabel: "Textüberlagerung wird hinzugefügt",
       download: "Herunterladen",
       defaultText: "Ihr Text hier",
+      previewImage: "Bildvorschau",
+      boxLabel: "Textfeld. Zum Verschieben ziehen oder die Pfeiltasten verwenden.",
+      dragHint:
+        "Ziehen Sie das Feld, um den Text zu platzieren. Das Feld ist nur eine Annäherung; der Download wird auf dem Server gerendert.",
+      batchPositionHint:
+        "Oben und Unten werden auf jede Datei einzeln angewendet, daher gibt es kein Feld zum Ziehen. Wählen Sie Benutzerdefiniert, um es wieder einzublenden.",
     },
     compose: {
       screen: "Bildschirm",
@@ -3524,7 +3550,7 @@ export const de: TranslationKeys = {
       submit: "GIF verarbeiten",
       submitBatch: "Verarbeiten ({count} Dateien)",
       progressLabel: "GIF wird verarbeitet",
-      maxDimensionExceeded: "Verwende eine Größe von 1 bis {max} px.",
+      maxDimensionExceeded: "Verwenden Sie eine Größe von 1 bis {max} px.",
     },
     "image-to-base64": {
       converting: "Wird konvertiert...",
@@ -3626,12 +3652,12 @@ export const de: TranslationKeys = {
       cutStart: "Am Anfang kürzen",
       cutEnd: "Am Ende kürzen",
       endsHint: "Entfernt so viel Zeit vom Anfang und Ende jeder Datei.",
-      timeFormatHint: "Gib Sekunden, MM:SS oder HH:MM:SS ein.",
-      nothingToCut: "Gib für mindestens ein Ende eine Zeit an",
+      timeFormatHint: "Geben Sie Sekunden, MM:SS oder HH:MM:SS ein.",
+      nothingToCut: "Geben Sie für mindestens ein Ende eine Zeit an",
       windowTooShort: "Zwischen Start und Ende müssen mindestens 0,1 Sekunden liegen",
       start: "Start",
       end: "Ende",
-      precise: "Bildgenau (neu kodiert)",
+      precise: "Exaktes Endbild (kodiert den ganzen Clip neu)",
       submit: "Kürzen",
       submitBatch: "Kürzen ({count} Dateien)",
       progressLabel: "Wird gekürzt",
@@ -3703,13 +3729,13 @@ export const de: TranslationKeys = {
       progressLabel: "Geschwindigkeit wird geändert",
     },
     "reverse-video": {
-      hint: "Begrenzt auf Clips bis zu 5 Minuten",
+      hint: "Standardmäßig auf Clips bis zu 5 Minuten begrenzt",
       submit: "Umkehren",
       submitBatch: "Umkehren ({count} Dateien)",
       progressLabel: "Wird umgekehrt",
     },
     "video-loudnorm": {
-      hint: "Normalisiert Audio auf den EBU-R128-Sendestandard",
+      hint: "Normalisiert Audio auf -16 LUFS für Streaming und Podcasts",
       submit: "Normalisieren",
       submitBatch: "Normalisieren ({count} Dateien)",
       progressLabel: "Wird normalisiert",
@@ -3880,8 +3906,8 @@ export const de: TranslationKeys = {
       cutStart: "Am Anfang kürzen",
       cutEnd: "Am Ende kürzen",
       endsHint: "Entfernt so viel Zeit vom Anfang und Ende jeder Datei.",
-      timeFormatHint: "Gib Sekunden, MM:SS oder HH:MM:SS ein.",
-      nothingToCut: "Gib für mindestens ein Ende eine Zeit an",
+      timeFormatHint: "Geben Sie Sekunden, MM:SS oder HH:MM:SS ein.",
+      nothingToCut: "Geben Sie für mindestens ein Ende eine Zeit an",
       windowTooShort: "Zwischen Start und Ende müssen mindestens 0,1 Sekunden liegen",
       start: "Start",
       end: "Ende",
@@ -3902,7 +3928,7 @@ export const de: TranslationKeys = {
       progressLabel: "Lautstärke wird angepasst",
     },
     "normalize-audio": {
-      hint: "EBU R128 Lautheitsnormalisierung",
+      hint: "Normalisiert Audio auf -16 LUFS für Streaming und Podcasts",
       submit: "Normalisieren",
       submitBatch: "Normalisieren ({count} Dateien)",
       progressLabel: "Wird normalisiert",
@@ -4104,7 +4130,7 @@ export const de: TranslationKeys = {
       resetOrder: "Reihenfolge zurücksetzen",
       pageLabel: "Seite {n}",
       orderTooLong:
-        "Zu viele einzelne Verschiebungen zum Senden. Setze zurück und versuche es mit weniger Änderungen.",
+        "Zu viele einzelne Verschiebungen zum Senden. Setzen Sie zurück und versuchen Sie es mit weniger Änderungen.",
     },
     "multi-tool-pdf": {
       limitsHint: "Maximal {docs} PDFs und {pages} Ausgabeseiten.",
@@ -4113,9 +4139,9 @@ export const de: TranslationKeys = {
       allPages: "Alle im Plan",
       addPage: "Seite {n} hinzufügen",
       dragHint:
-        "Zum Neuanordnen, Drehen oder Entfernen ziehen. Füge PDFs hinzu, um deren Seiten zu übernehmen.",
+        "Zum Neuanordnen, Drehen oder Entfernen ziehen. Fügen Sie PDFs hinzu, um deren Seiten zu übernehmen.",
       reset: "Plan zurücksetzen",
-      emptyPlan: "Noch keine Seiten im Plan. Füge Seiten aus den Dokumenten oben hinzu.",
+      emptyPlan: "Noch keine Seiten im Plan. Fügen Sie Seiten aus den Dokumenten oben hinzu.",
       docFailed: "Ein Dokument konnte nicht gelesen werden.",
       skippedNotPdf: "{count} Datei(en) übersprungen: Nur PDFs können hinzugefügt werden.",
       skippedOverLimit: "{count} PDF(s) nicht hinzugefügt: Der Editor fasst höchstens {docs} PDFs.",
@@ -4166,6 +4192,20 @@ export const de: TranslationKeys = {
     },
     "crop-pdf": {
       margin: "Rand (Punkte)",
+      mode: "Zuschneiden nach",
+      modeUniform: "Gleicher Rand an allen Kanten",
+      modeSides: "Rand je Kante",
+      modeRegion: "Bereich",
+      top: "Oben (Punkte)",
+      right: "Rechts (Punkte)",
+      bottom: "Unten (Punkte)",
+      left: "Links (Punkte)",
+      x: "Von links (Punkte)",
+      y: "Von oben (Punkte)",
+      width: "Breite (Punkte)",
+      height: "Höhe (Punkte)",
+      regionHint:
+        "Gemessen von der oberen linken Ecke jeder Seite. Ein 4x6-Zoll-Etikett ist 288 x 432 Punkte groß.",
       submit: "Zuschneiden",
       submitBatch: "Zuschneiden ({count} Dateien)",
       progressLabel: "Wird zugeschnitten",
@@ -4318,6 +4358,9 @@ export const de: TranslationKeys = {
       stripAll: "Dokument-Metadaten entfernen",
       stripAllHint:
         "Entfernt Datumsangaben, Creator, Producer, benutzerdefinierte Felder und XMP, bevor die Felder unten geschrieben werden. PDF/A-Dateien verlieren ihre Konformität.",
+      removeAttachments: "Auch angehängte Dateien entfernen",
+      removeAttachmentsHint:
+        "Löscht eingebettete Dateien und Dateianhang-Anmerkungen. E-Rechnungen (ZUGFeRD, Factur-X) und PDF/A-3-Dateien verlieren ihre angehängten Daten.",
       title: "Titel",
       author: "Autor",
       subject: "Betreff",
@@ -4369,6 +4412,9 @@ export const de: TranslationKeys = {
     },
     "csv-json": {
       pretty: "Formatierte Ausgabe",
+      typed: "Typisierte Werte",
+      typedHint:
+        "Schreibt Zahlen und true/false als JSON-Zahlen und -Booleans, leere Zellen als null. Führende Nullen und für JavaScript zu große Zahlen bleiben Text.",
       submit: "Konvertieren",
       submitBatch: "Konvertieren ({count} Dateien)",
       progressLabel: "Wird konvertiert",
@@ -4515,6 +4561,7 @@ export const de: TranslationKeys = {
     nextImage: "Nächste Datei",
     imageCounter: "{current} / {total}",
     settingsLabel: "Einstellungen",
+    docsLink: "Doku",
     downloadAllZip: "Alle herunterladen (ZIP)",
     hideSettings: "Einstellungen ausblenden",
     imageArea: "Vorschaubereich",
@@ -4524,16 +4571,17 @@ export const de: TranslationKeys = {
     applyAndDownload: "Anwenden & Herunterladen",
     andMore: "und {count} weitere",
     importFromFiles: "Aus Dateien importieren",
+    installedReady: "{tool} ist bereit. Legen Sie eine Datei ab, um zu starten.",
     saveToFiles: "In Dateien speichern",
     savedToFiles: "In Dateien gespeichert",
     resultExpired: "Dieses Ergebnis ist abgelaufen. Führen Sie das Werkzeug erneut aus.",
     libraryFull:
       "Ihr Dateispeicher ist voll. Löschen Sie einige Dateien und versuchen Sie es dann erneut.",
-    librarySaveTitle: "Diese Datei stammt aus deinen Dateien",
+    librarySaveTitle: "Diese Datei stammt aus Ihren Dateien",
     librarySaveAsNew: "Ergebnis als neue Datei speichern",
-    librarySaveAsNewHint: "Das Original bleibt in deinen Dateien erhalten",
+    librarySaveAsNewHint: "Das Original bleibt in Ihren Dateien erhalten",
     libraryOverwrite: "Original überschreiben",
-    libraryOverwriteHint: "Das Ergebnis ersetzt das Original in deinen Dateien",
+    libraryOverwriteHint: "Das Ergebnis ersetzt das Original in Ihren Dateien",
     viewInFiles: "In Dateien anzeigen",
     adjustSettings: "Einstellungen anpassen",
     startOver: "Mit einer neuen Datei neu beginnen",
@@ -4545,6 +4593,8 @@ export const de: TranslationKeys = {
       "Dem ffmpeg dieses Servers fehlt der Encoder {encoder}, daher kann keine Vorschau erzeugt werden. Kontaktieren Sie Ihren Administrator.",
     previewEngineUnavailable:
       "Auf diesem Server ist ffmpeg nicht installiert, daher kann keine Vorschau erzeugt werden. Bitten Sie Ihren Administrator, ffmpeg zu installieren oder FFMPEG_PATH zu setzen.",
+    previewStorageFull:
+      "Der Speicher des Servers ist voll, daher kann keine Vorschau erzeugt werden. Bitten Sie Ihren Administrator, Speicherplatz freizugeben.",
     previewProgressMessages: [
       "Der Otter wärmt sich auf...",
       "Pixel werden zerkaut...",
@@ -4601,7 +4651,7 @@ export const de: TranslationKeys = {
     browseByCategory: "Nach Kategorie durchsuchen",
     gettingStarted: "Erste Schritte",
     starterHint:
-      "Nicht sicher, wo du anfangen sollst? Wähle eine häufige Aufgabe für deine erste Datei.",
+      "Nicht sicher, wo Sie anfangen sollen? Wählen Sie eine häufige Aufgabe für Ihre erste Datei.",
     starterImage: "Bild konvertieren oder komprimieren",
     starterPdf: "PDF zusammenführen oder komprimieren",
     starterBackground: "Hintergrund entfernen",
@@ -5184,7 +5234,7 @@ export const de: TranslationKeys = {
         restore: "Wiederherstellen",
         discard: "Verwerfen",
         saveFailed:
-          "Deine Arbeit konnte in diesem Browser nicht gespeichert werden. Exportiere sie oder nutze „Projekt speichern“, um eine Kopie zu behalten.",
+          "Ihre Arbeit konnte in diesem Browser nicht gespeichert werden. Exportieren Sie sie oder nutzen Sie „Projekt speichern“, um eine Kopie zu behalten.",
       },
       fillDialog: {
         heading: "Füllen",
@@ -5243,6 +5293,11 @@ export const de: TranslationKeys = {
   },
   settings: {
     heading: "Einstellungen",
+    discardTitle: "Nicht gespeicherte Änderungen verwerfen?",
+    discardBody: "In diesem Bereich gibt es Änderungen, die noch nicht gespeichert sind.",
+    discardKeepEditing: "Weiter bearbeiten",
+    discardConfirm: "Verwerfen",
+    discardSave: "Speichern",
     nav: {
       general: "Allgemein",
       systemSettings: "Systemeinstellungen",
@@ -5266,6 +5321,8 @@ export const de: TranslationKeys = {
       defaultToolViewDescription: "Wie Werkzeuge auf der Startseite angezeigt werden",
       sidebarOption: "Seitenleiste",
       fullscreenGridOption: "Vollbild-Raster",
+      showSponsorButtonLabel: "Support-Schaltfläche",
+      showSponsorButtonDescription: "Support-Schaltfläche in der oberen Navigationsleiste anzeigen",
       appVersionLabel: "App-Version",
       appVersionDescription: "Aktuelle Version von SnapOtter",
       saveButton: "Einstellungen speichern",
@@ -5287,8 +5344,7 @@ export const de: TranslationKeys = {
       languageLabel: "Sprache",
       languageDescription: "Sprache der Benutzeroberfläche",
       loginAttemptLimitLabel: "Anmeldeversuchslimit",
-      loginAttemptLimitDescription:
-        "Maximale fehlgeschlagene Anmeldeversuche pro Minute vor Sperrung",
+      loginAttemptLimitDescription: "Maximale Anmeldeanfragen pro Minute und IP",
       fileManagementHeading: "Dateiverwaltung",
       maxFileAgeLabel: "Maximales Dateialter (Stunden)",
       maxFileAgeDescription:
@@ -5323,7 +5379,7 @@ export const de: TranslationKeys = {
     privacy: {
       title: "Datenschutz",
       description:
-        "Anonyme Produktanalysen helfen, SnapOtter zu verbessern. Ein Administrator legt sie für die gesamte Instanz fest.",
+        "Anonyme Produktanalysen helfen, SnapOtter zu verbessern. Sie sind standardmäßig aktiviert und werden von einem Administrator für die gesamte Instanz festgelegt.",
       analyticsLabel: "Anonyme Produktanalysen",
       analyticsDescription:
         "Teilen Sie anonyme Nutzungsdaten (welche Tools ausgeführt werden, Dauer, Fehlercodes) und Absturzberichte. Keine IP-Adresse, keine Kontoidentität. Wir erfassen niemals Ihre Dateinamen, Dateiinhalte, OCR-Ausgaben, Bildmetadaten oder Dokumenttexte. Schalten Sie dies aus, um alles davon zu beenden.",
@@ -5436,7 +5492,10 @@ export const de: TranslationKeys = {
       createSuccess: "Benutzer erfolgreich erstellt",
       createFailed: "Benutzer konnte nicht erstellt werden",
       userLimitReached: "Benutzerlimit erreicht (maximal {max})",
-      deleteConfirm: 'Benutzer "{username}" löschen? Dies kann nicht rückgängig gemacht werden.',
+      deleteTitle: "Benutzer löschen",
+      deleteBody:
+        'Beim Löschen von "{username}" werden die Dateien entfernt und alle Sitzungen abgemeldet. Dies kann nicht rückgängig gemacht werden.',
+      deleteConfirmLabel: "Benutzer löschen",
       deleteSuccess: 'Benutzer "{username}" gelöscht',
       deleteFailed: "Benutzer konnte nicht gelöscht werden",
       editHeading: "{username} bearbeiten",
@@ -5489,7 +5548,10 @@ export const de: TranslationKeys = {
       duplicateTeamError: "Ein Team mit diesem Namen existiert bereits",
       renameSuccess: "Team umbenannt",
       renameFailed: "Team konnte nicht umbenannt werden",
-      deleteConfirm: 'Team "{name}" löschen? Mitglieder werden abgemeldet.',
+      deleteTitle: "Team löschen",
+      deleteBody:
+        'Beim Löschen von "{name}" verlieren die Mitglieder ihre Teamzuordnung. Dies kann nicht rückgängig gemacht werden.',
+      deleteConfirmLabel: "Team löschen",
       deleteSuccess: 'Team "{name}" gelöscht',
       deleteFailed: "Team konnte nicht gelöscht werden",
       cannotDeleteDefault:
@@ -5534,9 +5596,11 @@ export const de: TranslationKeys = {
       editCancelButton: "Abbrechen",
       updateSuccess: "Rolle aktualisiert",
       updateFailed: "Rolle konnte nicht aktualisiert werden",
-      deleteConfirm:
-        'Rolle "{name}" löschen? Die {count} Benutzer dieser Rolle werden in die integrierte Rolle "user" verschoben.',
-      deleteConfirmSimple: 'Rolle "{name}" löschen?',
+      deleteTitle: "Rolle löschen",
+      deleteBody:
+        'Beim Löschen von "{name}" werden die {count} Benutzer der integrierten Rolle "user" zugewiesen. Dies kann nicht rückgängig gemacht werden.',
+      deleteBodySimple: 'Das Löschen von "{name}" kann nicht rückgängig gemacht werden.',
+      deleteConfirmLabel: "Rolle löschen",
       deleteSuccess: 'Rolle "{name}" gelöscht',
       deleteFailed: "Rolle konnte nicht gelöscht werden",
       emptyState: "Keine Rollen gefunden.",
@@ -5563,7 +5627,8 @@ export const de: TranslationKeys = {
     auditLog: {
       heading: "Audit-Protokoll",
       allActionsFilter: "Alle Aktionen",
-      emptyState: "Keine Audit-Protokolleinträge.",
+      emptyState:
+        "Keine Audit-Protokolleinträge. Einträge erscheinen hier, wenn sich Personen anmelden und Einstellungen ändern.",
       loadFailed: "Das Audit-Protokoll konnte nicht geladen werden.",
       tableHeaderTime: "Zeit",
       tableHeaderUser: "Benutzer",
@@ -5626,8 +5691,10 @@ export const de: TranslationKeys = {
       scopedPrefix: "Beschränkt:",
       expiresPrefix: "Läuft ab {date}",
       deleteKeyTitle: "Schlüssel löschen",
-      deleteConfirm:
-        "Diesen API-Schlüssel löschen? Alle Integrationen, die ihn nutzen, werden nicht mehr funktionieren.",
+      deleteTitle: "API-Schlüssel löschen",
+      deleteBody:
+        'Beim Löschen von "{name}" funktionieren Integrationen, die ihn verwenden, nicht mehr. Dies kann nicht rückgängig gemacht werden.',
+      deleteConfirmLabel: "Schlüssel löschen",
       emptyState: "Noch keine API-Schlüssel. Generieren Sie einen, um zu beginnen.",
       loadFailed: "API-Schlüssel konnten nicht geladen werden.",
     },
@@ -5676,6 +5743,7 @@ export const de: TranslationKeys = {
       description: "AI-Modellpakete für erweiterte Dateiverarbeitung verwalten.",
       installAll: "Alle installieren",
       diskUsage: "Speicherplatznutzung: {size}",
+      readyTools: "Jetzt ausprobieren:",
       statusStale:
         "Der Status der Bundles konnte nicht aktualisiert werden. Die Liste unten ist möglicherweise veraltet.",
       sizeOnDisk: "{size} auf der Festplatte",
@@ -5702,9 +5770,13 @@ export const de: TranslationKeys = {
       resetTitle: "AI-Umgebung zurücksetzen",
       resetDescription:
         "Löscht alle installierten AI-Funktionen und heruntergeladenen Modelle und beginnt anschließend neu. Verwenden Sie dies, wenn sich AI-Tools nach einem Update unerwartet verhalten und die Neuinstallation eines Pakets das Problem nicht behebt.",
+      resetDescriptionPartial:
+        "Löscht alle installierten AI-Funktionen und heruntergeladenen Modelle und beginnt anschließend neu. Diese Installation hat keine mitgelieferte Python-Basis, daher bleibt die gemeinsame Python-Umgebung erhalten und ein veraltetes Paket darin überlebt. Erstellen Sie diese Umgebung selbst neu, wenn sie das Problem ist.",
       resetButton: "Zurücksetzen",
       resetConfirmMessage:
         "Dadurch werden alle installierten AI-Funktionen und Modelle gelöscht. Sie müssen sie erneut von Hugging Face installieren. Dies kann nicht rückgängig gemacht werden.",
+      resetConfirmMessagePartial:
+        "Dadurch werden alle installierten AI-Funktionen und Modelle gelöscht. Sie müssen sie erneut von Hugging Face installieren. Die gemeinsame Python-Umgebung bleibt erhalten, sodass ein veraltetes Paket darin überlebt. Dies kann nicht rückgängig gemacht werden.",
       resetFailed: "Zurücksetzen fehlgeschlagen: {error}",
       resetVenvKept:
         "Die gemeinsame Python-Umgebung wurde beibehalten: Diese Installation hat keine mitgelieferte Basis, aus der sie neu aufgebaut werden könnte. Modelle, der Download-Cache und die Installationseinträge wurden gelöscht. Erstellen Sie diese Umgebung selbst neu, wenn ein veraltetes Paket darin das Problem ist.",
@@ -5737,6 +5809,10 @@ export const de: TranslationKeys = {
     password: "Passwort",
     loginButton: "Anmelden",
     loggingIn: "Anmeldung läuft...",
+    forgotPassword: "Passwort vergessen?",
+    forgotPasswordHelp:
+      "Bitten Sie einen Admin, es unter Einstellungen > Personen zurückzusetzen. Wenn Sie der einzige Admin sind, führen Sie dies auf dem Server aus:",
+    forgotPasswordGuide: "Anleitung zur Kontowiederherstellung",
     invalidCredentials: "Ungültiger Benutzername oder Passwort",
     connectionError: "Verbindungsfehler",
     signInWith: "Anmelden mit {provider}",
@@ -5832,6 +5908,13 @@ export const de: TranslationKeys = {
     currentPasswordPlaceholder: "Aktuelles Passwort eingeben",
     newPasswordLabel: "Neues Passwort",
     generateButton: "Sicheres Passwort generieren",
+    generateForMeButton: "Ein sicheres Passwort für mich generieren",
+    generateHint: "Empfohlen. Ihr Browser kann es für Sie speichern.",
+    generatedTitle: "Sicheres Passwort bereit",
+    regenerateButton: "Neues generieren",
+    generatedHint:
+      "Es ist unten eingetragen. Kopieren Sie es an einen sicheren Ort oder lassen Sie es von Ihrem Browser speichern.",
+    savedConfirm: "Ich habe dieses Passwort sicher gespeichert",
     newPasswordPlaceholder: "Neues Passwort eingeben",
     confirmPasswordLabel: "Neues Passwort bestätigen",
     confirmPasswordPlaceholder: "Neues Passwort wiederholen",
@@ -5882,6 +5965,7 @@ export const de: TranslationKeys = {
     templatesLabel: "Vorlagen",
     importButton: "Importieren",
     noSavedPipelines: "Keine gespeicherten Pipelines",
+    browseTemplates: "Vorlagen durchsuchen",
     stepCount: "({count} Schritt)",
     stepCountPlural: "({count} Schritte)",
     exportPipeline: "Pipeline exportieren",
@@ -5948,6 +6032,8 @@ export const de: TranslationKeys = {
     fileCount: "{count} Dateien",
     fileCountSingular: "{count} Datei",
     noFilesFound: "Keine Dateien gefunden",
+    noMatchingFiles: "Keine passenden Dateien",
+    clearSearch: "Suche löschen",
     loadFailed: "Ihre Dateien konnten nicht geladen werden.",
     selectFilePrompt: "Datei auswählen, um Details anzuzeigen",
     openFile: "Datei öffnen",
@@ -5972,6 +6058,7 @@ export const de: TranslationKeys = {
     },
   },
   dropzone: {
+    unsupportedFileNamed: "{ext}-Dateien werden von diesem Werkzeug nicht unterstützt",
     unsupportedFileType: "Dieser Dateityp wird von diesem Werkzeug nicht unterstützt",
     urlFetchFailed: "Datei konnte nicht von URL abgerufen werden",
     ariaLabel: "Datei-Ablagezone",
@@ -5987,12 +6074,14 @@ export const de: TranslationKeys = {
     addUrlButton: "Hinzufügen",
     importMultipleUrls: "Mehrere URLs importieren...",
     filesSelected: "{count} Dateien ausgewählt",
+    maxFileSize: "Bis zu {limit} pro Datei",
+    fileTooLarge: "{file} ist größer als das Upload-Limit von {limit}.",
     dropToAdd: "Ablegen, um Dateien hinzuzufügen",
     dropToReplace: "Ablegen, um Datei zu ersetzen",
     ignoredWhileRunning:
       "Es läuft gerade eine Verarbeitung. Warten Sie, bis sie fertig ist, bevor Sie Dateien hinzufügen.",
     reorderHint:
-      "Miniaturen zum Neuordnen ziehen oder die Reihenfolge umkehren, bevor du startest.",
+      "Miniaturen zum Neuordnen ziehen oder die Reihenfolge umkehren, bevor Sie starten.",
   },
   reviewPanel: {
     processedResultAlt: "Verarbeitetes Ergebnis",
@@ -6007,12 +6096,22 @@ export const de: TranslationKeys = {
     downloadAllZipSize: "Alle herunterladen (ZIP, {size})",
     downloadFilesZipSize: "{count} Dateien herunterladen (ZIP, {size})",
     downloadTypeSize: "{type} herunterladen ({size})",
+    copyImage: "Bild kopieren",
+    nextSteps: "Weiter",
+    nextStepsHint: "Mit derselben Datei fortfahren",
+    automationPromptTitle: "Diese Abfolge behalten?",
+    automationPromptBody:
+      "Sie haben in dieser Sitzung {count} Schritte verkettet. Speichern Sie sie als Automatisierung, die Sie erneut ausführen können.",
+    automationPromptAccept: "Als Automatisierung speichern",
+    automationPromptDismiss: "Nicht jetzt",
+    warningsTitle: "Mit Warnungen abgeschlossen",
   },
   features: {
-    notEnabledTitle: "Funktion nicht aktiviert",
     notEnabledDescription:
       "Diese Funktion ist nicht aktiviert. Bitten Sie Ihren Administrator, sie in den Einstellungen zu aktivieren.",
     requiresDownload: "Diese Funktion erfordert einen zusätzlichen Download (~{size})",
+    notInstalledTitle: "{name} ist noch nicht installiert",
+    adminCanInstall: "Ein Administrator kann sie unter Einstellungen > AI-Funktionen installieren.",
     retryButton: "Erneut versuchen",
     queued: "Zur Installation vorgemerkt...",
     enableButton: "{name} aktivieren",
@@ -6092,17 +6191,20 @@ export const de: TranslationKeys = {
     versionLabel: "SnapOtter v{version}",
   },
   errors: {
-    networkFailed: "Netzwerkfehler",
+    networkFailed:
+      "Der Server ist nicht erreichbar. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
     loadTemplatesFailed: "Vorlagen konnten nicht geladen werden",
     memeGenerationFailed: "Meme-Erstellung fehlgeschlagen",
     loadFilesFailed: "Dateien konnten nicht geladen werden",
-    deleteFailed: "Löschen fehlgeschlagen",
+    deleteFailed:
+      "Das konnte nicht gelöscht werden. Aktualisieren Sie die Liste und versuchen Sie es erneut.",
     readPdfFailed: "PDF konnte nicht gelesen werden",
     conversionFailed: "Konvertierung fehlgeschlagen",
     installFailed: "Installation konnte nicht gestartet werden",
     uninstallFailed: "Deinstallation fehlgeschlagen",
     cancelInstallFailed: "Installation konnte nicht abgebrochen werden",
-    resetFailed: "Zurücksetzen fehlgeschlagen",
+    resetFailed:
+      "Das Zurücksetzen ist fehlgeschlagen. Versuchen Sie es erneut und bitten Sie Ihren Server-Administrator, die Logs zu prüfen, falls es weiterhin fehlschlägt.",
     codes: {
       MFA_ENROLLMENT_REQUIRED:
         "Ihr Administrator verlangt eine Zwei-Faktor-Anmeldung. Richten Sie sie ein, um fortzufahren.",
@@ -6111,24 +6213,28 @@ export const de: TranslationKeys = {
         "Diese Hintergrundentfernung ist abgelaufen. Beginnen Sie von vorn.",
       BROWSER_CRASHED: "Der Browser ist beim Rendern abgestürzt. Versuchen Sie es erneut.",
       BROWSER_NOT_AVAILABLE:
-        "Der Browser, den dieses Werkzeug benötigt, ist derzeit nicht verfügbar.",
+        "Der Browser, den dieses Werkzeug benötigt, ist derzeit nicht verfügbar. Versuchen Sie es gleich noch einmal, oder bitten Sie Ihren Server-Administrator, die Browser-Installation zu prüfen.",
       DECODED_DATA_NOT_TEXT:
-        "Dieses Base64 ergibt Binärdaten statt Text und kann hier nicht angezeigt werden.",
+        "Dieses Base64 ergibt Binärdaten statt Text und kann hier nicht angezeigt werden. Prüfen Sie, ob Sie Base64 für einen Textwert eingefügt haben, und versuchen Sie es erneut.",
       DEPENDENCY_VALIDATION_FAILED:
-        "Diese Einstellung hängt von einer anderen Einstellung ab, die nicht gültig ist.",
+        "Diese Einstellung hängt von einer anderen Einstellung ab, die nicht gültig ist. Korrigieren Sie die Einstellung, von der sie abhängt, und versuchen Sie es erneut.",
       ENCODED_TEXT_INVALID:
-        "Das ist kein gültiges Base64. Prüfe auf fremde Zeichen oder ein abgeschnittenes Ende.",
+        "Das ist kein gültiges Base64. Prüfen Sie auf fremde Zeichen oder ein abgeschnittenes Ende.",
       FEATURE_CPU_UNSUPPORTED:
-        "Diese Funktion braucht einen Prozessor mit AVX-Unterstützung, und der Prozessor dieses Servers hat sie nicht.",
+        "Diese Funktion braucht einen Prozessor mit AVX-Unterstützung, und der Prozessor dieses Servers hat sie nicht. Verwenden Sie einen Server mit neuerer CPU oder wählen Sie ein anderes Tool.",
       FEATURE_INCOMPATIBLE:
         "Diese Funktion kann mit den aktuellen Einstellungen nicht ausgeführt werden.",
-      FST_REQ_FILE_TOO_LARGE: "Diese Datei ist zu groß zum Hochladen.",
+      FST_REQ_FILE_TOO_LARGE:
+        "Diese Datei ist zu groß zum Hochladen. Versuchen Sie eine kleinere Datei oder bitten Sie Ihren Server-Administrator, das Upload-Limit zu erhöhen.",
       IDLE_TIMEOUT: "Sie wurden wegen Inaktivität abgemeldet. Melden Sie sich erneut an.",
-      INPUT_MISSING: "Eine Datei oder Einstellung, die dieser Schritt benötigt, fehlt.",
-      INVALID_CIDR: "Dieser IP-Adressbereich ist ungültig.",
+      INPUT_MISSING:
+        "Eine Datei oder Einstellung, die dieser Schritt benötigt, fehlt. Fügen Sie die fehlende Datei oder Einstellung hinzu, und versuchen Sie es erneut.",
+      INVALID_CIDR:
+        "Dieser IP-Adressbereich ist ungültig. Geben Sie sie in CIDR-Form ein, zum Beispiel 10.0.0.0/8.",
       INVALID_CODE: "Dieser Code ist ungültig. Versuchen Sie es erneut.",
       INVALID_PASSWORD: "Dieses Passwort ist nicht korrekt.",
-      INVALID_STORED_NAME: "Dieser gespeicherte Dateiname ist ungültig.",
+      INVALID_STORED_NAME:
+        "Dieser gespeicherte Dateiname ist ungültig. Aktualisieren Sie die Dateiliste, und versuchen Sie es erneut.",
       LOGIN_THROTTLED:
         "Zu viele Anmeldeversuche. Warten Sie einige Minuten und versuchen Sie es erneut.",
       MFA_ALREADY_ENABLED: "Die Zwei-Faktor-Anmeldung ist für dieses Konto bereits aktiviert.",
@@ -6138,7 +6244,8 @@ export const de: TranslationKeys = {
       MFA_POLICY_UNAVAILABLE:
         "Die Zwei-Faktor-Richtlinie konnte nicht geprüft werden. Versuchen Sie es erneut.",
       MUST_CHANGE_PASSWORD: "Sie müssen Ihr Passwort ändern, bevor Sie fortfahren.",
-      NOT_ANIMATED: "Diese Datei ist kein animiertes GIF.",
+      NOT_ANIMATED:
+        "Diese Datei ist kein animiertes GIF. Wählen Sie ein animiertes GIF, und versuchen Sie es erneut.",
       NO_PENDING_ENROLLMENT: "Es läuft keine Zwei-Faktor-Einrichtung. Starten Sie sie erneut.",
       OIDC_DISCOVERY_FAILED: "Der Single-Sign-on-Anbieter konnte nicht erreicht werden.",
       OIDC_DISCOVERY_TIMEOUT: "Der Single-Sign-on-Anbieter hat nicht rechtzeitig geantwortet.",
@@ -6149,37 +6256,56 @@ export const de: TranslationKeys = {
       OIDC_NO_PASSWORD:
         "Dieses Konto meldet sich per Single Sign-on an und hat daher kein Passwort.",
       PASSWORD_CHANGED: "Ihr Passwort wurde geändert. Melden Sie sich erneut an.",
-      READONLY_SETTING: "Diese Einstellung ist schreibgeschützt.",
+      READONLY_SETTING:
+        "Diese Einstellung wird vom Server verwaltet und kann hier nicht geändert werden. Bitten Sie Ihren Server-Administrator um eine Änderung, falls nötig.",
       SELF_DELETE: "Sie können Ihr eigenes Konto nicht löschen.",
       SELF_DEMOTE: "Sie können Ihre eigene Administratorrolle nicht entfernen.",
       SELF_LOCKOUT: "Diese Änderung würde Sie aussperren.",
       SETTING_DECRYPTION_FAILED:
         "Diese Einstellung konnte nicht gelesen werden. Geben Sie sie erneut ein.",
-      STAGED_DISCARD_FAILED: "Die bereitgestellte Datei konnte nicht verworfen werden.",
-      UNKNOWN_ROLE: "Diese Rolle existiert nicht.",
-      UNKNOWN_SETTING: "Diese Einstellung existiert nicht.",
-      UNKNOWN_TEAM: "Dieses Team existiert nicht.",
+      STAGED_DISCARD_FAILED:
+        "Die bereitgestellte Datei konnte nicht verworfen werden. Aktualisieren Sie die Seite und versuchen Sie es erneut; wenn es weiterhin fehlschlägt, bitten Sie Ihren Server-Administrator, die Protokolle zu prüfen.",
+      UNKNOWN_ROLE: "Diese Rolle existiert nicht. Wählen Sie eine Rolle aus der Liste.",
+      UNKNOWN_SETTING:
+        "Diese Einstellung existiert nicht. Aktualisieren Sie die Seite, und versuchen Sie es erneut.",
+      UNKNOWN_TEAM: "Dieses Team existiert nicht. Wählen Sie ein Team aus der Liste.",
       USERNAME_RACE_EXHAUSTED: "Dieser Benutzername ist vergeben. Wählen Sie einen anderen.",
-      USER_LIMIT_REACHED: "Diese Instanz hat ihr Benutzerlimit erreicht.",
+      USER_LIMIT_REACHED:
+        "Diese Instanz hat ihr Benutzerlimit erreicht. Bitten Sie Ihren Server-Administrator, das Limit zu erhöhen.",
       WEBHOOK_DECRYPTION_FAILED:
         "Das Webhook-Geheimnis konnte nicht gelesen werden. Geben Sie es erneut ein.",
-      FEATURE_NOT_INSTALLED: "Diese Funktion ist noch nicht installiert.",
-      FEATURE_NOT_LICENSED: "Für diese Funktion ist eine Lizenz erforderlich.",
-      ESCALATION_DENIED: "Sie können nicht mehr Zugriff vergeben, als Sie selbst haben.",
-      LAST_ADMIN: "Mindestens ein Administrator muss erhalten bleiben.",
-      USER_DISABLED: "Dieses Konto ist deaktiviert.",
+      FEATURE_NOT_INSTALLED:
+        "Diese Funktion ist noch nicht installiert. Installieren Sie sie unter Einstellungen > KI-Funktionen, oder bitten Sie Ihren Server-Administrator darum.",
+      FEATURE_NOT_LICENSED:
+        "Für diese Funktion ist eine Lizenz erforderlich. Bitten Sie Ihren Server-Administrator, eine Lizenz hinzuzufügen, und versuchen Sie es dann erneut.",
+      ESCALATION_DENIED:
+        "Sie können nicht mehr Zugriff vergeben, als Sie selbst haben. Bitten Sie einen Administrator, diese Änderung für Sie vorzunehmen.",
+      LAST_ADMIN:
+        "Mindestens ein Administrator muss erhalten bleiben. Machen Sie zuerst einen anderen Benutzer zum Administrator, und versuchen Sie es dann erneut.",
+      USER_DISABLED:
+        "Dieses Konto ist deaktiviert. Bitten Sie Ihren Server-Administrator, das Konto wieder zu aktivieren.",
       MFA_EXPIRED: "Ihre Bestätigung ist abgelaufen. Beginnen Sie von vorn.",
-      ENGINE_UNAVAILABLE: "Diese Verarbeitungs-Engine ist derzeit nicht verfügbar.",
-      STORAGE_QUOTA_EXCEEDED: "Speicherkontingent überschritten.",
-      TARGET_SIZE_EXCEEDED: "Das Ergebnis kann die Zielgröße nicht erreichen.",
-      TOO_MANY_FRAMES: "Diese Datei hat zu viele Frames, um verarbeitet zu werden.",
+      ENGINE_UNAVAILABLE:
+        "Diese Verarbeitungs-Engine ist derzeit nicht verfügbar. Versuchen Sie es gleich noch einmal, oder wählen Sie ein anderes Werkzeug.",
+      OCR_RUNTIME_UNAVAILABLE:
+        "Die OCR-Laufzeit ist nicht verfügbar. Installieren oder aktualisieren Sie das Accurate-OCR-Paket unter Einstellungen > KI-Funktionen und versuchen Sie es erneut.",
+      STORAGE_QUOTA_EXCEEDED:
+        "Der Speicherplatz ist voll. Löschen Sie einige gespeicherte Dateien oder bitten Sie einen Administrator, Ihr Kontingent zu erhöhen.",
+      TARGET_SIZE_EXCEEDED:
+        "Das Ergebnis kann die Zielgröße nicht erreichen. Wählen Sie eine größere Zielgröße oder eine niedrigere Qualitätsstufe.",
+      TOO_MANY_FRAMES:
+        "Diese Datei hat zu viele Frames, um verarbeitet zu werden. Verwenden Sie weniger Frames oder eine kürzere Animation, und versuchen Sie es erneut.",
       FEATURE_INSTALL_BUSY:
         "Die Installation aktualisiert gerade die AI-Umgebung und kann jetzt nicht gestoppt werden. Sie ist gleich fertig.",
       MULTI_FRAME_UNSUPPORTED:
         "Dieses Werkzeug bearbeitet jeweils nur ein Bild. Teilen Sie die Seiten oder Frames zuerst in einzelne Bilder auf.",
+      SVG_TOO_LARGE:
+        "Diese SVG-Datei ist zu groß oder zu komplex, um verarbeitet zu werden. Vereinfachen Sie das SVG oder verwenden Sie ein kleineres, und versuchen Sie es dann erneut.",
+      SVG_ENCODING_UNSUPPORTED:
+        "Diese SVG-Datei muss als UTF-8 codiert sein. Speichern Sie sie als UTF-8 und versuchen Sie es erneut.",
       CANCELED: "Der Vorgang wurde abgebrochen.",
       PAGE_OUT_OF_RANGE:
-        "Dieser Seitenbereich enthält eine Seite, die es in diesem PDF nicht gibt.",
+        "Dieser Seitenbereich enthält eine Seite, die es in diesem PDF nicht gibt. Prüfen Sie die Seitenzahl, und geben Sie einen Bereich darin ein.",
       INVALID_PAGE_RANGE:
         "Dieser Seitenbereich ist ungültig. Verwenden Sie Seitenzahlen wie 1-3,5.",
       CANNOT_REMOVE_ALL_PAGES:
@@ -6188,39 +6314,42 @@ export const de: TranslationKeys = {
       DOCUMENT_UNREADABLE:
         "Dieses Dokument konnte nicht geöffnet werden. Es ist möglicherweise beschädigt, passwortgeschützt oder hat nicht das Format, das seine Endung angibt.",
       PDF_DAMAGED:
-        "Dieses PDF ist beschädigt. Lass es durch das Tool „PDF reparieren“ laufen und versuche es dann erneut.",
+        "Dieses PDF ist beschädigt. Lassen Sie es durch das Tool „PDF reparieren“ laufen und versuchen Sie es dann erneut.",
       PDF_PASSWORD_PROTECTED:
-        "Dieses PDF ist passwortgeschützt. Entsperre es mit dem Tool „PDF entsperren“ und versuche es dann erneut.",
+        "Dieses PDF ist passwortgeschützt. Entsperren Sie es mit dem Tool „PDF entsperren“ und versuchen Sie es dann erneut.",
+      SVG_TOO_COMPLEX:
+        "Dieses SVG braucht zu lange zum Rendern. Vereinfachen Sie seine Filter oder wiederholten Formen und versuchen Sie es erneut.",
       IMAGE_TOO_LARGE:
-        "Dieses Bild ist zu groß für die Verarbeitung. Verringere seine Abmessungen und versuche es erneut.",
+        "Dieses Bild ist zu groß für die Verarbeitung. Verringern Sie seine Abmessungen und versuchen Sie es erneut.",
       RESULT_TOO_LARGE:
-        "Das Ergebnis dieser Einstellungen wäre zu groß. Verwende ein kleineres Bild oder Einstellungen, die ein kleineres Ergebnis erzeugen.",
+        "Das Ergebnis dieser Einstellungen wäre zu groß. Verwenden Sie ein kleineres Bild oder Einstellungen, die ein kleineres Ergebnis erzeugen.",
       NO_AUDIO_TRACK:
-        "Diese Datei hat keine Audiospur. Wähle eine Datei mit Audio und versuche es erneut.",
+        "Diese Datei hat keine Audiospur. Wählen Sie eine Datei mit Audio und versuchen Sie es erneut.",
       IMAGE_UNDECODABLE:
         "Dieses Bild kann nicht gelesen werden. Die Datei ist möglicherweise beschädigt oder nutzt eine Kodierung, die dieses Werkzeug nicht unterstützt.",
       INVALID_SETTINGS:
-        "Diese Einstellungen passen nicht zu dieser Datei. Prüfe die Werte und versuche es erneut.",
+        "Diese Einstellungen passen nicht zu dieser Datei. Prüfen Sie die Werte und versuchen Sie es erneut.",
       CHART_DATA_INVALID:
-        "Der Diagramm-Ersteller konnte aus dieser Datei keine Diagrammdaten lesen. Verwende CSV oder JSON mit höchstens 100 Zeilen, jeweils mit einer Beschriftung und einer Zahl von null oder mehr.",
+        "Der Diagramm-Ersteller konnte aus dieser Datei keine Diagrammdaten lesen. Verwenden Sie CSV oder JSON, bei denen jede Zeile eine Beschriftung und eine Zahl von null oder mehr enthält, und verwenden Sie bei einem sehr großen Datensatz weniger Zeilen.",
       NO_FACE_DETECTED:
-        "Es wurde kein Gesicht gefunden. Lade ein klares Foto von vorne mit guter Beleuchtung hoch.",
+        "Es wurde kein Gesicht gefunden. Laden Sie ein klares Foto von vorne mit guter Beleuchtung hoch.",
       TARGET_SIZE_UNREACHABLE:
-        "Diese Datei lässt sich nicht auf die Zielgröße verkleinern. Versuche eine größere Zielgröße.",
+        "Diese Datei lässt sich nicht auf die Zielgröße verkleinern. Versuchen Sie es mit einer größeren Zielgröße.",
       TOO_MANY_PAGES:
-        "Dieses PDF hat zu viele Seiten, um sie auf einmal zu verarbeiten. Wähle weniger Seiten aus und versuche es erneut.",
+        "Dieses PDF hat zu viele Seiten, um sie auf einmal zu verarbeiten. Wählen Sie weniger Seiten aus und versuchen Sie es erneut.",
       METADATA_DAMAGED:
-        "Die vorhandenen Metadaten dieses Bildes sind beschädigt, daher können sie nicht sicher bearbeitet werden.",
+        "Die vorhandenen Metadaten dieses Bildes sind beschädigt, daher können sie nicht sicher bearbeitet werden. Entfernen Sie zuerst die Metadaten, und versuchen Sie es dann erneut.",
       REMOTE_RESOURCES_DISABLED:
-        "Diese Datei lädt Bilder oder Stile aus dem Internet, was dieser Server nicht erlaubt. Bette sie in die Datei ein und versuche es erneut.",
+        "Diese Datei lädt Bilder oder Stile aus dem Internet, was dieser Server nicht erlaubt. Betten Sie sie in die Datei ein und versuchen Sie es erneut.",
       TOO_MANY_PIXELS:
-        "Diese Animation hat über alle Frames hinweg zu viele Pixel. Verwende weniger Frames oder eine kleinere Größe.",
+        "Diese Animation hat über alle Frames hinweg zu viele Pixel. Verwenden Sie weniger Frames oder eine kleinere Größe.",
       MEDIA_UNDECODABLE:
         "Diese Datei kann nicht gelesen werden. Sie ist möglicherweise beschädigt, hat keine Audio- oder Videospur oder nutzt ein Format, das dieses Werkzeug nicht unterstützt.",
       FONT_UNSUPPORTED:
         "Diese Schrift kann nicht konvertiert werden. Sie ist möglicherweise beschädigt, zu groß, eine Schriftsammlung (.ttc) oder eine variable Schrift, die dieses Format nicht unterstützt.",
     },
-    generic: "Ein Fehler ist aufgetreten",
+    generic:
+      "Etwas ist schiefgelaufen. Versuchen Sie es erneut und bitten Sie Ihren Server-Administrator, die Logs zu prüfen, falls es weiterhin auftritt.",
     offline: "Sie sind offline",
     reconnecting: "Verbindung zum Server wird wiederhergestellt...",
     connected: "Verbunden",
@@ -6232,6 +6361,8 @@ export const de: TranslationKeys = {
     connectionError: "Verbindungsfehler",
     fileTooLarge:
       "Diese Datei ist zu groß zum Hochladen. Versuchen Sie es mit einer kleineren Datei oder bitten Sie Ihren Server-Administrator, das Upload-Limit zu erhöhen.",
+    fileTooLargeWithLimit:
+      "Diese Datei ist größer als das Upload-Limit von {limit}. Versuchen Sie es mit einer kleineren Datei oder bitten Sie Ihren Server-Administrator, das Upload-Limit zu erhöhen.",
     featureNotInstalledForTool:
       "{tool} benötigt die Funktion „{feature}“. Aktivieren Sie sie unter Einstellungen → AI-Funktionen.",
     featureNotInstalled:
@@ -6256,7 +6387,8 @@ export const de: TranslationKeys = {
     invalidSetting: "Ungültiger Wert für {setting}.",
     network: "Netzwerkfehler",
     invalidResponse: "Ungültige Antwort",
-    staleVersionReload: "Die App wurde aktualisiert. Lade die Seite neu und versuche es erneut.",
+    staleVersionReload:
+      "Die App wurde aktualisiert. Laden Sie die Seite neu und versuchen Sie es erneut.",
     failedWithStatus:
       "Die Anfrage konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut.",
     processingFailedWithStatus:
@@ -6289,6 +6421,12 @@ export const de: TranslationKeys = {
     fileNotFoundInBatch: "Datei nicht in den Stapelergebnissen gefunden",
     noFilesSelected: "Keine Dateien ausgewählt",
   },
+  commandPalette: {
+    placeholder: "Werkzeuge suchen...",
+    empty: "Keine Werkzeuge gefunden",
+    hint: "Werkzeug oder Aufgabe eingeben, um zu suchen",
+  },
+
   sidebar: {
     sponsor: "Uns unterstützen",
     tools: "Werkzeuge",
@@ -6303,6 +6441,10 @@ export const de: TranslationKeys = {
   toolCard: {
     pin: "Anheften",
     unpin: "Lösen",
+    aiStatusNotInstalled: "AI-Funktion nicht installiert",
+    aiStatusQueued: "AI-Funktion zur Installation vorgemerkt",
+    aiStatusInstalling: "AI-Funktion wird installiert",
+    needsAdmin: "Admin nötig",
   },
   appLayout: {
     mobileNavTools: "Werkzeuge",
@@ -6323,7 +6465,7 @@ export const de: TranslationKeys = {
       bundlesQueued: "{count} in Warteschlange",
     },
     updateNotice: {
-      available: "SnapOtter {version} ist verfügbar. Du nutzt {current}.",
+      available: "SnapOtter {version} ist verfügbar. Sie nutzen {current}.",
       whatsNew: "Neuerungen ansehen",
       dismiss: "Update-Hinweis schließen",
     },
@@ -6389,8 +6531,14 @@ export const de: TranslationKeys = {
     notInstalled: "Nicht installiert",
     queued: "In Warteschlange zur Installation",
     installing: "Wird installiert",
-    imageNOfTotal: "Bild {n} von {total}",
-    processingComplete: "Bild erfolgreich verarbeitet",
+    fileNOfTotal: "Datei {n} von {total}",
+    processingComplete: "Verarbeitung abgeschlossen",
+    fileStatusCompleted: "Abgeschlossen",
+    fileStatusFailed: "Fehlgeschlagen",
+    fileStatusProcessing: "Wird verarbeitet",
+    fileStatusWaiting: "Wartet",
+    batchRunComplete: "{completed} von {total} fertig",
+    batchRunCompleteWithFailures: "{completed} von {total} fertig, {failed} fehlgeschlagen",
     processingFailed: "Verarbeitung fehlgeschlagen",
     settingsDialog: "Einstellungen",
     helpDialog: "Hilfe",

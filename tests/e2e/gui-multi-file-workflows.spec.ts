@@ -1,5 +1,13 @@
 import path from "node:path";
-import { expect, getTestImagePath, test, uploadTestImage, waitForProcessing } from "./helpers";
+import {
+  chooseCompressQuality,
+  expect,
+  getTestImagePath,
+  giveResizeStepWidth,
+  test,
+  uploadTestImage,
+  waitForProcessing,
+} from "./helpers";
 
 // ---------------------------------------------------------------------------
 // Helper: resolve fixture image paths
@@ -76,7 +84,11 @@ test.describe("Multi-file upload - drag-and-drop", () => {
   test("drag-and-drop 2 files onto dropzone registers both", async ({ loggedInPage: page }) => {
     await page.goto("/image/resize");
 
-    const dropzone = page.locator("[class*='border-dashed']").first();
+    // The tool route loads lazily. dispatchEvent fires regardless of the
+    // target's visibility, so it can land on a node the lazy route is about to
+    // replace. Wait for the real dropzone to render before dropping.
+    const dropzone = page.locator("section[aria-label='File drop zone']");
+    await expect(dropzone).toBeVisible();
     const dataTransfer = await page.evaluateHandle(() => new DataTransfer());
 
     await page.evaluate(
@@ -94,7 +106,6 @@ test.describe("Multi-file upload - drag-and-drop", () => {
     );
 
     await dropzone.dispatchEvent("drop", { dataTransfer });
-    await page.waitForTimeout(1000);
 
     await expect(page.getByText("Files (2)")).toBeVisible();
     await expect(page.getByText("1 / 2")).toBeVisible();
@@ -103,7 +114,8 @@ test.describe("Multi-file upload - drag-and-drop", () => {
   test("drag-and-drop 5 files and all appear with thumbnails", async ({ loggedInPage: page }) => {
     await page.goto("/image/compress");
 
-    const dropzone = page.locator("[class*='border-dashed']").first();
+    const dropzone = page.locator("section[aria-label='File drop zone']");
+    await expect(dropzone).toBeVisible();
     const dataTransfer = await page.evaluateHandle(() => new DataTransfer());
 
     await page.evaluate(
@@ -121,7 +133,6 @@ test.describe("Multi-file upload - drag-and-drop", () => {
     );
 
     await dropzone.dispatchEvent("drop", { dataTransfer });
-    await page.waitForTimeout(1000);
 
     await expect(page.getByText("Files (5)")).toBeVisible();
     await expect(page.getByText("1 / 5")).toBeVisible();
@@ -706,7 +717,9 @@ test.describe("Pipeline Builder - Save/Load settings preservation", () => {
     await gotoAutomate(page);
 
     await addToolStep(page, "Resize", 1);
+    await giveResizeStepWidth(page);
     await addToolStep(page, "Compress", 2);
+    await chooseCompressQuality(page);
 
     // Expand Resize step and set width
     const resizeRow = page.locator("[role='button']").filter({ hasText: "Resize" }).first();
@@ -757,7 +770,9 @@ test.describe("Pipeline Builder - Save/Load settings preservation", () => {
     await gotoAutomate(page);
 
     await addToolStep(page, "Resize", 1);
+    await giveResizeStepWidth(page);
     await addToolStep(page, "Compress", 2);
+    await chooseCompressQuality(page);
     await addToolStep(page, "Convert", 3);
 
     const uniqueName = `E2E Workflow ${Date.now()}`;
@@ -794,7 +809,7 @@ test.describe("Batch + Pipeline - multi-file workflow", () => {
 
     await addToolStep(page, "Remove Image Metadata", 1);
     await addToolStep(page, "Compress", 2);
-    // Compress defaults to an invalid Target Size of 0; switch to Quality mode.
+    // Quality is the default; keep the mode explicit for the run.
     await page.getByRole("button", { name: "Quality", exact: true }).click();
 
     // Upload 3 images
@@ -832,7 +847,7 @@ test.describe("Batch + Pipeline - multi-file workflow", () => {
 
     await addToolStep(page, "Remove Image Metadata", 1);
     await addToolStep(page, "Compress", 2);
-    // Compress defaults to an invalid Target Size of 0; switch to Quality mode.
+    // Quality is the default; keep the mode explicit for the run.
     await page.getByRole("button", { name: "Quality", exact: true }).click();
 
     // Upload 3 images

@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { waitForRevealsSettled } from "./helpers.js";
+import { waitForEntranceSettled } from "./helpers.js";
 
 /**
  * Color-contrast smoke for the landing site (issue #557). The landing shares
@@ -27,11 +27,14 @@ const PAGES = [
   "/alternatives/convertio/",
 ];
 
+// axe on the heaviest pages plus a cold preview server can outrun the 30 s default on
+// slower hosts (the windows WSL2 fleet host, #5240), so each scan gets triple the budget.
 for (const path of PAGES) {
   test(`landing ${path} has no color-contrast violations`, async ({ page }) => {
+    test.slow();
     await page.goto(path);
     await page.waitForLoadState("networkidle");
-    await waitForRevealsSettled(page);
+    await waitForEntranceSettled(page);
     const results = await new AxeBuilder({ page }).withTags(["wcag2aa"]).analyze();
     const contrast = results.violations.filter((v) => v.id === "color-contrast");
     const offenders = contrast.flatMap((v) =>
@@ -50,9 +53,10 @@ const WCAG_PAGES = ["/", "/ar/", "/tools/image/resize/", "/self-hosted/pdf-ocr/"
 
 for (const path of WCAG_PAGES) {
   test(`landing ${path} has no WCAG A/AA or heading-order violations`, async ({ page }) => {
+    test.slow();
     await page.goto(path);
     await page.waitForLoadState("networkidle");
-    await waitForRevealsSettled(page);
+    await waitForEntranceSettled(page);
     const results = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
       .withRules(["heading-order"])

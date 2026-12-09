@@ -1,8 +1,9 @@
 ---
 description: "전체 REST API 레퍼런스. 도구 엔드포인트, 배치 처리, 파이프라인, 파일 라이브러리, 인증, 팀, 관리 작업."
-i18n_output_hash: 77e99b408f4f
-i18n_source_hash: 73d17e904bb2
+i18n_source_hash: aaf2dd713e34
 i18n_provenance: human
+i18n_output_hash: 8160fc2ede66
+i18n_hash_version: 2
 ---
 
 # REST API 레퍼런스 {#rest-api-reference}
@@ -13,6 +14,10 @@ i18n_provenance: human
 - `/api/v1/openapi.yaml` - OpenAPI 3.1 스펙
 - `/llms.txt` - LLM 친화적 요약
 - `/llms-full.txt` - 전체 LLM 친화적 문서
+
+## 속도 제한 {#rate-limits}
+
+모든 작업은 전역 속도 제한기를 거치므로, 작업 자체에 제한이 없더라도 클라이언트가 윈도를 초과하면 어떤 엔드포인트든 `429`를 반환할 수 있습니다. 자체 제한이 있는 작업은 응답에도 `429`를 표시합니다. `Retry-After` 헤더는 언제 다시 시도할지 알려줍니다.
 
 ## 인증 {#authentication}
 
@@ -83,7 +88,7 @@ curl -X POST http://localhost:1349/api/v1/tools/image/resize \
 | `PUT` | `/api/auth/users/:id` | 관리자(`users:manage`; 대상 권한) | 사용자 역할 또는 팀 업데이트 |
 | `POST` | `/api/auth/users/:id/reset-password` | 관리자(`users:manage`; 대상 권한) | 사용자 비밀번호 재설정 |
 | `DELETE` | `/api/auth/users/:id` | 관리자(`users:manage`; 대상 권한) | 사용자 삭제 |
-| `GET` | `/api/v1/config/auth` | 공개 | 인증 활성화 여부 확인(`{ authEnabled: bool }`) |
+| `GET` | `/api/v1/config/auth` | 공개 | 인증 활성화 여부와 제공되는 SSO 방식을 확인 |
 | `POST` | `/api/auth/mfa/enroll` | 인증 | TOTP MFA 등록 시작. 엔터프라이즈 `mfa` 기능 필요 |
 | `POST` | `/api/auth/mfa/verify` | 인증 | TOTP 코드로 MFA 등록 확인 |
 | `POST` | `/api/auth/mfa/complete` | 공개 | 대기 중인 MFA 로그인 챌린지 완료 |
@@ -96,6 +101,8 @@ curl -X POST http://localhost:1349/api/v1/tools/image/resize \
 | `POST` | `/api/auth/saml/callback` | 공개 | SAML 어설션 컨슈머 서비스 |
 
 사용자에 대해 MFA가 활성화되면 `POST /api/auth/login`는 세션 토큰 대신 `{"requiresMfa":true,"mfaToken":"..."}`를 반환합니다. 해당 `mfaToken`와 함께 TOTP 또는 복구 코드를 `/api/auth/mfa/complete`로 전송하세요.
+
+`GET /api/v1/config/auth`는 모든 인스턴스에서 `authEnabled`와 `ssoEnforced`를 반환합니다. OIDC는 OIDC가 활성화된 경우에만 `oidcEnabled`, `oidcProviderName`(설정되지 않으면 null), `oidcLoginUrl`을 추가합니다. SAML은 SAML이 활성화되고 라이선스가 있는 경우에만 `samlEnabled`, `samlProviderName`, `samlLoginUrl`을 추가합니다. `defaultCredentialsActive`는 인증이 활성화된 경우에만 포함됩니다. `ssoEnforced`는 인스턴스에 SSO 강제 적용 라이선스가 없으면 false로 유지됩니다.
 
 ### 권한 {#permissions}
 
@@ -120,19 +127,19 @@ curl -X POST http://localhost:1349/api/v1/tools/image/resize \
 
 모든 도구는 동일한 패턴을 따릅니다:
 
-```bash
+```bash example
 # Single file
-curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId> \
+curl -X POST http://localhost:1349/api/v1/tools/image/resize \
   -H "Authorization: Bearer <token>" \
   -F "file=@input.jpg" \
   -F 'settings={"width":800,"height":600}'
 
 # Batch (returns ZIP)
-curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
+curl -X POST http://localhost:1349/api/v1/tools/image/resize/batch \
   -H "Authorization: Bearer <token>" \
   -F "files=@a.jpg" \
   -F "files=@b.jpg" \
-  -F 'settings={...}'
+  -F 'settings={"width":800}'
 ```
 
 `<section>`는 `image`, `video`, `audio`, `pdf`, `files` 중 하나입니다.
@@ -142,7 +149,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 - `clientJobId`은 호출자가 제공하는 진행률 상관 관계를 위한 선택적 폼 필드입니다.
 - `fileId`은 기존 파일 라이브러리 항목을 참조하는 선택적 폼 필드입니다. 이 값이 있으면 처리된 출력이 새 버전으로 저장되며 응답에 `savedFileId`가 포함됩니다.
 - **빠른 도구**는 보통 200 JSON을 반환합니다: `{"jobId":"...","downloadUrl":"/api/v1/download/<jobId>/<filename>","originalSize":1234,"processedSize":567}`. 처리된 파일은 `downloadUrl`에서 가져오세요.
-- **큐에 들어간 모든 도구**는 장시간 실행되거나 동기 대기 창을 초과하면 202 JSON을 반환할 수 있습니다: `{"jobId":"...","async":true}`. 진행률을 위해 SSE에 연결한 다음 완료되면 다운로드하세요([진행률 추적](#progress-tracking) 참고).
+- **큐에 들어간 모든 도구**는 장시간 실행되거나 동기 대기 창을 초과하면 202 JSON을 반환할 수 있습니다: `{"jobId":"...","async":true,"statusUrl":"/api/v1/jobs/<jobId>","progressUrl":"/api/v1/jobs/<jobId>/progress"}`. `Location` 헤더에는 같은 `statusUrl`이 들어 있습니다. 진행률을 보려면 SSE에 연결하거나 [작업 상태](#job-status)를 폴링한 다음, 완료되면 다운로드하세요([진행률 추적](#progress-tracking) 참고).
 - **배치** 경로는 제네릭 배치 레지스트리에 등록된 도구의 경우 ZIP 아카이브를 직접 스트리밍하여(`X-Job-Id` 헤더 포함) 반환합니다.
 
 ## 도구 레퍼런스 {#tools-reference}
@@ -155,7 +162,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 
 각 프리셋은 출력 형식을 고정하고 `convert`, `convert-video`, `extract-audio`, `convert-audio`, `image-to-pdf`, `pdf-to-image`, `svg-to-raster`, `convert-spreadsheet`과 같은 기본 도구에 위임합니다. 전체 경로 표와 선택적 설정은 [변환 프리셋](/ko/tools/conversion-presets)을 참고하세요.
 
-압축 프리셋도 같은 방식으로 동작합니다. `compress-image-to-20kb`, `compress-image-to-50kb`, `compress-image-to-100kb`, `compress-image-to-200kb`, `compress-image-to-500kb`는 `compress`를 실행하고, `compress-pdf-to-100kb`, `compress-pdf-to-200kb`, `compress-pdf-to-500kb`, `compress-pdf-to-1mb`, `compress-pdf-to-2mb`는 `compress-pdf`를 실행합니다. 각 프리셋은 `mode`를 `targetSize`로 고정하고 `targetSizeKb`를 이름에 들어 있는 크기로 고정합니다.
+압축 프리셋도 같은 방식으로 동작합니다. `compress-image-to-20kb`, `compress-image-to-50kb`, `compress-image-to-100kb`, `compress-image-to-200kb`, `compress-image-to-500kb`는 `compress`를 실행하고, `compress-pdf-to-100kb`, `compress-pdf-to-200kb`, `compress-pdf-to-500kb`, `compress-pdf-to-1mb`, `compress-pdf-to-2mb`는 `compress-pdf`를 실행합니다. 각 프리셋은 `mode`를 `targetSize`로 고정하고 `targetSizeKb`를 이름에 들어 있는 크기로 고정합니다. `compress-image-to-*kb` 경로 다섯 개는 더 이상 권장되지 않지만 계속 작동합니다. 대신 `compress`를 `{"mode":"targetSize","targetSizeKb":N}`로 호출하세요.
 
 ### 필수 도구 {#essentials}
 
@@ -163,7 +170,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 |---------|------|-------------|
 | `resize` | 크기 조정 | `width`, `height`, `fit`(cover/contain/fill/inside/outside), `percentage`, `withoutEnlargement`, 그리고 23개의 소셜 미디어 프리셋 |
 | `crop` | 자르기 | `left`, `top`, `width`, `height`, `unit`(px/percent) |
-| `rotate` | 회전 및 뒤집기 | `angle`, `horizontal`(bool), `vertical`(bool) |
+| `rotate` | 회전 및 뒤집기 | `angle`, `horizontal`(bool), `vertical`(bool), `transparent`(bool; PNG/WebP/AVIF/TIFF/JXL만, JPEG/GIF는 검정 유지) |
 | `convert` | 변환 | `format`(jpg/png/webp/avif/tiff/gif/heic/heif), `quality` |
 | `compress` | 압축 | `mode`(quality/targetSize), `quality`(1–100), `targetSizeKb` |
 
@@ -172,6 +179,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 | 도구 ID | 이름 | 주요 설정 |
 |---------|------|-------------|
 | `optimize-for-web` | 웹용 최적화 | `format`(webp/jpeg/avif/png), `quality`, `maxWidth`, `maxHeight`, `progressive`, `stripMetadata` |
+| `optimize-svg` | SVG 최적화 | `precision`(0-8), `multipass`(bool), `removeMetadata`(bool), `pretty`(bool) |
 | `strip-metadata` | 메타데이터 제거 | - |
 | `edit-metadata` | 메타데이터 편집 | `title`, `description`, `author`, `copyright`, `keywords`, `gps`(lat/lon), `dateTime` |
 | `bulk-rename` | 일괄 이름 변경 | `pattern`(`{n}`, `{date}`, `{original}` 지원), `startIndex`, `padding` |
@@ -247,7 +255,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 
 | 도구 ID | 이름 | 주요 설정 |
 |---------|------|-------------|
-| `collage` | 콜라주 / 그리드 | `template`(25개 이상의 레이아웃), `gap`, `backgroundColor`, `borderRadius` - 다중 파일 |
+| `collage` | 콜라주 / 그리드 | `template`, `gap`, `backgroundColor`, `borderRadius` - 다중 파일 |
 | `stitch` | 이어붙이기 / 결합 | `direction`(horizontal/vertical/grid), `gap`, `backgroundColor`, `alignment` - 다중 파일 |
 | `split` | 이미지 분할 | `mode`(grid/rows/cols), `rows`, `cols`, `tileWidth`, `tileHeight` |
 | `border` | 테두리 및 프레임 | `width`, `color`, `style`(solid/gradient/pattern), `borderRadius`, `padding`, `shadow` |
@@ -281,7 +289,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 | `change-fps` | FPS 변경 | `fps`(1-120) |
 | `video-color` | 비디오 색상 | `brightness`, `contrast`, `saturation`, `gamma` |
 | `video-speed` | 비디오 속도 | `factor`(0.25-4), `keepPitch`(bool) |
-| `reverse-video` | 비디오 역재생 | - (최대 5분) |
+| `reverse-video` | 비디오 역재생 | - (기본 최대 5분, `REVERSE_VIDEO_MAX_DURATION_S`) |
 | `video-loudnorm` | 오디오 정규화 | - (EBU R128) |
 | `aspect-pad` | 화면비 패딩 | `target`(16:9/9:16/1:1/4:3/3:4), `color`(hex) |
 | `blur-pad` | 블러 패딩 | `target`(16:9/9:16/1:1/4:3/3:4), `blur`(2-50) |
@@ -310,7 +318,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 | `trim-audio` | 오디오 자르기 | `mode`(range/ends), `startS`, `endS`, `cutStartS`, `cutEndS` |
 | `volume-adjust` | 볼륨 조정 | `gainDb`(-30 ~ 30) |
 | `normalize-audio` | 오디오 정규화 | - (EBU R128, -16 LUFS) |
-| `fade-audio` | 오디오 페이드 | `fadeInS`(0-30), `fadeOutS`(0-30) |
+| `fade-audio` | 오디오 페이드 | `fadeInS`(0-30), `fadeOutS`(0-30); 둘 중 적어도 하나는 0보다 커야 합니다 |
 | `reverse-audio` | 오디오 역재생 | - |
 | `audio-speed` | 오디오 속도 | `factor`(0.25-4) |
 | `pitch-shift` | 피치 시프트 | `semitones`(-12 ~ 12) |
@@ -342,7 +350,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 | `linearize-pdf` | PDF 웹 최적화 | - (빠른 웹 뷰잉을 위한 선형화) |
 | `grayscale-pdf` | PDF 흑백화 | - |
 | `pdfa-convert` | PDF/A 변환 | - (보존용 PDF/A-2) |
-| `crop-pdf` | PDF 자르기 | `margin`(0-2000 포인트) |
+| `crop-pdf` | PDF 자르기 | `mode`(uniform/sides/region), `margin`(0-2000 포인트), `top`/`right`/`bottom`/`left`, `x`/`y`/`width`/`height` |
 | `resize-pdf-pages` | PDF 페이지 크기 조정 | `pageSize` (`4x6in`, `100x150mm`, `a4`, `a5`, `a6`, `letter`, `legal`, `custom`), `width`, `height`, `unit` (`in`, `mm`), `keepOrientation` |
 | `nup-pdf` | N-up PDF | `perSheet`(2/3/4/8/9/12/16) |
 | `booklet-pdf` | 소책자 PDF | `perSheet`(2/4/6/8) |
@@ -470,7 +478,7 @@ curl -X POST http://localhost:1349/api/v1/tools/image/html-to-image \
 
 `ocr-pdf` 도구는 이 제네릭 `/batch` 경로를 지원합니다.
 
-```bash
+```bash example
 curl -X POST http://localhost:1349/api/v1/tools/image/compress/batch \
   -H "Authorization: Bearer <token>" \
   -F "files=@a.jpg" \
@@ -485,7 +493,7 @@ curl -X POST http://localhost:1349/api/v1/tools/image/compress/batch \
 
 ### 파이프라인 실행 {#execute-a-pipeline}
 
-```bash
+```bash example
 # Single file
 curl -X POST http://localhost:1349/api/v1/pipeline/execute \
   -H "Authorization: Bearer <token>" \
@@ -512,8 +520,10 @@ curl -X POST http://localhost:1349/api/v1/pipeline/batch \
 |--------|------|-------------|
 | `POST` | `/api/v1/pipeline/save` | 이름이 지정된 파이프라인 저장(`name`, `description`, `steps[]`) |
 | `GET` | `/api/v1/pipeline/list` | 저장된 파이프라인 목록(관리자는 전체, 사용자는 본인 것 조회) |
+| `GET` | `/api/v1/pipeline/:id` | 저장된 파이프라인 읽기(소유자, 관리자 또는 소유자가 없는 레거시 파이프라인) |
+| `PUT` | `/api/v1/pipeline/:id` | 파이프라인의 이름, 설명, 단계 업데이트(소유자 또는 관리자) |
 | `DELETE` | `/api/v1/pipeline/:id` | 삭제(소유자 또는 관리자) |
-| `GET` | `/api/v1/pipeline/tools` | 파이프라인 단계에 유효한 도구 ID 목록 |
+| `GET` | `/api/v1/pipeline/tools` | 파이프라인 단계에 유효한 도구 ID 목록(도구에 카탈로그 메타데이터가 있으면 이름, 모달리티, 허용되는 입력 포함) |
 
 ## 진행률 추적 {#progress-tracking}
 
@@ -530,6 +540,8 @@ curl -N http://localhost:1349/api/v1/jobs/<jobId>/progress \
 data: {"jobId":"...","type":"single","phase":"processing","stage":"Upscaling","percent":42}
 data: {"jobId":"...","type":"single","phase":"complete","percent":100,"result":{"downloadUrl":"/api/v1/download/..."}}
 data: {"jobId":"...","type":"batch","status":"processing","completedFiles":2,"totalFiles":5,"failedFiles":0,"errors":[]}
+data: {"jobId":"...","type":"batch","status":"failed","completedFiles":0,"totalFiles":5,"failedFiles":5,"errors":[{"filename":"","error":"FFmpeg is not available: Check FFMPEG_PATH"}],"code":"ENGINE_UNAVAILABLE","details":"Check FFMPEG_PATH"}
+data: {"jobId":"...","type":"batch","status":"completed","completedFiles":5,"totalFiles":5,"failedFiles":0,"errors":[],"result":{"downloadUrl":"/api/v1/download/...","fileResults":{}}}
 ```
 
 `POST /api/v1/jobs/:jobId/cancel`로 큐에 들어갔거나 실행 중인 작업의 취소를 요청할 수 있습니다. 응답은 `{"canceled":true|false}`입니다.
@@ -673,7 +685,7 @@ curl -X POST http://localhost:1349/api/v1/admin/features/import \
   -F "archive=@ocr-linux-amd64-cpu-py312.tar.gz"
 ```
 
-사용 `linux-arm64-cpu-py311` 에 보관 arm64. 다른 대상에 대해 서명된 아티팩트는 설치되지 않고 거부됩니다.
+사용 `linux-arm64-cpu-py312` 에 보관 arm64. 다른 대상에 대해 서명된 아티팩트는 설치되지 않고 거부됩니다.
 
 ## 관리 작업 {#admin-operations}
 
@@ -772,5 +784,5 @@ SCIM 디스커버리 엔드포인트는 공개입니다. 사용자 및 그룹 �
 | 413 | 파일이 너무 큼(`MAX_UPLOAD_SIZE_MB` 참고) |
 | 422 | 검증 후 처리 실패 |
 | 429 | 속도 제한(`RATE_LIMIT_PER_MIN` 참고) |
-| 501 | 필수 AI 기능 번들이 설치되지 않음(`FEATURE_NOT_INSTALLED`) |
+| 409 | 필수 AI 기능 번들이 설치되지 않음(`FEATURE_NOT_INSTALLED`) |
 | 500 | 내부 서버 오류 |

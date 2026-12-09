@@ -11,6 +11,7 @@ import { validateImageBuffer } from "../../lib/file-validation.js";
 import { sanitizeFilename } from "../../lib/filename.js";
 import {
   asDecoderOutOfMemory,
+  cliDecodeFailureDetails,
   DecoderOutOfMemoryError,
   decodeToSharpCompat,
   isDecoderUnavailable,
@@ -19,10 +20,17 @@ import {
 } from "../../lib/format-decoders.js";
 import { encodeJxl } from "../../lib/format-encoders.js";
 import { decodeHeic } from "../../lib/heic-converter.js";
+import { hexColor } from "../../lib/hex-color.js";
 import { imageSizeLimitError } from "../../lib/image-error.js";
+import { renderSanitizedSvgOrReply } from "../../lib/image-input-prep.js";
 import { multipartFailure } from "../../lib/multipart-parts.js";
 import { normalizeOperationalWriteError, putObject } from "../../lib/object-storage.js";
-import { decompressSvgz, isSvgClientError, sanitizeSvg } from "../../lib/svg-sanitize.js";
+import {
+  decompressSvgz,
+  isSvgClientError,
+  sanitizeSvg,
+  svgClientErrorFields,
+} from "../../lib/svg-sanitize.js";
 
 const settingsSchema = z.object({
   direction: z.enum(["horizontal", "vertical", "grid"]).default("horizontal"),
@@ -32,10 +40,7 @@ const settingsSchema = z.object({
   gap: z.number().min(0).max(1000).default(0),
   border: z.number().min(0).max(500).default(0),
   cornerRadius: z.number().min(0).max(500).default(0),
-  backgroundColor: z
-    .string()
-    .regex(/^#[0-9a-fA-F]{6}$/)
-    .default("#FFFFFF"),
+  backgroundColor: hexColor.default("#FFFFFF"),
   format: z.enum(["png", "jpeg", "webp", "avif", "jxl"]).default("png"),
   quality: z.number().min(1).max(100).default(90),
 });
@@ -135,9 +140,7 @@ export function registerStitch(app: FastifyInstance) {
             request.log?.warn({ err: decodeErr, toolId: "stitch" }, "Decode failed");
             return reply.status(422).send({
               error: `Failed to decode "${file.filename}" (${validation.format.toUpperCase()})`,
-              details: stripInternalPaths(
-                decodeErr instanceof Error ? decodeErr.message : String(decodeErr),
-              ),
+              details: cliDecodeFailureDetails(decodeErr, rawProbeErr),
             });
           }
         }
@@ -151,10 +154,14 @@ export function registerStitch(app: FastifyInstance) {
           if (isSvgClientError(err)) {
             return reply.status(400).send({
               error: `Invalid SVG "${file.filename}": ${err instanceof Error ? err.message : "Unknown error"}`,
+              ...svgClientErrorFields(err),
             });
           }
           throw asDecoderOutOfMemory(err);
         }
+        const rendered = await renderSanitizedSvgOrReply(file.buffer, reply);
+        if (!rendered) return reply;
+        file.buffer = rendered;
       } else {
         file.buffer = await autoOrient(file.buffer);
       }

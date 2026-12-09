@@ -308,6 +308,10 @@ export async function processToolJob(
         onProgress?.(percent, stage);
       });
 
+      // Job-scoped logger: validation warns carry the BullMQ job id and tool
+      // instead of landing on the process logger (#1621).
+      const jobLog = logger.child({ jobId, toolId: data.toolId });
+
       // Check for cancellation before dispatching
       if (signal.aborted) throw new Error("Canceled");
 
@@ -316,6 +320,7 @@ export async function processToolJob(
         signal,
         scratchDir,
         report,
+        log: jobLog,
         extendDeadline: deadline.extend,
       };
 
@@ -328,6 +333,7 @@ export async function processToolJob(
       let resultFilename: string;
       let resultContentType: string;
       let resultPayload: Record<string, unknown> | undefined;
+      let resultWarnings: string[] | undefined;
       let extraOutputs:
         | Array<{ name: string; buffer?: Buffer; scratchPath?: string; contentType: string }>
         | undefined;
@@ -374,6 +380,7 @@ export async function processToolJob(
           scratchDir,
           signal,
           report,
+          log: jobLog,
         });
         handlerReturned = true;
 
@@ -392,6 +399,9 @@ export async function processToolJob(
         resultFilename = result.filename;
         resultContentType = result.contentType;
         resultPayload = result.resultPayload;
+        if (result.warnings && result.warnings.length > 0) {
+          resultWarnings = result.warnings;
+        }
 
         // Resolve extra outputs with the same buffer/scratchPath duality
         if (result.extraOutputs) {
@@ -560,6 +570,7 @@ export async function processToolJob(
         previewRef,
         ...(stagedSave.fileId && { savedFileId: stagedSave.fileId }),
         ...(stagedSave.error && { autoSaveError: stagedSave.error }),
+        ...(resultWarnings && { warnings: resultWarnings }),
         resultPayload,
       };
       const legacyResult = buildLegacyResultPayload(jobResult, jobId);

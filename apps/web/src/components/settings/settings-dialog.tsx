@@ -2,6 +2,7 @@ import {
   APP_VERSION,
   CATEGORIES,
   CORE_AUDIT_EVENTS,
+  DEFAULT_PASSWORD_MIN_LENGTH,
   isPasswordRuleEnabled,
   isToolDisabled,
   isValidRoleName,
@@ -43,7 +44,7 @@ import {
   Wrench,
   X,
 } from "lucide-react";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "@/contexts/i18n-context";
 import { useAuth } from "@/hooks/use-auth";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
@@ -75,7 +76,8 @@ import { useConnectionStore } from "@/stores/connection-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useThemeStore } from "@/stores/theme-store";
 import { AlertMessages } from "../common/alert-messages";
-import { CopyFeedback } from "../common/copy-feedback";
+import { ConfirmDialog } from "../common/confirm-dialog";
+import { CopyFeedback, useCopyNonce } from "../common/copy-feedback";
 import { OtterLogo } from "../common/otter-logo";
 import { AdminInstallFeedbackCard } from "../feedback/admin-install-feedback-card";
 import { FeedbackDialog } from "../feedback/feedback-dialog";
@@ -86,6 +88,18 @@ import { UsageSection } from "./usage-section";
 interface SettingsDialogProps {
   open: boolean;
   onClose: () => void;
+}
+
+/**
+ * The wiring the four Save-backed sections use to hand SettingsDialog their
+ * draft. Closing or switching sections unmounts the draft, so the dialog asks
+ * before it throws one away.
+ */
+interface DraftSectionProps {
+  /** Reports whether this section holds edits the user has not saved. */
+  onDirtyChange?: (dirty: boolean) => void;
+  /** The save the discard prompt's Save answer runs. Resolves true when it landed. */
+  saveHandlerRef?: RefObject<(() => Promise<boolean>) | null>;
 }
 
 type Section =
@@ -212,17 +226,140 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
     }
   }, [activeSection, section]);
 
-  // Close on Escape
+  const [dirtySections, setDirtySections] = useState<ReadonlySet<Section>>(() => new Set());
+  // The mounted section registers its save here; the discard prompt runs it, so
+  // Save can persist and then leave only once it resolves true.
+  const saveHandlerRef = useRef<(() => Promise<boolean>) | null>(null);
+  // A close or section switch held back until the user answers the prompt.
+  const [pendingIntent, setPendingIntent] = useState<(() => void) | null>(null);
+  const [promptSaving, setPromptSaving] = useState(false);
+
+  const markDirty = useCallback((target: Section, dirty: boolean) => {
+    setDirtySections((prev) => {
+      // Same set identity when nothing changed, so a section re-reporting its
+      // state on every render cannot loop through the dialog.
+      if (prev.has(target) === dirty) return prev;
+      const next = new Set(prev);
+      if (dirty) next.add(target);
+      else next.delete(target);
+      return next;
+    });
+  }, []);
+
+  const markGeneralDirty = useCallback(
+    (dirty: boolean) => markDirty("general", dirty),
+    [markDirty],
+  );
+  const markSystemDirty = useCallback((dirty: boolean) => markDirty("system", dirty), [markDirty]);
+  const markSecurityDirty = useCallback(
+    (dirty: boolean) => markDirty("security", dirty),
+    [markDirty],
+  );
+  const markToolsDirty = useCallback((dirty: boolean) => markDirty("tools", dirty), [markDirty]);
+
+  const sectionIsDirty = dirtySections.has(activeSection);
+
+  const requestClose = useCallback(() => {
+    if (sectionIsDirty) {
+      setPendingIntent(() => onClose);
+      return;
+    }
+    onClose();
+  }, [onClose, sectionIsDirty]);
+
+  const requestSwitch = useCallback(
+    (next: Section) => {
+      if (next === activeSection) return;
+      if (sectionIsDirty) {
+        setPendingIntent(() => () => setSection(next));
+        return;
+      }
+      setSection(next);
+    },
+    [activeSection, sectionIsDirty],
+  );
+
+  const clearActiveDirty = useCallback(() => {
+    setDirtySections((prev) => {
+      if (!prev.has(activeSection)) return prev;
+      const next = new Set(prev);
+      next.delete(activeSection);
+      return next;
+    });
+  }, [activeSection]);
+
+  const keepEditing = useCallback(() => {
+    // A save already in flight owns the answer; it decides where the dialog goes.
+    if (promptSaving) return;
+    setPendingIntent(null);
+  }, [promptSaving]);
+
+  const discardAndProceed = useCallback(() => {
+    if (promptSaving) return;
+    const intent = pendingIntent;
+    setPendingIntent(null);
+    clearActiveDirty();
+    intent?.();
+  }, [pendingIntent, clearActiveDirty, promptSaving]);
+
+  const saveAndProceed = useCallback(async () => {
+    const intent = pendingIntent;
+    if (!intent) return;
+    const save = saveHandlerRef.current;
+    if (!save) {
+      discardAndProceed();
+      return;
+    }
+    setPromptSaving(true);
+    let saved = false;
+    try {
+      saved = await save();
+    } catch {
+      saved = false;
+    } finally {
+      setPromptSaving(false);
+    }
+    if (!saved) {
+      // Dismiss only the prompt. The section keeps its own save error on
+      // screen, where the user can read it without the modal in the way.
+      setPendingIntent(null);
+      return;
+    }
+    setPendingIntent(null);
+    clearActiveDirty();
+    intent();
+  }, [pendingIntent, discardAndProceed, clearActiveDirty]);
+
+  // Close on Escape, unless the section has a draft. A nested dialog answers
+  // Escape in its capture phase and stops the event there, so this handler
+  // never sees the press that dismisses the prompt.
   useEffect(() => {
     if (!open) return;
     const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") requestClose();
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [open, onClose]);
+  }, [open, requestClose]);
 
   if (!open) return null;
+
+  const discardPrompt = pendingIntent ? (
+    <ConfirmDialog
+      title={t.settings.discardTitle}
+      body={t.settings.discardBody}
+      // Cancel is first in DOM order, so useFocusTrap puts focus on the answer
+      // that keeps the draft.
+      onCancel={keepEditing}
+      cancelLabel={t.settings.discardKeepEditing}
+      secondaryAction={{ label: t.settings.discardConfirm, onClick: discardAndProceed }}
+      confirmLabel={t.settings.discardSave}
+      confirmTone="primary"
+      confirmDisabled={promptSaving}
+      cancelDisabled={promptSaving}
+      onConfirm={() => void saveAndProceed()}
+    />
+  ) : null;
 
   if (isMobile) {
     return (
@@ -240,7 +377,7 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
           </h2>
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             className="p-2.5 rounded-lg hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
             aria-label={t.a11y.closeSettings}
           >
@@ -254,7 +391,7 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
             <button
               key={item.id}
               type="button"
-              onClick={() => setSection(item.id)}
+              onClick={() => requestSwitch(item.id)}
               className={cn(
                 "flex items-center gap-1.5 px-3 py-2.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0",
                 activeSection === item.id
@@ -270,20 +407,29 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
 
         {/* Mobile content */}
         <div className="flex-1 overflow-y-auto p-4">
-          {activeSection === "general" && <GeneralSection />}
-          {activeSection === "system" && <SystemSection />}
-          {activeSection === "security" && <SecuritySection />}
+          {activeSection === "general" && (
+            <GeneralSection onDirtyChange={markGeneralDirty} saveHandlerRef={saveHandlerRef} />
+          )}
+          {activeSection === "system" && (
+            <SystemSection onDirtyChange={markSystemDirty} saveHandlerRef={saveHandlerRef} />
+          )}
+          {activeSection === "security" && (
+            <SecuritySection onDirtyChange={markSecurityDirty} saveHandlerRef={saveHandlerRef} />
+          )}
           {activeSection === "people" && <PeopleSection />}
           {activeSection === "teams" && <TeamsSection />}
           {activeSection === "roles" && <RolesSection />}
           {activeSection === "audit-log" && <AuditLogSection />}
           {activeSection === "usage" && <UsageSection />}
           {activeSection === "api-keys" && <ApiKeysSection />}
-          {activeSection === "ai-features" && <AiFeaturesSection />}
-          {activeSection === "tools" && <ToolsSection />}
+          {activeSection === "ai-features" && <AiFeaturesSection onNavigate={requestClose} />}
+          {activeSection === "tools" && (
+            <ToolsSection onDirtyChange={markToolsDirty} saveHandlerRef={saveHandlerRef} />
+          )}
 
           {activeSection === "about" && <AboutSection />}
         </div>
+        {discardPrompt}
       </div>
     );
   }
@@ -294,7 +440,7 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
       <div
         aria-hidden="true"
         className="absolute inset-0 bg-black/50 backdrop-blur-sm cursor-default"
-        onClick={onClose}
+        onClick={requestClose}
       />
 
       {/* Dialog */}
@@ -316,7 +462,7 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
             <button
               key={item.id}
               type="button"
-              onClick={() => setSection(item.id)}
+              onClick={() => requestSwitch(item.id)}
               className={cn(
                 "flex items-center gap-2 w-full px-3 py-2 rounded-lg text-sm transition-colors",
                 activeSection === item.id
@@ -334,28 +480,37 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
         <div className="flex-1 overflow-y-auto p-6">
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             className="absolute top-3 right-3 p-1.5 rounded-lg hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
             aria-label={t.a11y.closeSettings}
           >
             <X className="h-4 w-4" />
           </button>
 
-          {activeSection === "general" && <GeneralSection />}
-          {activeSection === "system" && <SystemSection />}
-          {activeSection === "security" && <SecuritySection />}
+          {activeSection === "general" && (
+            <GeneralSection onDirtyChange={markGeneralDirty} saveHandlerRef={saveHandlerRef} />
+          )}
+          {activeSection === "system" && (
+            <SystemSection onDirtyChange={markSystemDirty} saveHandlerRef={saveHandlerRef} />
+          )}
+          {activeSection === "security" && (
+            <SecuritySection onDirtyChange={markSecurityDirty} saveHandlerRef={saveHandlerRef} />
+          )}
           {activeSection === "people" && <PeopleSection />}
           {activeSection === "teams" && <TeamsSection />}
           {activeSection === "roles" && <RolesSection />}
           {activeSection === "audit-log" && <AuditLogSection />}
           {activeSection === "usage" && <UsageSection />}
           {activeSection === "api-keys" && <ApiKeysSection />}
-          {activeSection === "ai-features" && <AiFeaturesSection />}
-          {activeSection === "tools" && <ToolsSection />}
+          {activeSection === "ai-features" && <AiFeaturesSection onNavigate={requestClose} />}
+          {activeSection === "tools" && (
+            <ToolsSection onDirtyChange={markToolsDirty} saveHandlerRef={saveHandlerRef} />
+          )}
 
           {activeSection === "about" && <AboutSection />}
         </div>
       </div>
+      {discardPrompt}
     </div>
   );
 }
@@ -419,13 +574,17 @@ function readStoredUsername(): string {
   }
 }
 
-export function GeneralSection() {
+export function GeneralSection({ onDirtyChange, saveHandlerRef }: DraftSectionProps = {}) {
   const { t, locale, setLocale, supportedLocales } = useTranslation();
-  const later = useTimeouts();
   const { authEnabled } = useAuth();
+  const hideSponsor = useSettingsStore((s) => s.hideSponsor);
+  const setHideSponsor = useSettingsStore((s) => s.setHideSponsor);
   const [user, setUser] = useState<SessionUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [defaultToolView, setDefaultToolView] = useState<"sidebar" | "fullscreen">("sidebar");
+  // The last value the server confirmed, so the dialog can tell a draft from
+  // an unchanged form.
+  const originalDefaultToolViewRef = useRef<"sidebar" | "fullscreen">("sidebar");
   const [prefsLoadFailed, setPrefsLoadFailed] = useState(false);
   const [prefsRetrying, setPrefsRetrying] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -436,9 +595,9 @@ export function GeneralSection() {
     if (retrying) setPrefsRetrying(true);
     return apiGet<{ preferences: Record<string, unknown> }>("/v1/preferences")
       .then((data) => {
-        setDefaultToolView(
-          data.preferences.defaultToolView === "fullscreen" ? "fullscreen" : "sidebar",
-        );
+        const view = data.preferences.defaultToolView === "fullscreen" ? "fullscreen" : "sidebar";
+        setDefaultToolView(view);
+        originalDefaultToolViewRef.current = view;
         setPrefsLoadFailed(false);
       })
       .catch(() => {
@@ -478,30 +637,51 @@ export function GeneralSection() {
   };
 
   const handleSave = useCallback(async () => {
-    if (prefsLoadFailed) return;
+    if (prefsLoadFailed) return false;
     setSaving(true);
     setSaveMsg(null);
-    later.cancel("saveMsg");
     try {
       // The default home view is a per-user preference, not instance config, so
       // it saves to /v1/preferences (writable by any authenticated user) rather
       // than the admin-only /v1/settings.
       await apiPut("/v1/preferences", { defaultToolView });
+      originalDefaultToolViewRef.current = defaultToolView;
       setSaveMsg({ type: "success", text: t.settings.general.saveSuccess });
       useSettingsStore.setState({
         defaultToolView,
       });
-      later(() => setSaveMsg(null), 3000, "saveMsg");
+      return true;
     } catch (err) {
-      later.cancel("saveMsg");
       setSaveMsg({
         type: "error",
         text: apiErrorMessage(t, err, {}, t.settings.general.saveFailed),
       });
+      return false;
     } finally {
       setSaving(false);
     }
-  }, [defaultToolView, prefsLoadFailed, t, later]);
+  }, [defaultToolView, prefsLoadFailed, t]);
+
+  const dirty = !prefsLoadFailed && defaultToolView !== originalDefaultToolViewRef.current;
+
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
+
+  // The draft dies with the unmount, so the next section starts clean.
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
+
+  useEffect(() => {
+    if (!saveHandlerRef) return;
+    saveHandlerRef.current = handleSave;
+    return () => {
+      if (saveHandlerRef.current === handleSave) saveHandlerRef.current = null;
+    };
+  }, [handleSave, saveHandlerRef]);
+
+  const clearSavedMessage = useCallback(() => {
+    setSaveMsg((prev) => (prev?.type === "success" ? null : prev));
+  }, []);
 
   const username = user?.username || "admin";
   const role = user?.role || t.settings.general.roleUnknown;
@@ -567,6 +747,7 @@ export function GeneralSection() {
             value={defaultToolView}
             onChange={(e) => {
               if (e.target.value === "sidebar" || e.target.value === "fullscreen") {
+                clearSavedMessage();
                 setDefaultToolView(e.target.value);
               }
             }}
@@ -577,6 +758,30 @@ export function GeneralSection() {
             <option value="fullscreen">{t.settings.general.fullscreenGridOption}</option>
           </select>
         )}
+      </SettingRow>
+
+      <SettingRow
+        label={t.settings.general.showSponsorButtonLabel}
+        description={t.settings.general.showSponsorButtonDescription}
+      >
+        <button
+          type="button"
+          role="switch"
+          aria-checked={!hideSponsor}
+          aria-label={t.settings.general.showSponsorButtonLabel}
+          onClick={() => setHideSponsor(!hideSponsor)}
+          className={cn(
+            "w-11 h-6 rounded-full transition-colors relative",
+            !hideSponsor ? "bg-primary" : "bg-muted-foreground/30",
+          )}
+        >
+          <span
+            className={cn(
+              "block w-4 h-4 rounded-full bg-white absolute top-1 start-1 transition-transform",
+              !hideSponsor && "translate-x-6 rtl:-translate-x-6",
+            )}
+          />
+        </button>
       </SettingRow>
 
       <SettingRow
@@ -628,10 +833,7 @@ export function GeneralSection() {
             {saveMsg.type === "error" && (
               <button
                 type="button"
-                onClick={() => {
-                  setSaveMsg(null);
-                  later.cancel("saveMsg");
-                }}
+                onClick={() => setSaveMsg(null)}
                 aria-label={t.common.close}
                 className="p-0.5 rounded hover:bg-destructive/10 text-destructive shrink-0"
               >
@@ -666,20 +868,13 @@ function systemSettingLabel(t: TranslationKeys, key: string): string | undefined
 const VALID_DEFAULT_THEMES = new Set<string>(["light", "dark", "system"]);
 const SUPPORTED_LOCALE_CODES = new Set<string>(SUPPORTED_LOCALES.map((l) => l.code));
 
-export function SystemSection() {
+export function SystemSection({ onDirtyChange, saveHandlerRef }: DraftSectionProps = {}) {
   const { t } = useTranslation();
   const later = useTimeouts();
   const { role, hasPermission } = useAuth();
   const analyticsConfig = useAnalyticsStore((s) => s.config);
   const analyticsConfigLoaded = useAnalyticsStore((s) => s.configLoaded);
   const [settings, setSettings] = useState<Record<string, string>>({});
-  // With no stored value the instance is either an upgrade (on) or a fresh
-  // install waiting for the first-run answer (off). Only the loaded config can
-  // tell them apart, so read off until it says nothing is pending (#4910).
-  const analyticsOn =
-    settings.analyticsEnabled !== undefined
-      ? settings.analyticsEnabled !== "false"
-      : analyticsConfigLoaded && analyticsConfig?.consentPending === false;
   // Snapshot of the last server state, so a save sends only the fields this tab
   // changed (never a stale value that could clobber another admin's concurrent edit).
   const originalSettingsRef = useRef<Record<string, string>>({});
@@ -709,6 +904,7 @@ export function SystemSection() {
   }, [loadSettings]);
 
   const updateSetting = useCallback((key: string, value: string) => {
+    setSaveMsg((prev) => (prev?.type === "success" ? null : prev));
     setSettings((prev) => ({ ...prev, [key]: value }));
   }, []);
 
@@ -718,6 +914,8 @@ export function SystemSection() {
       later.cancel("installFeedbackError");
       try {
         await apiPut("/v1/settings", { [key]: value });
+        // This row saved on its own, so it is not part of the draft.
+        originalSettingsRef.current = { ...originalSettingsRef.current, [key]: value };
         setSettings((prev) => ({ ...prev, [key]: value }));
       } catch (error) {
         const statusCode = error instanceof ApiError ? error.status : undefined;
@@ -759,7 +957,6 @@ export function SystemSection() {
   const handleSave = useCallback(async () => {
     setSaving(true);
     setSaveMsg(null);
-    later.cancel("saveMsg");
     try {
       const changed = changedSettings(originalSettingsRef.current, settings);
       await apiPut("/v1/settings", writableSettings(changed));
@@ -778,9 +975,8 @@ export function SystemSection() {
         useThemeStore.getState().setTheme(theme);
       }
       setSaveMsg({ type: "success", text: t.settings.system.saveSuccess });
-      later(() => setSaveMsg(null), 3000, "saveMsg");
+      return true;
     } catch (err) {
-      later.cancel("saveMsg");
       // A refused value comes back with the setting's key: name its row and put
       // the row back where it was, so the tab doesn't keep showing a value the
       // server never accepted (and doesn't send it again on the next save).
@@ -814,10 +1010,28 @@ export function SystemSection() {
           t.settings.system.saveFailed,
         ),
       });
+      return false;
     } finally {
       setSaving(false);
     }
-  }, [settings, t, later]);
+  }, [settings, t]);
+
+  const dirty = Object.keys(changedSettings(originalSettingsRef.current, settings)).length > 0;
+
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
+
+  // The draft dies with the unmount, so the next section starts clean.
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
+
+  useEffect(() => {
+    if (!saveHandlerRef) return;
+    saveHandlerRef.current = handleSave;
+    return () => {
+      if (saveHandlerRef.current === handleSave) saveHandlerRef.current = null;
+    };
+  }, [handleSave, saveHandlerRef]);
 
   if (loading) {
     return (
@@ -975,18 +1189,23 @@ export function SystemSection() {
         <button
           type="button"
           role="switch"
-          aria-checked={analyticsOn}
+          aria-checked={settings.analyticsEnabled !== "false"}
           aria-label={t.settings.privacy.analyticsLabel}
-          onClick={() => updateSetting("analyticsEnabled", analyticsOn ? "false" : "true")}
+          onClick={() =>
+            updateSetting(
+              "analyticsEnabled",
+              settings.analyticsEnabled === "false" ? "true" : "false",
+            )
+          }
           className={cn(
             "w-11 h-6 rounded-full transition-colors relative",
-            analyticsOn ? "bg-primary" : "bg-muted-foreground/30",
+            settings.analyticsEnabled !== "false" ? "bg-primary" : "bg-muted-foreground/30",
           )}
         >
           <span
             className={cn(
               "block w-4 h-4 rounded-full bg-white absolute top-1 transition-transform",
-              analyticsOn ? "translate-x-6" : "translate-x-1",
+              settings.analyticsEnabled !== "false" ? "translate-x-6" : "translate-x-1",
             )}
           />
         </button>
@@ -1078,10 +1297,7 @@ export function SystemSection() {
             {saveMsg.type === "error" && (
               <button
                 type="button"
-                onClick={() => {
-                  setSaveMsg(null);
-                  later.cancel("saveMsg");
-                }}
+                onClick={() => setSaveMsg(null)}
                 aria-label={t.common.close}
                 className="p-0.5 rounded hover:bg-destructive/10 text-destructive shrink-0"
               >
@@ -1151,7 +1367,7 @@ export function SystemSection() {
 
 /* ────────────────────── Security ────────────────────── */
 
-export function SecuritySection() {
+export function SecuritySection({ onDirtyChange, saveHandlerRef }: DraftSectionProps = {}) {
   const { t } = useTranslation();
   const { hasPermission, hasLocalPassword, loading: authLoading } = useAuth();
   const [currentPassword, setCurrentPassword] = useState("");
@@ -1322,7 +1538,9 @@ export function SecuritySection() {
 
       {hasPermission("settings:read") &&
         hasPermission("settings:write") &&
-        hasPermission("security:manage") && <AdminSecuritySettings />}
+        hasPermission("security:manage") && (
+          <AdminSecuritySettings onDirtyChange={onDirtyChange} saveHandlerRef={saveHandlerRef} />
+        )}
     </div>
   );
 }
@@ -1346,9 +1564,8 @@ function securitySettingLabel(t: TranslationKeys, key: string): string | undefin
 
 const VALID_MFA_POLICIES = new Set<string>(["optional", "admins_only", "required"]);
 
-export function AdminSecuritySettings() {
+export function AdminSecuritySettings({ onDirtyChange, saveHandlerRef }: DraftSectionProps = {}) {
   const { t } = useTranslation();
-  const later = useTimeouts();
   const [settings, setSettings] = useState<Record<string, string>>({});
   // Snapshot of the last server state; a save sends only the fields this tab changed
   // so an unrelated edit here can never echo (and revert) another admin's change,
@@ -1376,13 +1593,13 @@ export function AdminSecuritySettings() {
   }, [loadSettings]);
 
   const updateSetting = useCallback((key: string, value: string) => {
+    setSaveMsg((prev) => (prev?.type === "success" ? null : prev));
     setSettings((prev) => ({ ...prev, [key]: value }));
   }, []);
 
   const handleSave = useCallback(async () => {
     setSaving(true);
     setSaveMsg(null);
-    later.cancel("saveMsg");
     try {
       await apiPut(
         "/v1/settings",
@@ -1390,9 +1607,8 @@ export function AdminSecuritySettings() {
       );
       originalSettingsRef.current = { ...settings };
       setSaveMsg({ type: "success", text: t.settings.security.securitySettingsSaved });
-      later(() => setSaveMsg(null), 3000, "saveMsg");
+      return true;
     } catch (err) {
-      later.cancel("saveMsg");
       // A refused value comes back with the setting's key: name its row and put
       // the row back where it was, so the tab doesn't keep showing a value the
       // server never accepted (and doesn't send it again on the next save).
@@ -1421,10 +1637,28 @@ export function AdminSecuritySettings() {
           t.settings.security.securitySettingsFailed,
         ),
       });
+      return false;
     } finally {
       setSaving(false);
     }
-  }, [settings, t, later]);
+  }, [settings, t]);
+
+  const dirty = Object.keys(changedSettings(originalSettingsRef.current, settings)).length > 0;
+
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
+
+  // The draft dies with the unmount, so the next section starts clean.
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
+
+  useEffect(() => {
+    if (!saveHandlerRef) return;
+    saveHandlerRef.current = handleSave;
+    return () => {
+      if (saveHandlerRef.current === handleSave) saveHandlerRef.current = null;
+    };
+  }, [handleSave, saveHandlerRef]);
 
   if (loading) {
     return (
@@ -1555,7 +1789,7 @@ export function AdminSecuritySettings() {
       >
         <SettingNumberInput
           value={settings.passwordMinLength}
-          fallback="8"
+          fallback={String(DEFAULT_PASSWORD_MIN_LENGTH)}
           onChange={(v) => updateSetting("passwordMinLength", v)}
           aria-label={t.settings.security.passwordMinLength}
           className="px-3 py-1.5 rounded-lg border border-border bg-background text-sm text-foreground w-24"
@@ -1738,10 +1972,7 @@ export function AdminSecuritySettings() {
             {saveMsg.type === "error" && (
               <button
                 type="button"
-                onClick={() => {
-                  setSaveMsg(null);
-                  later.cancel("saveMsg");
-                }}
+                onClick={() => setSaveMsg(null)}
                 aria-label={t.common.close}
                 className="p-0.5 rounded hover:bg-destructive/10 text-destructive shrink-0"
               >
@@ -1778,10 +2009,12 @@ export function PeopleSection() {
   const [adding, setAdding] = useState(false);
   const [showGeneratedPw, setShowGeneratedPw] = useState(false);
   const [pwCopy, setPwCopy] = useState<"copied" | "failed" | null>(null);
+  const [pwCopyNonce, bumpPwCopyNonce] = useCopyNonce();
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [editingUser, setEditingUser] = useState<UserEntry | null>(null);
   const [editRole, setEditRole] = useState("");
   const [editTeam, setEditTeam] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; username: string } | null>(null);
   const [resetPasswordUser, setResetPasswordUser] = useState<UserEntry | null>(null);
   const [resetPassword, setResetPassword] = useState("");
   const [resetting, setResetting] = useState(false);
@@ -1869,10 +2102,16 @@ export function PeopleSection() {
     loadAll();
   }, [loadAll]);
 
-  // Close dropdown when clicking outside
+  // Close dropdown when clicking outside. A click inside the confirmation
+  // dialog is not outside: the menu has to stay mounted so focus can return to
+  // its delete item when the dialog closes.
   useEffect(() => {
     if (!openMenuId) return;
-    const handler = () => setOpenMenuId(null);
+    const handler = (e: MouseEvent) => {
+      const target = e.target;
+      if (target instanceof Element && target.closest("[data-testid='confirm-dialog']")) return;
+      setOpenMenuId(null);
+    };
     window.addEventListener("click", handler);
     return () => window.removeEventListener("click", handler);
   }, [openMenuId]);
@@ -1972,9 +2211,8 @@ export function PeopleSection() {
     ],
   );
 
-  const handleDeleteUser = useCallback(
+  const deleteUser = useCallback(
     async (id: string, username: string) => {
-      if (!confirm(format(t.settings.people.deleteConfirm, { username }))) return;
       setActionMsg(null);
       later.cancel("actionMsg");
       try {
@@ -2332,6 +2570,7 @@ export function PeopleSection() {
                         onClick={async () => {
                           const ok = await copyToClipboard(newPassword);
                           setPwCopy(ok ? "copied" : "failed");
+                          bumpPwCopyNonce();
                           later(() => setPwCopy(null), 2000, "pwCopy");
                         }}
                         className={cn(
@@ -2356,7 +2595,7 @@ export function PeopleSection() {
                           <Copy className="h-4 w-4" />
                         )}
                       </button>
-                      <CopyFeedback status={pwCopy} />
+                      <CopyFeedback status={pwCopy} nonce={pwCopyNonce} />
                     </>
                   )}
                 </div>
@@ -2774,7 +3013,14 @@ export function PeopleSection() {
                     <div className="border-t border-border my-1" />
                     <button
                       type="button"
-                      onClick={() => handleDeleteUser(u.id, u.username)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        // Some browsers do not focus a button on click. The
+                        // trap captures the opener when it mounts, so put the
+                        // focus here while the item still exists.
+                        e.currentTarget.focus();
+                        setDeleteTarget({ id: u.id, username: u.username });
+                      }}
                       className="flex items-center gap-2 w-full px-3 py-2 text-sm text-destructive hover:bg-destructive/10 transition-colors"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -2787,6 +3033,22 @@ export function PeopleSection() {
           ))
         )}
       </div>
+
+      {deleteTarget && (
+        <ConfirmDialog
+          title={t.settings.people.deleteTitle}
+          body={format(t.settings.people.deleteBody, { username: deleteTarget.username })}
+          confirmLabel={t.settings.people.deleteConfirmLabel}
+          requireText={deleteTarget.username}
+          onConfirm={() => {
+            if (!deleteTarget) return;
+            const target = deleteTarget;
+            setDeleteTarget(null);
+            void deleteUser(target.id, target.username);
+          }}
+          onCancel={() => setDeleteTarget(null)}
+        />
+      )}
     </div>
   );
 }
@@ -2800,6 +3062,7 @@ export function ApiKeysSection() {
   const [loading, setLoading] = useState(true);
   const [newKey, setNewKey] = useState<string | null>(null);
   const [copyStatus, setCopyStatus] = useState<"copied" | "failed" | null>(null);
+  const [copyNonce, bumpCopyNonce] = useCopyNonce();
   const [generating, setGenerating] = useState(false);
   const [keyName, setKeyName] = useState("");
   const [showScoping, setShowScoping] = useState(false);
@@ -2807,6 +3070,7 @@ export function ApiKeysSection() {
   const [expiresAt, setExpiresAt] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<ApiKeyEntry | null>(null);
   const { permissions } = useAuth();
 
   const loadKeys = useCallback(async () => {
@@ -2878,14 +3142,14 @@ export function ApiKeysSection() {
     async (key: string) => {
       const ok = await copyToClipboard(key);
       setCopyStatus(ok ? "copied" : "failed");
+      bumpCopyNonce();
       later(() => setCopyStatus(null), 2000, "copyStatus");
     },
-    [later],
+    [later, bumpCopyNonce],
   );
 
   const deleteKey = useCallback(
     async (id: number) => {
-      if (!confirm(t.settings.apiKeys.deleteConfirm)) return;
       setError(null);
       try {
         await apiDelete(`/v1/api-keys/${id}`);
@@ -2939,7 +3203,10 @@ export function ApiKeysSection() {
       </div>
 
       {error && (
-        <div className="px-4 py-3 rounded-lg border border-red-500/30 bg-red-500/10 text-sm text-red-700 dark:text-red-400">
+        <div
+          role="alert"
+          className="px-4 py-3 rounded-lg border border-red-500/30 bg-red-500/10 text-sm text-red-700 dark:text-red-400"
+        >
           {error}
         </div>
       )}
@@ -3026,7 +3293,7 @@ export function ApiKeysSection() {
                 <Copy className="h-4 w-4" />
               )}
             </button>
-            <CopyFeedback status={copyStatus} />
+            <CopyFeedback status={copyStatus} nonce={copyNonce} />
           </div>
           <p className="text-xs text-muted-foreground">{t.settings.apiKeys.keyWarning}</p>
         </div>
@@ -3066,7 +3333,10 @@ export function ApiKeysSection() {
               </div>
               <button
                 type="button"
-                onClick={() => deleteKey(k.id)}
+                onClick={(e) => {
+                  e.currentTarget.focus();
+                  setDeleteTarget(k);
+                }}
                 className="p-1.5 rounded-lg hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors"
                 title={t.a11y.deleteKey}
                 aria-label={t.a11y.deleteKey}
@@ -3090,6 +3360,21 @@ export function ApiKeysSection() {
         keys.length === 0 &&
         !newKey && <p className="text-sm text-muted-foreground">{t.settings.apiKeys.emptyState}</p>
       )}
+
+      {deleteTarget && (
+        <ConfirmDialog
+          title={t.settings.apiKeys.deleteTitle}
+          body={format(t.settings.apiKeys.deleteBody, { name: deleteTarget.name })}
+          confirmLabel={t.settings.apiKeys.deleteConfirmLabel}
+          onConfirm={() => {
+            if (!deleteTarget) return;
+            const target = deleteTarget;
+            setDeleteTarget(null);
+            void deleteKey(target.id);
+          }}
+          onCancel={() => setDeleteTarget(null)}
+        />
+      )}
     </div>
   );
 }
@@ -3098,6 +3383,8 @@ export function ApiKeysSection() {
 
 export function TeamsSection() {
   const { t } = useTranslation();
+  const { hasPermission } = useAuth();
+  const canManageTeams = hasPermission("teams:manage");
   const later = useTimeouts();
   const isMobile = useMobile();
   const [teams, setTeams] = useState<TeamEntry[]>([]);
@@ -3116,6 +3403,7 @@ export function TeamsSection() {
     null,
   );
   const [loadFailed, setLoadFailed] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
 
   const loadTeams = useCallback(async () => {
     try {
@@ -3134,10 +3422,16 @@ export function TeamsSection() {
     loadTeams();
   }, [loadTeams]);
 
-  // Close dropdown when clicking outside
+  // Close dropdown when clicking outside. A click inside the confirmation
+  // dialog is not outside: the menu has to stay mounted so focus can return to
+  // its delete item when the dialog closes.
   useEffect(() => {
     if (!openMenuId) return;
-    const handler = () => setOpenMenuId(null);
+    const handler = (e: MouseEvent) => {
+      const target = e.target;
+      if (target instanceof Element && target.closest("[data-testid='confirm-dialog']")) return;
+      setOpenMenuId(null);
+    };
     window.addEventListener("click", handler);
     return () => window.removeEventListener("click", handler);
   }, [openMenuId]);
@@ -3211,7 +3505,6 @@ export function TeamsSection() {
 
   const handleDelete = useCallback(
     async (id: string, name: string) => {
-      if (!confirm(format(t.settings.teams.deleteConfirm, { name }))) return;
       setActionMsg(null);
       later.cancel("actionMsg");
       try {
@@ -3322,18 +3615,20 @@ export function TeamsSection() {
         </div>
       )}
 
-      <div className="flex items-center gap-3">
-        <button
-          type="button"
-          onClick={() => setShowCreateForm(!showCreateForm)}
-          className="flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors"
-        >
-          <UsersRound className="h-4 w-4" />
-          {t.settings.teams.createButton}
-        </button>
-      </div>
+      {canManageTeams && (
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setShowCreateForm(!showCreateForm)}
+            className="flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors"
+          >
+            <UsersRound className="h-4 w-4" />
+            {t.settings.teams.createButton}
+          </button>
+        </div>
+      )}
 
-      {showCreateForm && (
+      {canManageTeams && showCreateForm && (
         <form
           onSubmit={handleCreate}
           className="p-4 rounded-lg border border-border bg-muted/20 space-y-3"
@@ -3387,8 +3682,18 @@ export function TeamsSection() {
             }}
           />
         ) : teams.length === 0 ? (
-          <div className="px-4 py-8 text-center text-sm text-muted-foreground rounded-b-lg">
-            {t.settings.teams.emptyState}
+          <div className="flex flex-col items-center justify-center gap-3 px-4 py-8 text-center text-sm text-muted-foreground rounded-b-lg">
+            <p>{t.settings.teams.emptyState}</p>
+            {canManageTeams && (
+              <button
+                type="button"
+                onClick={() => setShowCreateForm(true)}
+                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors"
+              >
+                <UsersRound className="h-4 w-4" />
+                {t.settings.teams.createButton}
+              </button>
+            )}
           </div>
         ) : (
           teams.map((tm) => (
@@ -3505,7 +3810,11 @@ export function TeamsSection() {
                       <div className="border-t border-border my-1" />
                       <button
                         type="button"
-                        onClick={() => handleDelete(tm.id, tm.name)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          e.currentTarget.focus();
+                          setDeleteTarget({ id: tm.id, name: tm.name });
+                        }}
                         className="flex items-center gap-2 w-full px-3 py-2 text-sm text-destructive hover:bg-destructive/10 transition-colors"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -3585,6 +3894,21 @@ export function TeamsSection() {
           ))
         )}
       </div>
+
+      {deleteTarget && (
+        <ConfirmDialog
+          title={t.settings.teams.deleteTitle}
+          body={format(t.settings.teams.deleteBody, { name: deleteTarget.name })}
+          confirmLabel={t.settings.teams.deleteConfirmLabel}
+          onConfirm={() => {
+            if (!deleteTarget) return;
+            const target = deleteTarget;
+            setDeleteTarget(null);
+            void handleDelete(target.id, target.name);
+          }}
+          onCancel={() => setDeleteTarget(null)}
+        />
+      )}
     </div>
   );
 }
@@ -3629,6 +3953,7 @@ export function RolesSection() {
   );
 
   const [loadFailed, setLoadFailed] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<RoleEntry | null>(null);
 
   const loadRoles = useCallback(async () => {
     try {
@@ -3743,11 +4068,6 @@ export function RolesSection() {
 
   const handleDelete = useCallback(
     async (role: RoleEntry) => {
-      const question =
-        role.userCount > 0
-          ? format(t.settings.roles.deleteConfirm, { name: role.name, count: role.userCount })
-          : format(t.settings.roles.deleteConfirmSimple, { name: role.name });
-      if (!confirm(question)) return;
       setActionMsg(null);
       later.cancel("actionMsg");
       try {
@@ -3987,9 +4307,19 @@ export function RolesSection() {
             }}
           />
         ) : roles.length === 0 ? (
-          <p className="text-sm text-muted-foreground text-center py-8">
-            {t.settings.roles.emptyState}
-          </p>
+          <div className="flex flex-col items-center justify-center gap-3 py-8 text-center">
+            <p className="text-sm text-muted-foreground">{t.settings.roles.emptyState}</p>
+            {canManageRoles && (
+              <button
+                type="button"
+                onClick={() => setShowCreateForm(true)}
+                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors"
+              >
+                <Plus className="h-4 w-4" />
+                {t.settings.roles.createButton}
+              </button>
+            )}
+          </div>
         ) : (
           roles.map((role) => (
             <div
@@ -4035,7 +4365,10 @@ export function RolesSection() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleDelete(role)}
+                      onClick={(e) => {
+                        e.currentTarget.focus();
+                        setDeleteTarget(role);
+                      }}
                       className="p-1.5 rounded-lg hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors"
                       title={t.a11y.deleteRole}
                       aria-label={t.a11y.deleteRole}
@@ -4062,6 +4395,28 @@ export function RolesSection() {
           ))
         )}
       </div>
+
+      {deleteTarget && (
+        <ConfirmDialog
+          title={t.settings.roles.deleteTitle}
+          body={
+            deleteTarget.userCount > 0
+              ? format(t.settings.roles.deleteBody, {
+                  name: deleteTarget.name,
+                  count: deleteTarget.userCount,
+                })
+              : format(t.settings.roles.deleteBodySimple, { name: deleteTarget.name })
+          }
+          confirmLabel={t.settings.roles.deleteConfirmLabel}
+          onConfirm={() => {
+            if (!deleteTarget) return;
+            const target = deleteTarget;
+            setDeleteTarget(null);
+            void handleDelete(target);
+          }}
+          onCancel={() => setDeleteTarget(null)}
+        />
+      )}
     </div>
   );
 }
@@ -4315,10 +4670,19 @@ export function AuditLogSection() {
 
 /* ────────────────────── Tools ────────────────────── */
 
-export function ToolsSection() {
+/** Same set of disabled tool ids, whatever order the toggles left them in. */
+function sameToolSelection(a: readonly string[], b: readonly string[]): boolean {
+  if (a.length !== b.length) return false;
+  const seen = new Set(a);
+  return b.every((id) => seen.has(id));
+}
+
+export function ToolsSection({ onDirtyChange, saveHandlerRef }: DraftSectionProps = {}) {
   const { t } = useTranslation();
   const [disabledTools, setDisabledTools] = useState<string[]>([]);
   const deploymentDisabledTools = useSettingsStore((s) => s.deploymentDisabledTools);
+  // The last selection the server confirmed, so re-enabling a tool is clean.
+  const originalDisabledToolsRef = useRef<string[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -4329,7 +4693,9 @@ export function ToolsSection() {
   useEffect(() => {
     apiGet<{ settings: Record<string, string> }>("/v1/settings")
       .then((data) => {
-        setDisabledTools(parseStringArray(data.settings.disabledTools));
+        const loaded = parseStringArray(data.settings.disabledTools);
+        originalDisabledToolsRef.current = loaded;
+        setDisabledTools(loaded);
         setLoadFailed(false);
       })
       .catch(() => setLoadFailed(true))
@@ -4367,13 +4733,36 @@ export function ToolsSection() {
     setShowRestartBanner(false);
     try {
       await apiPut("/v1/settings", { disabledTools: JSON.stringify(disabledTools) });
+      originalDisabledToolsRef.current = disabledTools;
       setShowRestartBanner(true);
+      return true;
     } catch (err) {
       setSaveError(apiErrorMessage(t, err, {}, t.common.somethingWentWrong));
+      return false;
     } finally {
       setSaving(false);
     }
   }, [disabledTools, t]);
+
+  const dirty =
+    !loadFailed &&
+    originalDisabledToolsRef.current !== null &&
+    !sameToolSelection(originalDisabledToolsRef.current, disabledTools);
+
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
+
+  // The draft dies with the unmount, so the next section starts clean.
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
+
+  useEffect(() => {
+    if (!saveHandlerRef) return;
+    saveHandlerRef.current = handleSave;
+    return () => {
+      if (saveHandlerRef.current === handleSave) saveHandlerRef.current = null;
+    };
+  }, [handleSave, saveHandlerRef]);
 
   if (loading) {
     return (

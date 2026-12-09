@@ -10,6 +10,7 @@ import { apiToolPath } from "@snapotter/shared";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fixtures, readFixture } from "../../../fixtures/index.js";
+import { expectOutcome } from "../../../helpers/response-oracle.js";
 import {
   buildTestApp,
   createMultipartPayload,
@@ -295,8 +296,13 @@ describe("Error handling", () => {
     expect(res.statusCode).toBe(400);
   });
 
-  it("returns 400 for hue out of range", async () => {
+  it("accepts a hue rotation outside -180..180 and wraps it", async () => {
     const res = await postTool("adjust-colors", { hue: 360 });
+    expect(res.statusCode).toBe(200);
+  });
+
+  it("returns 400 for a fractional hue", async () => {
+    const res = await postTool("adjust-colors", { hue: 10.5 });
     expect(res.statusCode).toBe(400);
   });
 });
@@ -1084,14 +1090,14 @@ describe("Full adjustment pipeline on JPEG", () => {
 
 // ── Hue at exact boundaries ───────────────────────────────────
 describe("Hue exact boundaries", () => {
-  it("rejects hue at +181 (just above max)", async () => {
+  it("accepts hue at +181 and wraps it", async () => {
     const res = await postTool("adjust-colors", { hue: 181 });
-    expect(res.statusCode).toBe(400);
+    expect(res.statusCode).toBe(200);
   });
 
-  it("rejects hue at -181 (just below min)", async () => {
+  it("accepts hue at -181 and wraps it", async () => {
     const res = await postTool("adjust-colors", { hue: -181 });
-    expect(res.statusCode).toBe(400);
+    expect(res.statusCode).toBe(200);
   });
 });
 
@@ -1207,6 +1213,6 @@ describe("Legacy alias routes (#2826, #2858)", () => {
         authorization: `Bearer ${adminToken}`,
       },
     });
-    expect([200, 202]).toContain(res.statusCode);
+    expectOutcome(res, [200, 202]);
   });
 });

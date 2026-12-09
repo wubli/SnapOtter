@@ -1,5 +1,12 @@
 import path from "node:path";
-import { expect, getTestImagePath, test, waitForProcessing } from "./helpers";
+import {
+  chooseCompressQuality,
+  expect,
+  getTestImagePath,
+  giveResizeStepWidth,
+  test,
+  waitForProcessing,
+} from "./helpers";
 
 // ---------------------------------------------------------------------------
 // Helper: resolve fixture image paths
@@ -350,8 +357,7 @@ test.describe("Pipeline Builder - File upload and processing", () => {
 
     await addToolStep(page, "Remove Image Metadata", 1);
     await addToolStep(page, "Compress", 2);
-    // Compress defaults to Target Size mode with an invalid empty value; switch
-    // the active (just-added) step to Quality mode so the pipeline can execute.
+    // Quality is the default, so the new step can run; keep the mode explicit.
     await page.getByRole("button", { name: "Quality", exact: true }).click();
     await uploadTestFile(page);
 
@@ -372,8 +378,7 @@ test.describe("Pipeline Builder - File upload and processing", () => {
     await gotoAutomate(page);
 
     await addToolStep(page, "Compress", 1);
-    // Compress defaults to Target Size mode with an invalid empty value; switch
-    // the active (just-added) step to Quality mode so the pipeline can execute.
+    // Quality is the default, so the new step can run; keep the mode explicit.
     await page.getByRole("button", { name: "Quality", exact: true }).click();
     await uploadTestFile(page);
 
@@ -393,8 +398,7 @@ test.describe("Pipeline Builder - File upload and processing", () => {
 
     await addToolStep(page, "Remove Image Metadata", 1);
     await addToolStep(page, "Compress", 2);
-    // Compress defaults to Target Size mode with an invalid empty value; switch
-    // the active (just-added) step to Quality mode so the pipeline can execute.
+    // Quality is the default, so the new step can run; keep the mode explicit.
     await page.getByRole("button", { name: "Quality", exact: true }).click();
     await uploadTestFile(page);
 
@@ -444,8 +448,7 @@ test.describe("Pipeline Builder - File upload and processing", () => {
 
     await addToolStep(page, "Remove Image Metadata", 1);
     await addToolStep(page, "Compress", 2);
-    // Compress defaults to Target Size mode with an invalid empty value; switch
-    // the active (just-added) step to Quality mode so the pipeline can execute.
+    // Quality is the default, so the new step can run; keep the mode explicit.
     await page.getByRole("button", { name: "Quality", exact: true }).click();
     await uploadTestFile(page);
 
@@ -476,8 +479,7 @@ test.describe("Pipeline Builder - File upload and processing", () => {
     await gotoAutomate(page);
 
     await addToolStep(page, "Compress", 1);
-    // Compress defaults to Target Size mode with an invalid empty value; switch
-    // the active (just-added) step to Quality mode so the pipeline can execute.
+    // Quality is the default, so the new step can run; keep the mode explicit.
     await page.getByRole("button", { name: "Quality", exact: true }).click();
     await uploadTestFile(page);
 
@@ -517,8 +519,7 @@ test.describe("Pipeline Builder - Batch processing", () => {
     // Add 2 pipeline steps
     await addToolStep(page, "Remove Image Metadata", 1);
     await addToolStep(page, "Compress", 2);
-    // Compress defaults to Target Size mode with an invalid empty value; switch
-    // the active (just-added) step to Quality mode so the pipeline can execute.
+    // Quality is the default, so the new step can run; keep the mode explicit.
     await page.getByRole("button", { name: "Quality", exact: true }).click();
 
     // Upload 3 images
@@ -546,8 +547,7 @@ test.describe("Pipeline Builder - Batch processing", () => {
     await gotoAutomate(page);
 
     await addToolStep(page, "Compress", 1);
-    // Compress defaults to Target Size mode with an invalid empty value; switch
-    // the active (just-added) step to Quality mode so the pipeline can execute.
+    // Quality is the default, so the new step can run; keep the mode explicit.
     await page.getByRole("button", { name: "Quality", exact: true }).click();
     await uploadMultipleFiles(page);
 
@@ -572,8 +572,7 @@ test.describe("Pipeline Builder - Batch processing", () => {
     await gotoAutomate(page);
 
     await addToolStep(page, "Compress", 1);
-    // Compress defaults to Target Size mode with an invalid empty value; switch
-    // the active (just-added) step to Quality mode so the pipeline can execute.
+    // Quality is the default, so the new step can run; keep the mode explicit.
     await page.getByRole("button", { name: "Quality", exact: true }).click();
     await uploadMultipleFiles(page);
 
@@ -605,8 +604,7 @@ test.describe("Pipeline Builder - Batch processing", () => {
     await gotoAutomate(page);
 
     await addToolStep(page, "Compress", 1);
-    // Compress defaults to Target Size mode with an invalid empty value; switch
-    // the active (just-added) step to Quality mode so the pipeline can execute.
+    // Quality is the default, so the new step can run; keep the mode explicit.
     await page.getByRole("button", { name: "Quality", exact: true }).click();
     await uploadMultipleFiles(page);
 
@@ -666,7 +664,9 @@ test.describe("Pipeline Builder - Save/Load", () => {
     await gotoAutomate(page);
 
     await addToolStep(page, "Resize", 1);
+    await giveResizeStepWidth(page);
     await addToolStep(page, "Compress", 2);
+    await chooseCompressQuality(page);
 
     const uniqueName = `GUI E2E Pipeline ${Date.now()}`;
 
@@ -697,7 +697,9 @@ test.describe("Pipeline Builder - Save/Load", () => {
 
     // Create and save a pipeline
     await addToolStep(page, "Resize", 1);
+    await giveResizeStepWidth(page);
     await addToolStep(page, "Compress", 2);
+    await chooseCompressQuality(page);
 
     const uniqueName = `GUI E2E Pipeline ${Date.now()}`;
     await page.getByRole("button", { name: "Save" }).click();
@@ -733,6 +735,7 @@ test.describe("Pipeline Builder - Save/Load", () => {
 
     // Save first pipeline
     await addToolStep(page, "Resize", 1);
+    await giveResizeStepWidth(page);
     const name1 = `GUI E2E Pipeline A ${Date.now()}`;
     await page.getByRole("button", { name: "Save" }).click();
     await page.getByPlaceholder("Pipeline name").fill(name1);

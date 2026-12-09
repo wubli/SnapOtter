@@ -108,7 +108,7 @@ Returns a single user by their SnapOtter user ID.
 
 `PUT /api/v1/scim/v2/Users/:id`
 
-Replaces the user's attributes. Supports `userName`, `externalId`, `emails`, and `active`. Username changes are checked for conflicts (409 if the new username is taken by another user).
+Replaces the user's attributes. Supports `userName`, `externalId`, `emails`, and `active`. Both `userName` and `externalId` are checked for conflicts with other SCIM users. A username another user already holds returns 409 with `detail: "userName already taken"`; an `externalId` another user already holds returns 409 with `detail: "externalId already assigned to another user"`. Both carry `scimType: "uniqueness"`.
 
 ### Patch user {#patch-user}
 
@@ -272,7 +272,7 @@ The `ServiceProviderConfig` advertises these capabilities:
 
 ### 403 "SCIM provisioning requires an enterprise license with the scim feature" {#_403-scim-provisioning-requires-an-enterprise-license-with-the-scim-feature}
 
-Your license does not include the `scim` feature, or no license is configured. SCIM requires an enterprise plan license. Verify `SNAPOTTER_LICENSE_KEY` is set and the license includes the `scim` feature.
+Your license does not include the `scim` feature, or no license is configured. SCIM requires an enterprise plan license. Verify [`SNAPOTTER_LICENSE_KEY`](/guide/configuration#env-snapotter-license-key) is set and the license includes the `scim` feature.
 
 ### 401 "Bearer token required" {#_401-bearer-token-required}
 
@@ -286,9 +286,11 @@ The token is malformed, uses the retired unversioned format, or does not match t
 
 No SCIM token has been generated yet. Use the `POST /api/v1/enterprise/scim/token` endpoint to create one.
 
-### 409 "User already exists" / "userName already taken" {#_409-user-already-exists-username-already-taken}
+### 409 "User already exists" / "userName already taken" / "externalId already assigned to another user" {#_409-user-already-exists-username-already-taken}
 
-A user with the same username already exists. This can happen when an IdP retries a failed create. Check for duplicate usernames in the SnapOtter admin panel.
+A create (`POST`) returns 409 with `detail: "User already exists"` when the username or the `externalId` is already provisioned. This usually means the IdP is retrying a create that already succeeded, so look up the existing user before sending it again.
+
+An update (`PUT` or `PATCH`) names the field that collided. A username another user already holds returns 409 with `detail: "userName already taken"`; an `externalId` another user already holds returns 409 with `detail: "externalId already assigned to another user"`. Both carry `scimType: "uniqueness"`. Find the user holding the duplicate value in your IdP and change or clear it before retrying.
 
 ### 429 "SCIM rate limit exceeded" {#_429-scim-rate-limit-exceeded}
 

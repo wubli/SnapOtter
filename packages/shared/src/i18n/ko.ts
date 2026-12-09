@@ -14,6 +14,7 @@ export const ko: TranslationKeys = {
     process: "처리",
     download: "다운로드",
     cancel: "취소",
+    typeToConfirm: '확인하려면 "{text}"을(를) 입력하세요',
     save: "저장",
     delete: "삭제",
     settings: "설정",
@@ -49,6 +50,17 @@ export const ko: TranslationKeys = {
     privacyPolicy: "개인정보 처리방침",
     pageNotFound: "페이지를 찾을 수 없음",
     pageNotFoundDescription: "요청하신 페이지가 존재하지 않거나 이동되었습니다.",
+  },
+  toolSubmit: {
+    enterWidthOrHeight: "너비 또는 높이를 입력하세요",
+    enterPercentage: "확대 비율을 입력하세요",
+    percentageTooLarge: "확대 비율이 최대값을 초과했습니다",
+    enterTargetSize: "목표 크기를 입력하세요",
+    enterCropSize: "자르기 너비와 높이를 입력하세요",
+    enterPageRange: "페이지 범위를 입력하세요",
+    invalidDimensions: "허용 범위 내의 너비 또는 높이를 입력하세요",
+    areaTooLarge: "너비와 높이의 픽셀 수가 너무 많습니다",
+    enterContentAwareSize: "너비 또는 높이를 입력하거나 정사각형 크기 조정을 켜세요",
   },
   feedback: {
     navLabel: "피드백 공유",
@@ -178,13 +190,6 @@ export const ko: TranslationKeys = {
     discoverySourceLabel: "SnapOtter를 어떻게 알게 되셨나요?",
     optionalHint: "(선택 사항)",
     continueLabel: "계속",
-    analyticsConsentTitle: "익명 사용 통계와 오류 보고서를 보낼까요?",
-    analyticsConsentBody:
-      "분석 데이터에는 파일이 포함되지 않습니다. 이 선택은 나중에 설정에서 변경할 수 있습니다.",
-    analyticsConsentLearnMore: "전송되는 정보 보기",
-    analyticsConsentYes: "보내기",
-    analyticsConsentNo: "보내지 않기",
-    analyticsConsentSaveFailed: "선택을 저장하지 못했습니다. 다시 시도해 주세요.",
   },
   categories: {
     essentials: "기본 도구",
@@ -744,6 +749,10 @@ export const ko: TranslationKeys = {
       name: "웹 최적화",
       description: "포맷 변환, 품질 조절, 실시간 미리보기로 웹용 이미지 최적화",
     },
+    "optimize-svg": {
+      name: "SVG 최적화",
+      description: "svgo로 SVG 코드를 축소하고 결과를 벡터 SVG로 유지",
+    },
     "strip-metadata": {
       name: "이미지 메타데이터 제거",
       description: "EXIF, GPS 및 카메라 정보 제거",
@@ -972,7 +981,7 @@ export const ko: TranslationKeys = {
     },
     "chart-maker": {
       name: "차트 만들기",
-      description: "CSV 또는 JSON 데이터로 막대, 선, 원형 차트 생성 (최대 100행)",
+      description: "CSV 또는 JSON 데이터로 막대, 선, 원형 차트 생성",
     },
     "convert-video": {
       name: "동영상 변환",
@@ -1024,7 +1033,7 @@ export const ko: TranslationKeys = {
     },
     "video-loudnorm": {
       name: "동영상 오디오 정규화",
-      description: "동영상 오디오 볼륨을 방송 표준으로 정규화",
+      description: "동영상 오디오를 스트리밍 및 팟캐스트용 -16 LUFS로 정규화",
     },
     "aspect-pad": {
       name: "종횡비 패딩",
@@ -1108,7 +1117,7 @@ export const ko: TranslationKeys = {
     },
     "normalize-audio": {
       name: "오디오 정규화",
-      description: "방송 표준 수준으로 음량 균일화",
+      description: "오디오를 스트리밍 및 팟캐스트용 -16 LUFS로 정규화",
     },
     "fade-audio": {
       name: "오디오 페이드",
@@ -1257,7 +1266,7 @@ export const ko: TranslationKeys = {
     },
     "crop-pdf": {
       name: "PDF 크롭",
-      description: "균일한 여백으로 모든 페이지 크롭",
+      description: "여백 또는 영역으로 페이지 크롭",
     },
     "resize-pdf-pages": {
       name: "PDF 페이지 크기 조정",
@@ -1632,6 +1641,7 @@ export const ko: TranslationKeys = {
       flip: "뒤집기",
       horizontal: "수평",
       vertical: "수직",
+      transparentBackground: "투명한 배경",
       resetAllChanges: "모든 변경 초기화",
       submit: "적용",
       submitBatch: "적용 ({count}개 파일)",
@@ -1664,6 +1674,16 @@ export const ko: TranslationKeys = {
       larger: "{percent}% 증가",
       submit: "처리 후 다운로드",
       submitBatch: "처리 후 다운로드 ({count}개 파일)",
+      progressLabel: "최적화 중",
+    },
+    "optimize-svg": {
+      precision: "소수점 정밀도",
+      precisionHint: "좌표에 남길 소수점 자릿수입니다. 자릿수가 적을수록 파일이 작아집니다.",
+      removeMetadata: "주석 및 메타데이터 제거",
+      multipass: "여러 번 패스 실행",
+      pretty: "출력 보기 좋게 정렬",
+      submit: "SVG 최적화",
+      submitBatch: "SVG 최적화 ({count}개 파일)",
       progressLabel: "최적화 중",
     },
     "strip-metadata": {
@@ -2667,6 +2687,12 @@ export const ko: TranslationKeys = {
       progressLabel: "텍스트 오버레이 추가 중",
       download: "다운로드",
       defaultText: "여기에 텍스트 입력",
+      previewImage: "이미지 미리보기",
+      boxLabel: "텍스트 상자입니다. 드래그하여 이동하거나 화살표 키를 사용하세요.",
+      dragHint:
+        "상자를 드래그하여 텍스트 위치를 정하세요. 상자는 대략적인 위치이며, 다운로드 파일은 서버에서 생성됩니다.",
+      batchPositionHint:
+        "위와 아래는 파일마다 따로 적용되므로 드래그할 상자가 표시되지 않습니다. 상자를 다시 표시하려면 사용자 지정을 선택하세요.",
     },
     compose: {
       screen: "화면용",
@@ -3534,7 +3560,7 @@ export const ko: TranslationKeys = {
       windowTooShort: "시작과 끝 사이를 0.1초 이상으로 두세요",
       start: "시작",
       end: "끝",
-      precise: "프레임 정밀 (재인코딩)",
+      precise: "정확한 끝 프레임 (클립 전체 재인코딩)",
       submit: "트리밍",
       submitBatch: "트리밍 ({count}개 파일)",
       progressLabel: "트리밍 중",
@@ -3606,13 +3632,13 @@ export const ko: TranslationKeys = {
       progressLabel: "속도 변경 중",
     },
     "reverse-video": {
-      hint: "5분 이하의 클립만 지원됩니다",
+      hint: "기본적으로 5분 이하의 클립만 지원됩니다",
       submit: "역재생",
       submitBatch: "역재생 ({count}개 파일)",
       progressLabel: "역재생 중",
     },
     "video-loudnorm": {
-      hint: "오디오를 EBU R128 방송 표준으로 정규화합니다",
+      hint: "오디오를 스트리밍 및 팟캐스트용 -16 LUFS로 정규화합니다",
       submit: "정규화",
       submitBatch: "정규화 ({count}개 파일)",
       progressLabel: "정규화 중",
@@ -3804,7 +3830,7 @@ export const ko: TranslationKeys = {
       progressLabel: "볼륨 조정 중",
     },
     "normalize-audio": {
-      hint: "EBU R128 라우드니스 정규화",
+      hint: "오디오를 스트리밍 및 팟캐스트용 -16 LUFS로 정규화합니다",
       submit: "정규화",
       submitBatch: "정규화 ({count}개 파일)",
       progressLabel: "정규화 중",
@@ -4069,6 +4095,20 @@ export const ko: TranslationKeys = {
     },
     "crop-pdf": {
       margin: "여백(포인트)",
+      mode: "크롭 방식",
+      modeUniform: "모든 가장자리에 같은 여백",
+      modeSides: "가장자리별 여백",
+      modeRegion: "영역",
+      top: "위(포인트)",
+      right: "오른쪽(포인트)",
+      bottom: "아래(포인트)",
+      left: "왼쪽(포인트)",
+      x: "왼쪽에서(포인트)",
+      y: "위에서(포인트)",
+      width: "너비(포인트)",
+      height: "높이(포인트)",
+      regionHint:
+        "각 페이지의 왼쪽 위 모서리부터 측정합니다. 4x6인치 라벨은 288 x 432포인트입니다.",
       submit: "자르기",
       submitBatch: "자르기 ({count}개 파일)",
       progressLabel: "자르는 중",
@@ -4218,6 +4258,9 @@ export const ko: TranslationKeys = {
       stripAll: "문서 메타데이터 제거",
       stripAllHint:
         "아래 항목을 쓰기 전에 날짜, Creator, Producer, 사용자 지정 필드, XMP를 지웁니다. PDF/A 파일은 규격 준수가 해제됩니다.",
+      removeAttachments: "첨부 파일도 제거",
+      removeAttachmentsHint:
+        "포함된 파일과 파일 첨부 주석을 삭제합니다. 전자 세금계산서(ZUGFeRD, Factur-X)와 PDF/A-3 파일은 첨부 데이터를 잃습니다.",
       title: "제목",
       author: "저자",
       subject: "주제",
@@ -4269,6 +4312,9 @@ export const ko: TranslationKeys = {
     },
     "csv-json": {
       pretty: "보기 좋게 정렬",
+      typed: "타입 지정 값",
+      typedHint:
+        "숫자와 true/false를 JSON 숫자와 불리언으로, 빈 셀은 null로 출력합니다. 앞자리 0과 JavaScript가 감당하기에 너무 큰 숫자는 문자열로 남습니다.",
       submit: "변환",
       submitBatch: "변환 ({count}개 파일)",
       progressLabel: "변환 중",
@@ -4415,6 +4461,7 @@ export const ko: TranslationKeys = {
     nextImage: "다음 이미지",
     imageCounter: "{current} / {total}",
     settingsLabel: "설정",
+    docsLink: "문서",
     downloadAllZip: "전체 다운로드 (ZIP)",
     hideSettings: "설정 숨기기",
     imageArea: "이미지 영역",
@@ -4424,6 +4471,7 @@ export const ko: TranslationKeys = {
     applyAndDownload: "적용 및 다운로드",
     andMore: "외 {count}개",
     importFromFiles: "파일에서 가져오기",
+    installedReady: "{tool} 준비가 완료되었습니다. 파일을 놓아 시작하세요.",
     saveToFiles: "파일에 저장",
     savedToFiles: "파일에 저장됨",
     resultExpired: "이 결과는 만료되었습니다. 도구를 다시 실행하세요.",
@@ -4444,6 +4492,8 @@ export const ko: TranslationKeys = {
       "이 서버의 ffmpeg에 {encoder} 인코더가 없어 미리보기를 생성할 수 없습니다. 관리자에게 문의하세요.",
     previewEngineUnavailable:
       "이 서버에 ffmpeg가 설치되어 있지 않아 미리보기를 생성할 수 없습니다. 관리자에게 ffmpeg 설치 또는 FFMPEG_PATH 설정을 요청하세요.",
+    previewStorageFull:
+      "서버의 저장 공간이 가득 차서 미리보기를 생성할 수 없습니다. 관리자에게 공간 확보를 요청하세요.",
     previewProgressMessages: [
       "수달이 몸을 푸는 중...",
       "픽셀을 씹어 먹는 중...",
@@ -5136,6 +5186,11 @@ export const ko: TranslationKeys = {
   },
   settings: {
     heading: "설정",
+    discardTitle: "저장하지 않은 변경 사항을 버릴까요?",
+    discardBody: "이 섹션에는 저장하지 않은 변경 사항이 있습니다.",
+    discardKeepEditing: "계속 편집",
+    discardConfirm: "버리기",
+    discardSave: "저장",
     nav: {
       general: "일반",
       systemSettings: "시스템 설정",
@@ -5159,6 +5214,8 @@ export const ko: TranslationKeys = {
       defaultToolViewDescription: "홈페이지에서 도구가 표시되는 방식",
       sidebarOption: "사이드바",
       fullscreenGridOption: "전체화면 그리드",
+      showSponsorButtonLabel: "후원 버튼",
+      showSponsorButtonDescription: "상단 탐색 모음에 후원 버튼 표시",
       appVersionLabel: "앱 버전",
       appVersionDescription: "SnapOtter 현재 버전",
       saveButton: "설정 저장",
@@ -5180,7 +5237,7 @@ export const ko: TranslationKeys = {
       languageLabel: "언어",
       languageDescription: "인터페이스 언어",
       loginAttemptLimitLabel: "로그인 시도 제한",
-      loginAttemptLimitDescription: "잠금 전 분당 최대 로그인 실패 횟수",
+      loginAttemptLimitDescription: "IP당 분당 최대 로그인 요청 수",
       fileManagementHeading: "파일 관리",
       maxFileAgeLabel: "최대 파일 보관 시간 (시간)",
       maxFileAgeDescription: "처리된 파일이 자동 정리 전까지 보관되는 시간",
@@ -5214,7 +5271,7 @@ export const ko: TranslationKeys = {
     privacy: {
       title: "개인정보",
       description:
-        "익명 제품 분석은 SnapOtter 개선에 도움이 됩니다. 관리자가 전체 인스턴스에 대해 설정합니다.",
+        "익명 제품 분석은 SnapOtter 개선에 도움이 됩니다. 기본적으로 켜져 있으며 관리자가 전체 인스턴스에 대해 설정합니다.",
       analyticsLabel: "익명 제품 분석",
       analyticsDescription:
         "익명 사용 데이터(실행된 도구, 소요 시간, 오류 코드)와 충돌 보고서를 공유합니다. IP 주소나 계정 정보는 포함되지 않습니다. 파일 이름, 파일 내용, OCR 결과, 이미지 메타데이터, 문서 텍스트는 절대 수집하지 않습니다. 모두 중단하려면 이 옵션을 끄세요.",
@@ -5320,7 +5377,10 @@ export const ko: TranslationKeys = {
       createSuccess: "사용자가 생성되었습니다",
       createFailed: "사용자 생성에 실패했습니다",
       userLimitReached: "사용자 한도에 도달했습니다 (최대 {max}명)",
-      deleteConfirm: '사용자 "{username}"을(를) 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.',
+      deleteTitle: "사용자 삭제",
+      deleteBody:
+        '"{username}"을(를) 삭제하면 해당 사용자의 파일이 삭제되고 모든 세션에서 로그아웃됩니다. 이 작업은 되돌릴 수 없습니다.',
+      deleteConfirmLabel: "사용자 삭제",
       deleteSuccess: '사용자 "{username}"이(가) 삭제되었습니다',
       deleteFailed: "사용자 삭제에 실패했습니다",
       editHeading: "{username} 편집",
@@ -5371,7 +5431,9 @@ export const ko: TranslationKeys = {
       duplicateTeamError: "같은 이름의 팀이 이미 존재합니다",
       renameSuccess: "팀 이름이 변경되었습니다",
       renameFailed: "팀 이름 변경에 실패했습니다",
-      deleteConfirm: '팀 "{name}"을(를) 삭제하시겠습니까? 멤버는 배정 해제됩니다.',
+      deleteTitle: "팀 삭제",
+      deleteBody: '"{name}"을(를) 삭제하면 멤버의 배정이 해제됩니다. 이 작업은 되돌릴 수 없습니다.',
+      deleteConfirmLabel: "팀 삭제",
       deleteSuccess: '팀 "{name}"이(가) 삭제되었습니다',
       deleteFailed: "팀 삭제에 실패했습니다",
       cannotDeleteDefault: "기본 팀이나 멤버가 있는 팀은 삭제할 수 없습니다",
@@ -5413,9 +5475,11 @@ export const ko: TranslationKeys = {
       editCancelButton: "취소",
       updateSuccess: "역할이 업데이트되었습니다",
       updateFailed: "역할 업데이트에 실패했습니다",
-      deleteConfirm:
-        '역할 "{name}"을(를) 삭제하시겠습니까? 이 역할의 사용자 {count}명은 기본 제공 "user" 역할로 이동됩니다.',
-      deleteConfirmSimple: '역할 "{name}"을(를) 삭제하시겠습니까?',
+      deleteTitle: "역할 삭제",
+      deleteBody:
+        '"{name}"을(를) 삭제하면 사용자 {count}명이 기본 제공 "user" 역할로 이동합니다. 이 작업은 되돌릴 수 없습니다.',
+      deleteBodySimple: '"{name}" 삭제는 되돌릴 수 없습니다.',
+      deleteConfirmLabel: "역할 삭제",
       deleteSuccess: '역할 "{name}"이(가) 삭제되었습니다',
       deleteFailed: "역할 삭제에 실패했습니다",
       emptyState: "역할을 찾을 수 없습니다.",
@@ -5441,7 +5505,8 @@ export const ko: TranslationKeys = {
     auditLog: {
       heading: "감사 로그",
       allActionsFilter: "모든 작업",
-      emptyState: "감사 로그 항목이 없습니다.",
+      emptyState:
+        "감사 로그 항목이 없습니다. 사용자가 로그인하고 설정을 변경하면 여기에 항목이 표시됩니다.",
       loadFailed: "감사 로그를 불러오지 못했습니다.",
       tableHeaderTime: "시간",
       tableHeaderUser: "사용자",
@@ -5504,7 +5569,10 @@ export const ko: TranslationKeys = {
       scopedPrefix: "범위:",
       expiresPrefix: "{date}에 만료",
       deleteKeyTitle: "키 삭제",
-      deleteConfirm: "이 API 키를 삭제하시겠습니까? 이 키를 사용하는 모든 연동이 중단됩니다.",
+      deleteTitle: "API 키 삭제",
+      deleteBody:
+        '"{name}"을(를) 삭제하면 이를 사용하는 모든 연동이 중단됩니다. 이 작업은 되돌릴 수 없습니다.',
+      deleteConfirmLabel: "키 삭제",
       emptyState: "아직 API 키가 없습니다. 하나를 생성하여 시작하세요.",
       loadFailed: "API 키를 불러오지 못했습니다.",
     },
@@ -5548,6 +5616,7 @@ export const ko: TranslationKeys = {
       description: "고급 파일 처리를 위한 AI 모델 번들을 관리합니다.",
       installAll: "모두 설치",
       diskUsage: "디스크 사용량: {size}",
+      readyTools: "바로 사용해 보기:",
       statusStale: "번들 상태를 새로 고치지 못했습니다. 아래 목록이 최신이 아닐 수 있습니다.",
       sizeOnDisk: "디스크에 {size}",
       installed: "설치됨",
@@ -5572,9 +5641,13 @@ export const ko: TranslationKeys = {
       resetTitle: "AI 환경 재설정",
       resetDescription:
         "설치된 모든 AI 기능과 다운로드한 모델을 삭제한 후 처음부터 다시 시작합니다. 업데이트 후 AI 도구가 예상치 못하게 동작하고 번들을 다시 설치해도 문제가 해결되지 않을 때 사용하세요.",
+      resetDescriptionPartial:
+        "설치된 모든 AI 기능과 다운로드한 모델을 삭제한 후 처음부터 다시 시작합니다. 이 설치본에는 기본 Python 패키지가 포함되어 있지 않으므로 공유 Python 환경이 유지되고 그 안의 오래된 패키지도 남습니다. 그것이 문제라면 해당 환경을 직접 다시 만드세요.",
       resetButton: "재설정",
       resetConfirmMessage:
         "설치된 모든 AI 기능과 모델이 삭제됩니다. Hugging Face에서 다시 설치해야 합니다. 이 작업은 되돌릴 수 없습니다.",
+      resetConfirmMessagePartial:
+        "설치된 모든 AI 기능과 모델이 삭제됩니다. Hugging Face에서 다시 설치해야 합니다. 공유 Python 환경이 유지되므로 그 안의 오래된 패키지도 남습니다. 이 작업은 되돌릴 수 없습니다.",
       resetFailed: "재설정 실패: {error}",
       resetVenvKept:
         "공유 Python 환경은 그대로 두었습니다. 이 설치본에는 환경을 다시 만들 기본 패키지가 포함되어 있지 않습니다. 모델, 다운로드 캐시, 설치 기록은 삭제되었습니다. 환경 안의 오래된 패키지가 문제라면 해당 환경을 직접 다시 만드세요.",
@@ -5606,6 +5679,10 @@ export const ko: TranslationKeys = {
     password: "비밀번호",
     loginButton: "로그인",
     loggingIn: "로그인 중...",
+    forgotPassword: "비밀번호를 잊으셨나요?",
+    forgotPasswordHelp:
+      "관리자에게 설정 > 멤버에서 재설정을 요청하세요. 관리자가 본인뿐이라면 서버에서 다음을 실행하세요:",
+    forgotPasswordGuide: "계정 복구 가이드",
     invalidCredentials: "사용자명 또는 비밀번호가 올바르지 않습니다",
     connectionError: "연결 오류",
     signInWith: "{provider}(으)로 로그인",
@@ -5693,6 +5770,12 @@ export const ko: TranslationKeys = {
     currentPasswordPlaceholder: "현재 비밀번호 입력",
     newPasswordLabel: "새 비밀번호",
     generateButton: "강력한 비밀번호 생성",
+    generateForMeButton: "강력한 비밀번호 만들어 주기",
+    generateHint: "권장. 브라우저에 저장할 수 있습니다.",
+    generatedTitle: "강력한 비밀번호가 준비되었습니다",
+    regenerateButton: "다시 생성",
+    generatedHint: "아래에 입력되었습니다. 안전한 곳에 복사하거나 브라우저에 저장하세요.",
+    savedConfirm: "이 비밀번호를 안전한 곳에 저장했습니다",
     newPasswordPlaceholder: "새 비밀번호 입력",
     confirmPasswordLabel: "새 비밀번호 확인",
     confirmPasswordPlaceholder: "새 비밀번호 다시 입력",
@@ -5741,6 +5824,7 @@ export const ko: TranslationKeys = {
     templatesLabel: "템플릿",
     importButton: "가져오기",
     noSavedPipelines: "저장된 Pipeline이 없습니다",
+    browseTemplates: "템플릿 찾아보기",
     stepCount: "({count}단계)",
     stepCountPlural: "({count}단계)",
     exportPipeline: "Pipeline 내보내기",
@@ -5807,6 +5891,8 @@ export const ko: TranslationKeys = {
     fileCount: "{count}개 파일",
     fileCountSingular: "{count}개 파일",
     noFilesFound: "파일을 찾을 수 없습니다",
+    noMatchingFiles: "일치하는 파일이 없습니다",
+    clearSearch: "검색 지우기",
     loadFailed: "파일을 불러오지 못했습니다.",
     selectFilePrompt: "파일을 선택하여 상세 정보를 확인하세요",
     openFile: "파일 열기",
@@ -5831,6 +5917,7 @@ export const ko: TranslationKeys = {
     },
   },
   dropzone: {
+    unsupportedFileNamed: "{ext} 파일은 이 도구에서 지원되지 않습니다",
     unsupportedFileType: "이 도구에서 지원하지 않는 파일 형식입니다",
     urlFetchFailed: "URL에서 파일을 가져올 수 없습니다",
     ariaLabel: "파일 드롭 영역",
@@ -5845,6 +5932,8 @@ export const ko: TranslationKeys = {
     addUrlButton: "추가",
     importMultipleUrls: "여러 URL 가져오기...",
     filesSelected: "{count}개 파일 선택됨",
+    maxFileSize: "파일당 최대 {limit}",
+    fileTooLarge: "{file} 파일이 업로드 제한({limit})을 초과합니다.",
     dropToAdd: "파일을 추가하려면 놓기",
     dropToReplace: "파일을 교체하려면 놓기",
     ignoredWhileRunning: "실행 중입니다. 파일을 추가하려면 완료될 때까지 기다리세요.",
@@ -5863,12 +5952,22 @@ export const ko: TranslationKeys = {
     downloadAllZipSize: "전체 다운로드 (ZIP, {size})",
     downloadFilesZipSize: "{count}개 파일 다운로드 (ZIP, {size})",
     downloadTypeSize: "{type} 다운로드 ({size})",
+    copyImage: "이미지 복사",
+    nextSteps: "다음",
+    nextStepsHint: "같은 파일로 계속하기",
+    automationPromptTitle: "이 순서를 저장할까요?",
+    automationPromptBody:
+      "이 세션에서 {count}단계를 이어서 실행했습니다. 다시 실행할 수 있는 자동화로 저장하세요.",
+    automationPromptAccept: "자동화로 저장",
+    automationPromptDismiss: "나중에",
+    warningsTitle: "경고와 함께 완료됨",
   },
   features: {
-    notEnabledTitle: "기능이 활성화되지 않았습니다",
     notEnabledDescription:
       "이 기능이 활성화되지 않았습니다. 관리자에게 설정에서 활성화를 요청하세요.",
     requiresDownload: "이 기능은 추가 다운로드가 필요합니다 (약 {size})",
+    notInstalledTitle: "{name}: 아직 설치되지 않았습니다",
+    adminCanInstall: "관리자가 설정 > AI 기능에서 설치할 수 있습니다.",
     retryButton: "재시도",
     queued: "설치 대기 중...",
     enableButton: "{name} 활성화",
@@ -5948,38 +6047,44 @@ export const ko: TranslationKeys = {
     versionLabel: "SnapOtter v{version}",
   },
   errors: {
-    networkFailed: "네트워크 오류",
+    networkFailed: "서버에 연결할 수 없습니다. 연결을 확인하고 다시 시도하세요.",
     loadTemplatesFailed: "템플릿을 불러오지 못했습니다",
     memeGenerationFailed: "밈 생성에 실패했습니다",
     loadFilesFailed: "파일을 불러오지 못했습니다",
-    deleteFailed: "삭제에 실패했습니다",
+    deleteFailed: "삭제하지 못했습니다. 목록을 새로 고치고 다시 시도하세요.",
     readPdfFailed: "PDF를 읽지 못했습니다",
     conversionFailed: "변환에 실패했습니다",
     installFailed: "설치를 시작하지 못했습니다",
     uninstallFailed: "제거에 실패했습니다",
     cancelInstallFailed: "설치를 취소하지 못했습니다",
-    resetFailed: "초기화에 실패했습니다",
+    resetFailed:
+      "초기화하지 못했습니다. 다시 시도하고, 계속 실패하면 서버 관리자에게 로그 확인을 요청하세요.",
     codes: {
       MFA_ENROLLMENT_REQUIRED: "관리자가 2단계 로그인을 요구합니다. 계속하려면 설정하세요.",
       ANALYSIS_EXPIRED: "이 분석이 만료되었습니다. 처음부터 다시 시작하세요.",
       BACKGROUND_REMOVAL_EXPIRED: "이 배경 제거 작업이 만료되었습니다. 처음부터 다시 시작하세요.",
       BROWSER_CRASHED: "렌더링 중 브라우저가 종료되었습니다. 다시 시도하세요.",
-      BROWSER_NOT_AVAILABLE: "이 도구에 필요한 브라우저를 지금은 사용할 수 없습니다.",
+      BROWSER_NOT_AVAILABLE:
+        "이 도구에 필요한 브라우저를 지금은 사용할 수 없습니다. 잠시 후 다시 시도하거나 서버 관리자에게 브라우저 설치 상태를 확인해 달라고 하세요.",
       DECODED_DATA_NOT_TEXT:
-        "이 Base64는 텍스트가 아닌 바이너리 데이터라서 여기에 표시할 수 없습니다.",
-      DEPENDENCY_VALIDATION_FAILED: "이 설정이 의존하는 다른 설정이 올바르지 않습니다.",
+        "이 Base64는 텍스트가 아닌 바이너리 데이터라서 여기에 표시할 수 없습니다. 텍스트 값의 Base64를 붙여넣었는지 확인한 후 다시 시도하세요.",
+      DEPENDENCY_VALIDATION_FAILED:
+        "이 설정이 의존하는 다른 설정이 올바르지 않습니다. 의존하는 설정을 수정한 후 다시 시도하세요.",
       ENCODED_TEXT_INVALID:
         "올바른 Base64가 아닙니다. 불필요한 문자나 잘린 끝부분이 없는지 확인하세요.",
       FEATURE_CPU_UNSUPPORTED:
-        "이 기능에는 AVX를 지원하는 CPU가 필요하지만 이 서버의 CPU는 AVX를 지원하지 않습니다.",
+        "이 기능에는 AVX를 지원하는 CPU가 필요하지만 이 서버의 CPU는 AVX를 지원하지 않습니다. 더 새로운 CPU가 있는 서버를 사용하거나 다른 도구를 선택하세요.",
       FEATURE_INCOMPATIBLE: "현재 설정에서는 이 기능을 실행할 수 없습니다.",
-      FST_REQ_FILE_TOO_LARGE: "파일이 너무 커서 업로드할 수 없습니다.",
+      FST_REQ_FILE_TOO_LARGE:
+        "파일이 너무 커서 업로드할 수 없습니다. 더 작은 파일을 사용하거나 서버 관리자에게 업로드 한도 상향을 요청하세요.",
       IDLE_TIMEOUT: "활동이 없어 로그아웃되었습니다. 다시 로그인하세요.",
-      INPUT_MISSING: "이 단계에 필요한 파일 또는 설정이 없습니다.",
-      INVALID_CIDR: "올바르지 않은 IP 주소 범위입니다.",
+      INPUT_MISSING:
+        "이 단계에 필요한 파일 또는 설정이 없습니다. 누락된 파일이나 설정을 추가한 후 다시 시도하세요.",
+      INVALID_CIDR: "올바르지 않은 IP 주소 범위입니다. 10.0.0.0/8 같은 CIDR 형식으로 입력하세요.",
       INVALID_CODE: "올바르지 않은 코드입니다. 다시 시도하세요.",
       INVALID_PASSWORD: "비밀번호가 올바르지 않습니다.",
-      INVALID_STORED_NAME: "저장된 파일 이름이 올바르지 않습니다.",
+      INVALID_STORED_NAME:
+        "저장된 파일 이름이 올바르지 않습니다. 파일 목록을 새로 고친 후 다시 시도하세요.",
       LOGIN_THROTTLED: "로그인 시도가 너무 많습니다. 몇 분 후에 다시 시도하세요.",
       MFA_ALREADY_ENABLED: "이 계정에는 이미 2단계 인증이 켜져 있습니다.",
       MFA_ATTEMPTS_EXHAUSTED:
@@ -5988,7 +6093,8 @@ export const ko: TranslationKeys = {
       MFA_NOT_ENABLED: "이 계정에는 2단계 인증이 켜져 있지 않습니다.",
       MFA_POLICY_UNAVAILABLE: "2단계 인증 정책을 확인하지 못했습니다. 다시 시도하세요.",
       MUST_CHANGE_PASSWORD: "계속하려면 비밀번호를 변경해야 합니다.",
-      NOT_ANIMATED: "이 파일은 애니메이션 GIF가 아닙니다.",
+      NOT_ANIMATED:
+        "이 파일은 애니메이션 GIF가 아닙니다. 애니메이션 GIF를 선택한 후 다시 시도하세요.",
       NO_PENDING_ENROLLMENT: "진행 중인 2단계 인증 설정이 없습니다. 처음부터 다시 시작하세요.",
       OIDC_DISCOVERY_FAILED: "싱글 사인온 제공자에 연결할 수 없습니다.",
       OIDC_DISCOVERY_TIMEOUT: "싱글 사인온 제공자가 시간 내에 응답하지 않았습니다.",
@@ -5997,34 +6103,53 @@ export const ko: TranslationKeys = {
       OIDC_ISSUER_SCHEME_MISMATCH: "싱글 사인온 발급자 주소가 해당 스킴과 일치하지 않습니다.",
       OIDC_NO_PASSWORD: "이 계정은 싱글 사인온으로 로그인하므로 비밀번호가 없습니다.",
       PASSWORD_CHANGED: "비밀번호가 변경되었습니다. 다시 로그인하세요.",
-      READONLY_SETTING: "이 설정은 읽기 전용입니다.",
+      READONLY_SETTING:
+        "이 설정은 서버에서 관리하므로 여기서 변경할 수 없습니다. 변경이 필요하면 서버 관리자에게 요청하세요.",
       SELF_DELETE: "자신의 계정은 삭제할 수 없습니다.",
       SELF_DEMOTE: "자신의 관리자 역할은 제거할 수 없습니다.",
       SELF_LOCKOUT: "이 변경을 적용하면 접근할 수 없게 됩니다.",
       SETTING_DECRYPTION_FAILED: "이 설정을 읽지 못했습니다. 다시 입력하세요.",
-      STAGED_DISCARD_FAILED: "준비된 파일을 삭제하지 못했습니다.",
-      UNKNOWN_ROLE: "해당 역할이 존재하지 않습니다.",
-      UNKNOWN_SETTING: "해당 설정이 존재하지 않습니다.",
-      UNKNOWN_TEAM: "해당 팀이 존재하지 않습니다.",
+      STAGED_DISCARD_FAILED:
+        "준비된 파일을 삭제하지 못했습니다. 페이지를 새로 고치고 다시 시도하세요. 계속 실패하면 서버 관리자에게 로그 확인을 요청하세요.",
+      UNKNOWN_ROLE: "해당 역할이 존재하지 않습니다. 목록에서 역할을 선택하세요.",
+      UNKNOWN_SETTING: "해당 설정이 존재하지 않습니다. 페이지를 새로 고친 후 다시 시도하세요.",
+      UNKNOWN_TEAM: "해당 팀이 존재하지 않습니다. 목록에서 팀을 선택하세요.",
       USERNAME_RACE_EXHAUSTED: "이미 사용 중인 사용자 이름입니다. 다른 이름을 선택하세요.",
-      USER_LIMIT_REACHED: "이 인스턴스는 사용자 한도에 도달했습니다.",
+      USER_LIMIT_REACHED:
+        "이 인스턴스는 사용자 한도에 도달했습니다. 서버 관리자에게 한도 상향을 요청하세요.",
       WEBHOOK_DECRYPTION_FAILED: "웹훅 시크릿을 읽지 못했습니다. 다시 입력하세요.",
-      FEATURE_NOT_INSTALLED: "이 기능은 아직 설치되지 않았습니다.",
-      FEATURE_NOT_LICENSED: "이 기능을 사용하려면 라이선스가 필요합니다.",
-      ESCALATION_DENIED: "본인이 가진 권한보다 높은 권한은 부여할 수 없습니다.",
-      LAST_ADMIN: "관리자가 최소 한 명은 남아 있어야 합니다.",
-      USER_DISABLED: "이 계정은 비활성화되었습니다.",
+      FEATURE_NOT_INSTALLED:
+        "이 기능은 아직 설치되지 않았습니다. 설정 > AI 기능에서 설치하거나 서버 관리자에게 설치를 요청하세요.",
+      FEATURE_NOT_LICENSED:
+        "이 기능을 사용하려면 라이선스가 필요합니다. 서버 관리자에게 라이선스 추가를 요청한 후 다시 시도하세요.",
+      ESCALATION_DENIED:
+        "본인이 가진 권한보다 높은 권한은 부여할 수 없습니다. 이 변경은 관리자에게 요청하세요.",
+      LAST_ADMIN:
+        "관리자가 최소 한 명은 남아 있어야 합니다. 먼저 다른 사용자를 관리자로 지정한 후 다시 시도하세요.",
+      USER_DISABLED:
+        "이 계정은 비활성화되었습니다. 서버 관리자에게 계정을 다시 활성화해 달라고 하세요.",
       MFA_EXPIRED: "인증이 만료되었습니다. 처음부터 다시 시작하세요.",
-      ENGINE_UNAVAILABLE: "이 처리 엔진은 지금 사용할 수 없습니다.",
-      STORAGE_QUOTA_EXCEEDED: "저장 공간 한도를 초과했습니다.",
-      TARGET_SIZE_EXCEEDED: "결과물이 목표 크기에 도달할 수 없습니다.",
-      TOO_MANY_FRAMES: "이 파일은 프레임이 너무 많아 처리할 수 없습니다.",
+      ENGINE_UNAVAILABLE:
+        "이 처리 엔진은 지금 사용할 수 없습니다. 잠시 후 다시 시도하거나 다른 도구를 선택하세요.",
+      OCR_RUNTIME_UNAVAILABLE:
+        "OCR 런타임을 사용할 수 없습니다. 설정 > AI 기능에서 Accurate OCR 팩을 설치하거나 업데이트한 후 다시 시도하세요.",
+      STORAGE_QUOTA_EXCEEDED:
+        "저장 공간이 부족합니다. 저장된 파일 일부를 삭제하거나 관리자에게 할당량 증설을 요청하세요.",
+      TARGET_SIZE_EXCEEDED:
+        "결과물이 목표 크기에 도달할 수 없습니다. 목표 크기를 늘리거나 품질을 낮추세요.",
+      TOO_MANY_FRAMES:
+        "이 파일은 프레임이 너무 많아 처리할 수 없습니다. 프레임 수를 줄이거나 더 짧은 애니메이션을 사용한 후 다시 시도하세요.",
       FEATURE_INSTALL_BUSY:
         "설치가 AI 환경을 업데이트하는 중이라 지금은 중지할 수 없습니다. 곧 완료됩니다.",
       MULTI_FRAME_UNSUPPORTED:
         "이 도구는 한 번에 이미지 하나만 편집합니다. 먼저 페이지나 프레임을 개별 이미지로 나누세요.",
+      SVG_TOO_LARGE:
+        "이 SVG는 너무 크거나 복잡해서 처리할 수 없습니다. SVG를 단순하게 만들거나 더 작은 파일을 사용한 후 다시 시도하세요.",
+      SVG_ENCODING_UNSUPPORTED:
+        "이 SVG는 UTF-8로 인코딩되어야 합니다. UTF-8로 저장한 뒤 다시 시도하세요.",
       CANCELED: "작업이 취소되었습니다.",
-      PAGE_OUT_OF_RANGE: "이 페이지 범위에 이 PDF에 없는 페이지가 포함되어 있습니다.",
+      PAGE_OUT_OF_RANGE:
+        "이 페이지 범위에 이 PDF에 없는 페이지가 포함되어 있습니다. 페이지 수를 확인하고 그 범위 안의 페이지를 입력하세요.",
       INVALID_PAGE_RANGE: "이 페이지 범위는 올바르지 않습니다. 1-3,5처럼 페이지 번호를 입력하세요.",
       CANNOT_REMOVE_ALL_PAGES: "모든 페이지를 삭제할 수는 없습니다. 최소 한 페이지는 남겨 두세요.",
       NESTING_TOO_DEEP: "이 파일은 중첩이 너무 깊어 변환할 수 없습니다.",
@@ -6033,6 +6158,8 @@ export const ko: TranslationKeys = {
       PDF_DAMAGED: "이 PDF가 손상되었습니다. PDF 복구 도구로 복구한 다음 다시 시도하세요.",
       PDF_PASSWORD_PROTECTED:
         "이 PDF는 비밀번호로 보호되어 있습니다. PDF 잠금 해제 도구로 잠금을 해제한 다음 다시 시도하세요.",
+      SVG_TOO_COMPLEX:
+        "이 SVG는 렌더링하는 데 시간이 너무 오래 걸립니다. 필터나 반복되는 도형을 단순하게 만든 뒤 다시 시도하세요.",
       IMAGE_TOO_LARGE: "이 이미지는 너무 커서 처리할 수 없습니다. 크기를 줄이고 다시 시도하세요.",
       RESULT_TOO_LARGE:
         "이 설정으로 만들어질 결과가 너무 큽니다. 더 작은 이미지나 더 작은 결과를 만드는 설정을 사용하세요.",
@@ -6042,14 +6169,15 @@ export const ko: TranslationKeys = {
         "이 이미지를 읽을 수 없습니다. 파일이 손상되었거나 이 도구가 지원하지 않는 인코딩을 사용할 수 있습니다.",
       INVALID_SETTINGS: "이 설정은 이 파일에 사용할 수 없습니다. 값을 확인하고 다시 시도하세요.",
       CHART_DATA_INVALID:
-        "차트 만들기 도구가 이 파일에서 차트 데이터를 읽지 못했습니다. 각 행에 레이블과 0 이상의 숫자가 있는 최대 100행의 CSV 또는 JSON을 사용하세요.",
+        "차트 만들기 도구가 이 파일에서 차트 데이터를 읽지 못했습니다. 각 행에 레이블과 0 이상의 숫자가 있는 CSV 또는 JSON을 사용하고, 데이터가 너무 많으면 행 수를 줄이세요.",
       NO_FACE_DETECTED:
         "얼굴을 찾지 못했습니다. 조명이 좋은 곳에서 정면으로 찍은 선명한 사진을 업로드하세요.",
       TARGET_SIZE_UNREACHABLE:
         "이 파일은 목표 크기만큼 줄일 수 없습니다. 더 큰 목표 크기를 시도하세요.",
       TOO_MANY_PAGES:
         "이 PDF는 페이지가 너무 많아 한 번에 처리할 수 없습니다. 페이지를 줄이고 다시 시도하세요.",
-      METADATA_DAMAGED: "이 이미지의 기존 메타데이터가 손상되어 안전하게 편집할 수 없습니다.",
+      METADATA_DAMAGED:
+        "이 이미지의 기존 메타데이터가 손상되어 안전하게 편집할 수 없습니다. 먼저 메타데이터를 제거한 후 다시 시도하세요.",
       REMOTE_RESOURCES_DISABLED:
         "이 파일은 인터넷에서 이미지나 스타일을 불러오는데, 이 서버에서는 허용되지 않습니다. 파일에 포함한 뒤 다시 시도하세요.",
       TOO_MANY_PIXELS:
@@ -6059,7 +6187,8 @@ export const ko: TranslationKeys = {
       FONT_UNSUPPORTED:
         "이 글꼴은 변환할 수 없습니다. 손상되었거나, 너무 크거나, 글꼴 컬렉션(.ttc)이거나, 이 형식이 지원하지 않는 가변 글꼴일 수 있습니다.",
     },
-    generic: "오류가 발생했습니다",
+    generic:
+      "문제가 발생했습니다. 다시 시도하고, 계속 발생하면 서버 관리자에게 로그 확인을 요청하세요.",
     offline: "오프라인 상태입니다",
     reconnecting: "서버에 재연결 중...",
     connected: "연결됨",
@@ -6070,6 +6199,8 @@ export const ko: TranslationKeys = {
     connectionError: "연결 오류",
     fileTooLarge:
       "이 파일은 너무 커서 업로드할 수 없습니다. 더 작은 파일을 시도하거나 서버 관리자에게 업로드 용량 제한을 늘려달라고 요청하세요.",
+    fileTooLargeWithLimit:
+      "이 파일은 업로드 제한({limit})을 초과합니다. 더 작은 파일을 시도하거나 서버 관리자에게 업로드 용량 제한을 늘려달라고 요청하세요.",
     featureNotInstalledForTool:
       '{tool}에는 "{feature}" 기능이 필요합니다. 설정 → AI 기능에서 활성화하세요.',
     featureNotInstalled: '"{feature}" 기능이 설치되지 않았습니다. 설정 → AI 기능에서 활성화하세요.',
@@ -6118,6 +6249,12 @@ export const ko: TranslationKeys = {
     fileNotFoundInBatch: "일괄 처리 결과에서 파일을 찾을 수 없습니다",
     noFilesSelected: "선택된 파일이 없습니다",
   },
+  commandPalette: {
+    placeholder: "도구 검색...",
+    empty: "도구를 찾을 수 없습니다",
+    hint: "도구나 작업을 입력해 검색하세요",
+  },
+
   sidebar: {
     sponsor: "후원하기",
     tools: "도구",
@@ -6132,6 +6269,10 @@ export const ko: TranslationKeys = {
   toolCard: {
     pin: "고정",
     unpin: "고정 해제",
+    aiStatusNotInstalled: "AI 기능이 설치되지 않았습니다",
+    aiStatusQueued: "AI 기능이 설치 대기 중입니다",
+    aiStatusInstalling: "AI 기능을 설치하는 중입니다",
+    needsAdmin: "관리자 필요",
   },
   appLayout: {
     mobileNavTools: "도구",
@@ -6218,8 +6359,14 @@ export const ko: TranslationKeys = {
     notInstalled: "설치되지 않음",
     queued: "설치 대기 중",
     installing: "설치 중",
-    imageNOfTotal: "이미지 {n}/{total}",
-    processingComplete: "이미지 처리가 완료되었습니다",
+    fileNOfTotal: "파일 {n}/{total}",
+    processingComplete: "처리가 완료되었습니다",
+    fileStatusCompleted: "완료",
+    fileStatusFailed: "실패",
+    fileStatusProcessing: "처리 중",
+    fileStatusWaiting: "대기 중",
+    batchRunComplete: "{total}개 중 {completed}개 완료",
+    batchRunCompleteWithFailures: "{total}개 중 {completed}개 완료, {failed}개 실패",
     processingFailed: "처리에 실패했습니다",
     settingsDialog: "설정",
     helpDialog: "도움말",

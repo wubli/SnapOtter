@@ -1,20 +1,20 @@
 ---
 description: "SnapOtter 安全性強化指南。涵蓋容器安全、網路隔離、Docker secrets、Kubernetes 部署，以及合規文件。"
-i18n_source_hash: 630381c08cde
+i18n_source_hash: 713345eed317
 i18n_provenance: machine
-i18n_output_hash: 7b23763c311d
+i18n_output_hash: e7f2b0fa98e3
 i18n_hash_version: 2
 ---
 
 # 安全性與強化 {#security-hardening}
 
-SnapOtter 完全在您自己的基礎設施上處理檔案。為了協助改進專案，它預設會傳送匿名且不含內容的產品分析與當機報告，但絕不會傳送您的檔案、檔名、檔案內容、OCR 輸出、圖片中繼資料或文件文字。選用的意見回饋只會在使用者提交後傳送，且僅在啟用分析時才會傳送，聯絡欄位也只有在使用者明確同意提供聯絡方式時才會包含。管理員可以在「設定 > 系統 > 隱私權」下一鍵關閉分析與意見回饋的收集，無須重新建置。檔案處理一律在您的容器內進行。
+SnapOtter 完全在您自己的基礎設施上處理檔案。為了協助改進專案，它可以傳送匿名且不含內容的產品分析與當機報告，預設即會傳送。它絕不會傳送您的檔案、檔名、檔案內容、OCR 輸出、圖片中繼資料或文件文字。選用的意見回饋只會在使用者提交後傳送，且僅在啟用分析時才會傳送，聯絡欄位也只有在使用者明確同意提供聯絡方式時才會包含。管理員可以在「設定 > 系統 > 隱私權」下一鍵關閉分析與意見回饋的收集，無須重新建置。檔案處理一律在您的容器內進行。
 
 容器以專用的非 root 使用者（`snapotter`）執行，並捨棄除最低必要集合之外的所有 Linux capabilities。完整的弱點揭露政策與安全架構，請參閱 GitHub 上的 [SECURITY.md](https://github.com/snapotter-hq/SnapOtter/blob/main/SECURITY.md)。
 
 ## 容器強化 {#container-hardening}
 
-標準的 [CPU](https://github.com/snapotter-hq/SnapOtter/blob/v2.3.0/docker/docker-compose.yml) 與 [GPU](https://github.com/snapotter-hq/SnapOtter/blob/v2.3.0/docker/docker-compose-gpu.yml) Compose 檔案是唯一的依據。請勿將簡化的範例複製到正式環境，而應部署您驗證過的發行標籤中的檔案。
+標準的 [CPU](https://github.com/snapotter-hq/SnapOtter/blob/v2.4.0/docker/docker-compose.yml) 與 [GPU](https://github.com/snapotter-hq/SnapOtter/blob/v2.4.0/docker/docker-compose-gpu.yml) Compose 檔案是唯一的依據。請勿將簡化的範例複製到正式環境，而應部署您驗證過的發行標籤中的檔案。
 
 兩種堆疊都套用下列控制措施：
 
@@ -28,7 +28,7 @@ SnapOtter 完全在您自己的基礎設施上處理檔案。為了協助改進�
 
 ### 為什麼未設定 `read_only` {#why-read-only-is-not-set}
 
-未設定 `read_only: true`，是因為 PUID/PGID 重新對應會在啟動時寫入 `/etc/passwd` 與 `/etc/group`。如果您改用 Docker 的 `--user` 旗標或 Kubernetes 的 `runAsUser`，而不使用 PUID/PGID，就可以安全地啟用唯讀的根檔案系統。
+未設定 `read_only: true`，是因為 [PUID](/zh-TW/guide/configuration#env-puid)/[PGID](/zh-TW/guide/configuration#env-pgid) 重新對應會在啟動時寫入 `/etc/passwd` 與 `/etc/group`。如果您改用 Docker 的 `--user` 旗標或 Kubernetes 的 `runAsUser`，而不使用 PUID/PGID，就可以安全地啟用唯讀的根檔案系統。如果在唯讀的根檔案系統上將 PUID 或 PGID 設為 999 以外的值，容器會在啟動時停止並顯示相關訊息，且不會變更 /data 中任何既有內容的擁有者。當未設定 PUID 與 PGID 時，all-in-one 映像檔也能以唯讀根檔案系統執行，前提是 /run 與 /tmp 為 tmpfs 掛載，且 /run 允許執行（exec），因為 s6-overlay 會從該處啟動其監督程式。
 
 ## 網路隔離 {#network-isolation}
 
@@ -62,7 +62,7 @@ SnapOtter 完全在您自己的基礎設施上處理檔案。為了協助改進�
 | `OIDC_CLIENT_SECRET` | `OIDC_CLIENT_SECRET_FILE` |
 | `S3_ACCESS_KEY_ID` | `S3_ACCESS_KEY_ID_FILE` |
 | `S3_SECRET_ACCESS_KEY` | `S3_SECRET_ACCESS_KEY_FILE` |
-| `SNAPOTTER_LICENSE_KEY` | `SNAPOTTER_LICENSE_KEY_FILE` |
+| [`SNAPOTTER_LICENSE_KEY`](/zh-TW/guide/configuration#env-snapotter-license-key) | `SNAPOTTER_LICENSE_KEY_FILE` |
 
 **使用 Docker Compose secrets 的範例：**
 
@@ -92,7 +92,7 @@ Docker Compose secrets（不使用 Swarm）需要 Compose v2.23 或更新版本�
 
 ## Kubernetes 部署 {#kubernetes-deployment}
 
-當容器已經以非 root 身分執行時（例如透過 Kubernetes 的 `runAsUser`），entrypoint 會偵測到並自動略過 gosu 權限降級。在這種情況下，它無法自行對掛載的磁碟區執行 chown，因此會確認這些磁碟區可寫入，若不可寫入，則提早結束並提供可據以處理的指引，請參閱[儲存空間權限](/zh-TW/guide/deployment#storage-permissions)，了解 `fsGroup` 與外部 UID 的設定（TrueNAS、OpenShift）。
+當容器已經以非 root 身分執行時（例如透過 Kubernetes 的 `runAsUser`），entrypoint 會偵測到並自動略過 gosu 權限降級。在這種情況下，它無法自行對掛載的磁碟區執行 chown，因此會確認這些磁碟區可寫入，若不可寫入，則提早結束並提供可據以處理的指引。請參閱[儲存空間權限](/zh-TW/guide/deployment#storage-permissions)，了解 `fsGroup` 與外部 UID 的設定（TrueNAS、OpenShift）。
 
 **建議的 Pod SecurityContext：**
 
@@ -242,7 +242,7 @@ sha256sum backup/snapotter-*.tar.gz > backup/SHA256SUMS
 下載發行主體清單，並驗證它是由發行工作流程所證明：
 
 ```bash
-gh attestation verify snapotter-v2.3.0-release-subjects.json \
+gh attestation verify snapotter-v2.4.0-release-subjects.json \
   --repo snapotter-hq/SnapOtter \
   --signer-workflow snapotter-hq/SnapOtter/.github/workflows/release.yml
 ```
@@ -253,13 +253,13 @@ gh attestation verify snapotter-v2.3.0-release-subjects.json \
 
 ```bash
 # Scan with Grype using the CycloneDX SBOM
-grype sbom:snapotter-v2.3.0-image-linux-amd64-sbom.cdx.json
+grype sbom:snapotter-v2.4.0-image-linux-amd64-sbom.cdx.json
 
 # Scan with Trivy using the SPDX SBOM
-trivy sbom snapotter-v2.3.0-image-linux-amd64-sbom.spdx.json
+trivy sbom snapotter-v2.4.0-image-linux-amd64-sbom.spdx.json
 
 # Scan the Docker image directly
-trivy image snapotter/snapotter:2.3.0
+trivy image snapotter/snapotter:2.4.0
 ```
 
 ::: info 

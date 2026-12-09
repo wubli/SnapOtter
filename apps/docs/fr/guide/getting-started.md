@@ -1,8 +1,8 @@
 ---
 description: "Installez SnapOtter avec Docker en une seule commande, connectez-vous et ouvrez votre premier outil. Couvre l'accélération GPU, les petites machines, Docker Compose et la compilation depuis les sources."
-i18n_source_hash: c2aae540add0
+i18n_source_hash: ff805974340c
 i18n_provenance: machine
-i18n_output_hash: 1ef4ca1dc082
+i18n_output_hash: 9a0886b3ef0a
 i18n_hash_version: 2
 ---
 
@@ -24,7 +24,7 @@ Ouvrez ensuite [http://localhost:1349](http://localhost:1349) et connectez-vous 
 
 Ouvrez maintenant un outil. Choisissez-en un dans la barre latérale, ou allez directement à [Redimensionner](http://localhost:1349/image/resize), déposez une image et téléchargez le résultat.
 
-Voilà toute l'installation. Ce conteneur unique exécute tout ce dont il a besoin : sans `DATABASE_URL` défini, il démarre son propre PostgreSQL et son propre Redis sur l'interface de bouclage (mode embarqué) et conserve toutes les données dans le volume `SnapOtter-data`. C'est le moyen le plus rapide d'essayer SnapOtter ou de l'auto-héberger sur un homelab. Le mode embarqué s'exécute en tant que root (comportement par défaut) et se désactive automatiquement dès que vous définissez `DATABASE_URL`. Pour la production, utilisez la [pile Docker Compose](#docker-compose), qui garde PostgreSQL et Redis dans leurs propres conteneurs.
+Voilà toute l'installation. Ce conteneur unique exécute tout ce dont il a besoin : sans [`DATABASE_URL`](/fr/guide/configuration#env-database-url) défini, il démarre son propre PostgreSQL et son propre Redis sur l'interface de bouclage (mode embarqué) et conserve toutes les données dans le volume `SnapOtter-data`. C'est le moyen le plus rapide d'essayer SnapOtter ou de l'auto-héberger sur un homelab. Le mode embarqué s'exécute en tant que root (comportement par défaut) et se désactive automatiquement dès que vous définissez `DATABASE_URL`. Pour la production, utilisez la [pile Docker Compose](#docker-compose), qui garde PostgreSQL et Redis dans leurs propres conteneurs.
 
 Les résultats des tâches ne sont pas conservés dans le volume de données : ils disparaissent quand le conteneur est remplacé (lors d'une mise à jour de l'image, par exemple) et leurs liens de téléchargement cessent de fonctionner. [Conserver les résultats des tâches](/fr/guide/deployment#keeping-job-output) dans le guide de déploiement explique comment les garder.
 
@@ -33,7 +33,7 @@ Sur un Raspberry Pi, un vieil ordinateur portable ou un petit VPS, exécutez une
 :::
 
 ::: tip Analyses de produit anonymes
-SnapOtter inclut par défaut des analyses de produit anonymes. Pour les désactiver, ouvrez **Paramètres → Système → Confidentialité** et désactivez **Analyses de produit anonymes**. Elles s'arrêtent immédiatement pour toute l'instance.
+SnapOtter inclut des analyses de produit anonymes par défaut. Pour les désactiver, ouvrez **Paramètres → Système → Confidentialité** et désactivez **Analyses de produit anonymes**. Elles s'arrêtent immédiatement pour toute l'instance.
 
 Vous pouvez aussi définir la variable d'environnement `SNAPOTTER_TELEMETRY=0` (`false` et `off` fonctionnent également) pour désactiver toute la télémétrie de l'instance sans reconstruction.
 
@@ -86,6 +86,8 @@ volumes:
 
 Comme la commande `docker run`, ceci sert à essayer SnapOtter et aux petites installations. Chaque paramètre de [Configuration](/fr/guide/configuration) se place sous `environment`.
 
+Sous Podman avec SELinux, consultez [Podman et SELinux](/fr/guide/deployment#podman-selinux).
+
 ### Docker Compose (production) {#docker-compose}
 
 Utilisez le fichier de production maintenu et testé à chaque version plutôt que de copier un exemple Compose abrégé depuis cette page :
@@ -93,7 +95,7 @@ Utilisez le fichier de production maintenu et testé à chaque version plutôt q
 ```bash
 install -d -m 700 snapotter && cd snapotter
 curl --proto '=https' --tlsv1.2 -fsSLo docker-compose.yml \
-  https://raw.githubusercontent.com/snapotter-hq/SnapOtter/v2.3.0/docker/docker-compose.yml
+  https://raw.githubusercontent.com/snapotter-hq/SnapOtter/v2.4.0/docker/docker-compose.yml
 
 # Keep generated service credentials out of shell history and world-readable files.
 umask 077
@@ -108,7 +110,7 @@ docker compose -f docker-compose.yml up -d --no-build
 
 Ouvrez [http://localhost:1349](http://localhost:1349) et connectez-vous avec `admin` / `admin`.
 
-Le [`docker/docker-compose.yml`](https://github.com/snapotter-hq/SnapOtter/blob/v2.3.0/docker/docker-compose.yml) de référence inclut les quatre volumes d'exécution, les contrôles de santé, les limites de ressources, une configuration Redis durable, des images de base de données et de cache épinglées, ainsi que le durcissement actuel des conteneurs. Changez le mot de passe administrateur par défaut dès la première connexion. Pour un déploiement reproductible, épinglez l'image de l'application SnapOtter sur le tag de version ou le digest que vous avez vérifié, au lieu de suivre `latest`.
+Le [`docker/docker-compose.yml`](https://github.com/snapotter-hq/SnapOtter/blob/v2.4.0/docker/docker-compose.yml) de référence inclut les quatre volumes d'exécution, les contrôles de santé, les limites de ressources, une configuration Redis durable, des images de base de données et de cache épinglées, ainsi que le durcissement actuel des conteneurs. Changez le mot de passe administrateur par défaut dès la première connexion. Pour un déploiement reproductible, épinglez l'image de l'application SnapOtter sur le tag de version ou le digest que vous avez vérifié, au lieu de suivre `latest`.
 
 Consultez [Configuration](/fr/guide/configuration) pour toutes les variables d'environnement et [Sécurité et durcissement](/fr/guide/security) pour les secrets, la politique réseau et les conseils de sauvegarde.
 
@@ -141,11 +143,11 @@ pnpm dev
 
 | Modalité | Nombre | Exemples d'outils |
 |----------|-------|---------------|
-| **Image** | 112 | Redimensionner, Recadrer, Compresser, Convertir, Supprimer l'arrière-plan, Agrandir, OCR, Filigrane, Collage, Coloriser, Outils GIF, préréglages de format |
+| **Image** | 114 | Redimensionner, Recadrer, Compresser, Convertir, Supprimer l'arrière-plan, Agrandir, OCR, Filigrane, Collage, Coloriser, Outils GIF, préréglages de format |
 | **Vidéo** | 63 | Couper, Recadrer, Compresser, Convertir, Fusionner, Extraire l'audio, Sous-titres automatiques, Vidéo vers GIF, Redimensionner, Stabiliser, préréglages de format |
 | **Audio** | 57 | Couper, Fusionner, Convertir, Normaliser, Réduction du bruit, Transcrire, Changement de hauteur, Fondu, Créateur de sonneries, préréglages de format |
 | **PDF / Document** | 37 | Fusionner, Diviser, Compresser, OCR, Filigrane, Caviarder, Word vers PDF, Excel vers PDF, Pivoter, Protéger, Réparer |
-| **Fichiers** | 25 | CSV vers JSON, JSON vers XML, Fusionner des CSV, Diviser un CSV, Créer un ZIP, Extraire un ZIP, Créateur de graphiques, YAML/JSON |
+| **Fichiers** | 32 | CSV vers JSON, JSON vers XML, Fusionner des CSV, Diviser un CSV, Créer un ZIP, Extraire un ZIP, Créateur de graphiques, YAML/JSON, Convertir une police, Calculatrice de proportions, Base64, préréglages de format |
 
 ### Pipelines {#pipelines}
 
@@ -156,13 +158,13 @@ Enchaînez des outils en flux de travail à plusieurs étapes et appliquez-les �
 3. Exécutez sur un seul fichier, ou sur un lot entier d'un coup.
 4. Enregistrez le pipeline pour le réutiliser plus tard.
 
-Les pipelines acceptent 20 étapes par défaut. Définissez `MAX_PIPELINE_STEPS=0` pour rendre la limite illimitée.
+Les pipelines acceptent 20 étapes par défaut. Définissez [`MAX_PIPELINE_STEPS=0`](/fr/guide/configuration#env-max-pipeline-steps) pour rendre la limite illimitée.
 
 ### Bibliothèque de fichiers {#file-library}
 
 Chaque fichier que vous traitez peut être enregistré dans votre bibliothèque **Fichiers**. SnapOtter conserve l'historique complet des versions afin que vous puissiez retracer chaque étape de traitement, du téléversement d'origine au résultat final.
 
-L'enregistrement est explicite : les résultats que vous enregistrez dans la bibliothèque sont conservés jusqu'à ce que vous les supprimiez, tandis que les résultats traités et non enregistrés sont effacés automatiquement après 72 heures (configurable via `FILE_MAX_AGE_HOURS`).
+L'enregistrement est explicite : les résultats que vous enregistrez dans la bibliothèque sont conservés jusqu'à ce que vous les supprimiez, tandis que les résultats traités et non enregistrés sont effacés automatiquement après 72 heures (configurable via [`FILE_MAX_AGE_HOURS`](/fr/guide/configuration#env-file-max-age-hours)).
 
 ### API REST et clés d'API {#rest-api-api-keys}
 
@@ -186,7 +188,15 @@ Activez plusieurs utilisateurs avec un contrôle d'accès basé sur les rôles :
 
 Créez des équipes dans **Paramètres → Équipes** pour regrouper les utilisateurs.
 
-Définissez `AUTH_ENABLED=true` (ou `false` pour un usage personnel ou mono-utilisateur sans connexion).
+Définissez [`AUTH_ENABLED=true`](/fr/guide/configuration#env-auth-enabled) (ou `false` pour un usage personnel ou mono-utilisateur sans connexion).
+
+### Langues {#languages}
+
+L'interface est disponible en 21 langues, avec prise en charge de l'écriture de droite à gauche pour l'arabe. Chaque utilisateur choisit une langue dans les paramètres, via le sélecteur de globe en pied de page ou depuis la page de connexion. Les administrateurs définissent la langue par défaut de l'instance dans Paramètres → Système. Le guide de traduction répertorie toutes les langues prises en charge.
+
+### Plateformes {#platforms}
+
+L'image de l'application s'exécute nativement sur x86-64 et arm64 : serveurs Intel et AMD, Mac Apple Silicon et hôtes ARM 64 bits. L'ARM 32 bits (armv7) n'est pas pris en charge. Consultez les exigences matérielles dans le guide de déploiement avant de choisir une machine.
 
 ## L'utiliser depuis votre téléphone {#use-it-from-your-phone}
 

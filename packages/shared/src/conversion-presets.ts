@@ -6,7 +6,7 @@ import type { Tool, ToolCategory } from "./types.js";
 export type PresetGroup = "registry" | "image-to-pdf" | "pdf-to-image" | "svg-to-raster";
 
 /** Settings UI family for the shared web settings component. */
-export type PresetSettingsKind = "none" | "quality" | "pdf" | "video";
+export type PresetSettingsKind = "none" | "quality" | "pdf" | "video" | "gif";
 
 export interface ConversionPreset {
   id: string;
@@ -80,7 +80,7 @@ export const BASE_CONFIG: Record<string, BaseConfig> = {
     modality: "video",
     outputModality: "image",
     category: "video-convert",
-    settingsKind: "none",
+    settingsKind: "gif",
     displayBase: "video-to-gif",
   },
   "gif-to-video": {
@@ -147,7 +147,7 @@ const M4A = [".m4a"];
 const OGG = [".ogg"];
 const OPUS = [".opus"];
 const WMA = [".wma"];
-const AIFF = [".aiff"];
+const AIFF = [".aiff", ".aif"];
 
 /** image raster pairs on `convert` */
 function img(

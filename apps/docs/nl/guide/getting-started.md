@@ -1,8 +1,8 @@
 ---
 description: "Installeer SnapOtter met Docker in één opdracht, log in en open uw eerste tool. Behandelt GPU-versnelling, kleine machines, Docker Compose en bouwen vanaf de broncode."
-i18n_source_hash: c2aae540add0
+i18n_source_hash: ff805974340c
 i18n_provenance: machine
-i18n_output_hash: fef86fe2f0d3
+i18n_output_hash: 9446c1b64ece
 i18n_hash_version: 2
 ---
 
@@ -24,7 +24,7 @@ Open daarna [http://localhost:1349](http://localhost:1349) en log in met `admin`
 
 Open nu een tool. Kies er een in de zijbalk, of ga direct naar [Formaat wijzigen](http://localhost:1349/image/resize), zet een afbeelding neer en download het resultaat.
 
-Dat is de hele installatie. Deze ene container draait alles wat nodig is: zonder ingestelde `DATABASE_URL` start hij zijn eigen PostgreSQL en Redis op de loopback-interface (embedded modus) en bewaart hij alle data in het volume `SnapOtter-data`. Dit is de snelste manier om SnapOtter uit te proberen of zelf te hosten op een homelab. Embedded modus draait als root (de standaard) en schakelt automatisch uit zodra u `DATABASE_URL` instelt. Gebruik voor productie de [Docker Compose-stack](#docker-compose), waarin PostgreSQL en Redis in eigen containers draaien.
+Dat is de hele installatie. Deze ene container draait alles wat nodig is: zonder ingestelde [`DATABASE_URL`](/nl/guide/configuration#env-database-url) start hij zijn eigen PostgreSQL en Redis op de loopback-interface (embedded modus) en bewaart hij alle data in het volume `SnapOtter-data`. Dit is de snelste manier om SnapOtter uit te proberen of zelf te hosten op een homelab. Embedded modus draait als root (de standaard) en schakelt automatisch uit zodra u `DATABASE_URL` instelt. Gebruik voor productie de [Docker Compose-stack](#docker-compose), waarin PostgreSQL en Redis in eigen containers draaien.
 
 Taakresultaten worden niet in het datavolume bewaard, dus ze verdwijnen wanneer de container wordt vervangen (bijvoorbeeld bij een image-upgrade) en hun downloadlinks werken niet meer. [Taakuitvoer bewaren](/nl/guide/deployment#keeping-job-output) in de implementatiegids laat zien hoe u ze bewaart.
 
@@ -33,9 +33,9 @@ Voer op een Raspberry Pi, een oude laptop of een kleine VPS één taak tegelijk 
 :::
 
 ::: tip Anonieme productanalyse
-SnapOtter bevat standaard anonieme productanalyse. Om dit uit te schakelen opent u **Settings → System → Privacy** en zet u **Anonymous Product Analytics** uit. Het stopt direct voor de hele instantie.
+SnapOtter bevat standaard anonieme productanalyse. Om het uit te schakelen opent u **Settings → System → Privacy** en zet u **Anonymous Product Analytics** uit. Het stopt direct voor de hele instantie.
 
-U kunt ook de omgevingsvariabele `SNAPOTTER_TELEMETRY=0` instellen (`false` en `off` werken ook) om alle telemetrie voor de instantie uit te schakelen zonder opnieuw te bouwen.
+U kunt ook de omgevingsvariabele `SNAPOTTER_TELEMETRY=0` (`false` en `off` werken ook) instellen om alle telemetrie voor de instantie uit te schakelen zonder opnieuw te bouwen.
 
 Foutmonitoring wordt verzorgd door [Sentry](https://sentry.io), dat SnapOtter sponsort via zijn open-sourceprogramma.
 
@@ -86,6 +86,8 @@ volumes:
 
 Net als de opdracht `docker run` is dit bedoeld om SnapOtter uit te proberen en voor kleine installaties. Elke instelling uit [Configuratie](/nl/guide/configuration) hoort onder `environment`.
 
+Zie [Podman en SELinux](/nl/guide/deployment#podman-selinux) als u Podman met SELinux gebruikt.
+
 ### Docker Compose (productie) {#docker-compose}
 
 Gebruik het productiebestand dat bij elke release wordt onderhouden en getest, in plaats van een verkort Compose-voorbeeld van deze pagina over te nemen:
@@ -93,7 +95,7 @@ Gebruik het productiebestand dat bij elke release wordt onderhouden en getest, i
 ```bash
 install -d -m 700 snapotter && cd snapotter
 curl --proto '=https' --tlsv1.2 -fsSLo docker-compose.yml \
-  https://raw.githubusercontent.com/snapotter-hq/SnapOtter/v2.3.0/docker/docker-compose.yml
+  https://raw.githubusercontent.com/snapotter-hq/SnapOtter/v2.4.0/docker/docker-compose.yml
 
 # Keep generated service credentials out of shell history and world-readable files.
 umask 077
@@ -108,7 +110,7 @@ docker compose -f docker-compose.yml up -d --no-build
 
 Open [http://localhost:1349](http://localhost:1349) en log in met `admin` / `admin`.
 
-Het canonieke [`docker/docker-compose.yml`](https://github.com/snapotter-hq/SnapOtter/blob/v2.3.0/docker/docker-compose.yml) bevat alle vier de runtime-volumes, healthchecks, resourcelimieten, duurzame Redis-configuratie, vastgezette database-/cache-images en de huidige containerhardening. Wijzig het standaard beheerderswachtwoord direct na de eerste aanmelding. Zet voor een reproduceerbare implementatie de SnapOtter-applicatie-image vast op de releasetag of digest die u hebt gecontroleerd, in plaats van `latest` te volgen.
+Het canonieke [`docker/docker-compose.yml`](https://github.com/snapotter-hq/SnapOtter/blob/v2.4.0/docker/docker-compose.yml) bevat alle vier de runtime-volumes, healthchecks, resourcelimieten, duurzame Redis-configuratie, vastgezette database-/cache-images en de huidige containerhardening. Wijzig het standaard beheerderswachtwoord direct na de eerste aanmelding. Zet voor een reproduceerbare implementatie de SnapOtter-applicatie-image vast op de releasetag of digest die u hebt gecontroleerd, in plaats van `latest` te volgen.
 
 Zie [Configuratie](/nl/guide/configuration) voor alle omgevingsvariabelen en [Beveiliging en hardening](/nl/guide/security) voor geheimen, netwerkbeleid en back-upadvies.
 
@@ -141,11 +143,11 @@ pnpm dev
 
 | Modaliteit | Aantal | Voorbeeldtools |
 |----------|-------|---------------|
-| **Afbeelding** | 112 | Formaat wijzigen, Bijsnijden, Comprimeren, Converteren, Achtergrond verwijderen, Opschalen, OCR, Watermerk, Collage, Inkleuren, GIF-tools, formaatpresets |
+| **Afbeelding** | 114 | Formaat wijzigen, Bijsnijden, Comprimeren, Converteren, Achtergrond verwijderen, Opschalen, OCR, Watermerk, Collage, Inkleuren, GIF-tools, formaatpresets |
 | **Video** | 63 | Knippen, Bijsnijden, Comprimeren, Converteren, Samenvoegen, Audio extraheren, Automatische ondertitels, Video naar GIF, Formaat wijzigen, Stabiliseren, formaatpresets |
 | **Audio** | 57 | Knippen, Samenvoegen, Converteren, Normaliseren, Ruisonderdrukking, Transcriberen, Toonhoogte wijzigen, Fade, Ringtone-maker, formaatpresets |
 | **PDF / Document** | 37 | Samenvoegen, Splitsen, Comprimeren, OCR, Watermerk, Redigeren, Word naar PDF, Excel naar PDF, Roteren, Beveiligen, Repareren |
-| **Bestanden** | 25 | CSV naar JSON, JSON naar XML, CSV's samenvoegen, CSV splitsen, ZIP maken, ZIP uitpakken, Grafiekmaker, YAML/JSON |
+| **Bestanden** | 32 | CSV naar JSON, JSON naar XML, CSV's samenvoegen, CSV splitsen, ZIP maken, ZIP uitpakken, Grafiekmaker, YAML/JSON, Lettertype converteren, Verhoudingscalculator, Base64, formaatpresets |
 
 ### Pipelines {#pipelines}
 
@@ -156,13 +158,13 @@ Koppel tools aan elkaar tot workflows met meerdere stappen en pas ze toe op éé
 3. Voer uit op één bestand, of op een hele batch tegelijk.
 4. Sla de pipeline op voor later hergebruik.
 
-Pipelines staan standaard 20 stappen toe. Stel `MAX_PIPELINE_STEPS=0` in om de limiet onbeperkt te maken.
+Pipelines staan standaard 20 stappen toe. Stel [`MAX_PIPELINE_STEPS=0`](/nl/guide/configuration#env-max-pipeline-steps) in om de limiet onbeperkt te maken.
 
 ### Bestandsbibliotheek {#file-library}
 
 Elk bestand dat u verwerkt, kan worden opgeslagen in uw **Files**-bibliotheek. SnapOtter houdt de volledige versiegeschiedenis bij, zodat u elke verwerkingsstap kunt terugvolgen van de oorspronkelijke upload tot het eindresultaat.
 
-Opslaan is expliciet: resultaten die u in de bibliotheek opslaat blijven bewaard tot u ze verwijdert, terwijl resultaten die u verwerkt maar niet opslaat na 72 uur automatisch worden gewist (instelbaar via `FILE_MAX_AGE_HOURS`).
+Opslaan is expliciet: resultaten die u in de bibliotheek opslaat blijven bewaard tot u ze verwijdert, terwijl resultaten die u verwerkt maar niet opslaat na 72 uur automatisch worden gewist (instelbaar via [`FILE_MAX_AGE_HOURS`](/nl/guide/configuration#env-file-max-age-hours)).
 
 ### REST API en API-sleutels {#rest-api-api-keys}
 
@@ -186,7 +188,15 @@ Schakel meerdere gebruikers in met rolgebaseerde toegangscontrole:
 
 Maak teams aan onder **Settings → Teams** om gebruikers te groeperen.
 
-Stel `AUTH_ENABLED=true` in (of `false` voor gebruik door één persoon zonder aanmelding).
+Stel [`AUTH_ENABLED=true`](/nl/guide/configuration#env-auth-enabled) in (of `false` voor gebruik door één persoon zonder aanmelding).
+
+### Talen {#languages}
+
+De interface is beschikbaar in 21 talen, inclusief ondersteuning van rechts naar links voor Arabisch. Elke gebruiker kiest een taal in de instellingen, via de globuskiezer in de voettekst of op de inlogpagina. Beheerders stellen de standaard voor de hele instantie in onder Instellingen → Systeem. De vertaalgids somt alle ondersteunde talen op.
+
+### Platforms {#platforms}
+
+De app-image draait native op x86-64 en arm64: Intel- en AMD-servers, Apple Silicon-Macs en 64-bits ARM-hosts. 32-bits ARM (armv7) wordt niet ondersteund. Controleer de hardwarevereisten in de implementatiegids voordat u een machine kiest.
 
 ## Gebruik het vanaf uw telefoon {#use-it-from-your-phone}
 

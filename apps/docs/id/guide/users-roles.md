@@ -1,8 +1,8 @@
 ---
 description: "Kelola pengguna, peran bawaan dan kustom, izin, kunci API, tim, sesi, dan log audit di SnapOtter."
-i18n_source_hash: bea8955f3aff
-i18n_provenance: human
-i18n_output_hash: a3c1ebf9d9e0
+i18n_source_hash: 2fb6adf1146e
+i18n_provenance: machine
+i18n_output_hash: 9d75c99b5acb
 i18n_hash_version: 2
 ---
 
@@ -30,6 +30,12 @@ Pada startup pertama SnapOtter membuat akun admin bawaan. Kredensialnya berasal 
 | `DEFAULT_PASSWORD` | `admin` | Kata sandi untuk akun admin awal |
 
 Admin bawaan diwajibkan mengubah kata sandinya saat login pertama.
+
+### Aturan kata sandi {#password-rules}
+
+Instalasi baru menerima kata sandi apa pun yang tidak kosong, hingga 1024 karakter. Admin dapat menambahkan aturan di Settings > Security: panjang minimum, dan apakah kata sandi perlu huruf kapital, huruf kecil, angka, atau karakter khusus. Aturan ini berlaku setiap kali kata sandi lokal diatur atau diubah.
+
+Instalasi yang sudah memiliki pengguna sebelum 2.4.0 mempertahankan aturan yang sebelumnya diterapkan (minimal 8 karakter, dengan huruf kapital, huruf kecil, dan angka), dan aturan apa pun yang pernah disimpan admin tetap seperti semula.
 
 ### Penyedia autentikasi {#authentication-providers}
 
@@ -147,7 +153,16 @@ Ketika mode `tool` disetel tetapi fitur enterprise tidak tersedia, SnapOtter men
 
 ### Menghapus peran kustom {#deleting-a-custom-role}
 
-Saat peran kustom dihapus, semua pengguna yang ditetapkan padanya secara otomatis ditetapkan ulang ke peran `user`.
+Saat peran kustom dihapus, semua pengguna yang ditetapkan padanya secara otomatis ditetapkan ulang ke peran `user` bawaan. Anggota yang dinonaktifkan tetap dinonaktifkan sebagai `disabled:user`. Dialog pengaturan menyampaikan hal ini dalam konfirmasi hapusnya, beserta jumlah pengguna yang akan dipindahkan.
+
+Respons `DELETE /api/v1/roles/{id}` mencantumkan pengguna yang dipindahkan, dan entri audit `ROLE_DELETED` mencatat daftar yang sama di bawah `details.reassignedUsers`:
+
+```json
+{
+  "ok": true,
+  "reassignedUsers": [{ "id": "8b1d4f2a-3c5e-4a7b-9d1f-6e2c8a4b7d3e", "username": "jane" }]
+}
+```
 
 ## Tim {#teams}
 
@@ -228,7 +243,7 @@ Saat diaktifkan, setiap entri log audit ditandatangani dengan HMAC yang diturunk
 
 ### Retensi {#retention}
 
-Setel `AUDIT_RETENTION_DAYS` untuk secara otomatis membersihkan entri lama. Bawaannya adalah `0`, yang berarti entri disimpan tanpa batas waktu.
+Setel [`AUDIT_RETENTION_DAYS`](/id/guide/configuration#env-audit-retention-days) untuk secara otomatis membersihkan entri lama. Bawaannya adalah `0`, yang berarti entri disimpan tanpa batas waktu.
 
 ### Referensi peristiwa {#event-reference}
 

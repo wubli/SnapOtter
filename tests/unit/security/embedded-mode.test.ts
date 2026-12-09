@@ -464,20 +464,50 @@ describe("embedded-lib.sh per-install database secrets", () => {
   });
 });
 
-describe("embedded-lib.sh exec_without_db_urls", () => {
-  it("starts the command without the variables that carry the passwords", () => {
-    const r = runLib("exec_without_db_urls env", {
-      DATABASE_URL: "postgres://snapotter_app:a@127.0.0.1:5432/snapotter",
-      DATABASE_MIGRATION_URL: "postgres://snapotter:b@127.0.0.1:5432/snapotter",
-      REDIS_URL: "redis://:c@127.0.0.1:6379",
-      REDISCLI_AUTH: "c",
-      EMBEDDED_REDIS_PORT: "16379",
+describe("embedded-lib.sh exec_with_server_env", () => {
+  // Everything here is either an app secret, a credential-carrying URL, or a
+  // tuning value the shell reads before the exec. None may reach the server.
+  const nonServerEnv = {
+    DATABASE_URL: "postgres://snapotter_app:a@127.0.0.1:5432/snapotter",
+    DATABASE_MIGRATION_URL: "postgres://snapotter:b@127.0.0.1:5432/snapotter",
+    REDIS_URL: "redis://:c@127.0.0.1:6379",
+    REDISCLI_AUTH: "c",
+    COOKIE_SECRET: "canary-cookie-secret",
+    S3_SECRET_ACCESS_KEY: "canary-s3-secret",
+    OIDC_CLIENT_SECRET: "canary-oidc-secret",
+    DATA_ENCRYPTION_KEY: "canary-data-encryption-key",
+    EMBEDDED_REDIS_PORT: "16379",
+    REDIS_MAXMEMORY: "256mb",
+  };
+
+  it("starts the command with only PATH when LANG and TZ are unset", () => {
+    const r = runLib("exec_with_server_env env", nonServerEnv);
+    expect(r.status).toBe(0);
+    expect(
+      r.stdout
+        .split("\n")
+        .map((line) => line.split("=")[0])
+        .sort(),
+    ).toEqual(["PATH"]);
+    expect(r.stdout).not.toMatch(/canary|COOKIE_SECRET|DATA_ENCRYPTION_KEY|REDISCLI_AUTH/);
+  });
+
+  it("keeps LANG and TZ when the container sets them", () => {
+    const r = runLib("exec_with_server_env env", {
+      ...nonServerEnv,
+      LANG: "C.UTF-8",
+      TZ: "UTC",
     });
     expect(r.status).toBe(0);
-    expect(r.stdout).not.toMatch(
-      /^(DATABASE_URL|DATABASE_MIGRATION_URL|REDIS_URL|REDISCLI_AUTH)=/m,
-    );
-    expect(r.stdout).toMatch(/^EMBEDDED_REDIS_PORT=16379$/m);
+    const lines = r.stdout.split("\n");
+    expect(lines).toContain("LANG=C.UTF-8");
+    expect(lines).toContain("TZ=UTC");
+    expect(
+      lines
+        .filter((line) => /^[A-Z_]+=/.test(line))
+        .map((line) => line.split("=")[0])
+        .sort(),
+    ).toEqual(["LANG", "PATH", "TZ"]);
   });
 });
 
@@ -914,5 +944,94 @@ describe("embedded-lib.sh snapotter_finish", () => {
     expect(r.status).toBe(0);
     expect(existsSync(exitfile)).toBe(false);
     expect(existsSync(halted)).toBe(false);
+  });
+});
+
+describe("embedded-lib.sh embedded_setup_db_env", () => {
+  let dir: string;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "embedded-setup-"));
+  });
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  const show =
+    'EMBEDDED_DB_SECRETS_DIR="$S"; embedded_setup_db_env || exit $?; ' +
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: shell parameter expansion
+    'printf "%s\\n" "$EMBEDDED_MODE" "$DATABASE_URL" "$DATABASE_MIGRATION_URL" "$REDIS_URL" "${SQLITE_MIGRATE_PATH:-none}"';
+
+  it("exports the fixed embedded URLs on an install without passwords", () => {
+    const r = runLib(show, { S: join(dir, "secrets"), DATA_DIR: dir });
+    expect(r.status).toBe(0);
+    expect(r.stdout.split("\n")).toEqual([
+      "1",
+      "postgres://snapotter_app:snapotter_app@127.0.0.1:5432/snapotter",
+      "postgres://snapotter:snapotter@127.0.0.1:5432/snapotter",
+      "redis://127.0.0.1:6379",
+      "none",
+    ]);
+    expect(existsSync(join(dir, "secrets"))).toBe(false);
+  });
+
+  it("creates per-install passwords when asked and uses them in every URL", () => {
+    const r = runLib(show, {
+      S: join(dir, "secrets"),
+      DATA_DIR: dir,
+      EMBEDDED_DB_PASSWORDS: "1",
+      EMBEDDED_PG_PORT: "15432",
+      EMBEDDED_REDIS_PORT: "16379",
+    });
+    expect(r.status).toBe(0);
+    const [mode, app, owner, redis] = r.stdout.split("\n");
+    expect(mode).toBe("1");
+    const appPw = readFileSync(join(dir, "secrets", "pg-app"), "utf8").trim();
+    const ownerPw = readFileSync(join(dir, "secrets", "pg-owner"), "utf8").trim();
+    const redisPw = readFileSync(join(dir, "secrets", "redis"), "utf8").trim();
+    expect(appPw).toMatch(/^[0-9a-f]{64}$/);
+    expect(app).toBe(`postgres://snapotter_app:${appPw}@127.0.0.1:15432/snapotter`);
+    expect(owner).toBe(`postgres://snapotter:${ownerPw}@127.0.0.1:15432/snapotter`);
+    expect(redis).toBe(`redis://:${redisPw}@127.0.0.1:16379`);
+  });
+
+  it("keeps using the secrets of a secured install when the variable is later unset", () => {
+    const first = runLib(show, {
+      S: join(dir, "secrets"),
+      DATA_DIR: dir,
+      EMBEDDED_DB_PASSWORDS: "1",
+    });
+    expect(first.status).toBe(0);
+    const again = runLib(show, { S: join(dir, "secrets"), DATA_DIR: dir });
+    expect(again.status).toBe(0);
+    expect(again.stdout.split("\n")[1]).toBe(first.stdout.split("\n")[1]);
+  });
+
+  it("refuses a malformed EMBEDDED_DB_PASSWORDS and exports nothing", () => {
+    const r = runLib(show, {
+      S: join(dir, "secrets"),
+      DATA_DIR: dir,
+      EMBEDDED_DB_PASSWORDS: "true",
+    });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("EMBEDDED_DB_PASSWORDS must be 1 or 0");
+    expect(r.stdout).toBe("");
+  });
+
+  it("points SQLITE_MIGRATE_PATH at a 1.x database in the data dir", () => {
+    writeFileSync(join(dir, "snapotter.db"), "");
+    const r = runLib(show, { S: join(dir, "secrets"), DATA_DIR: dir });
+    expect(r.stdout.split("\n")[4]).toBe(join(dir, "snapotter.db"));
+  });
+});
+
+describe("entrypoint.sh uses the shared boot steps", () => {
+  const entrypoint = readFileSync(resolve(here, "../../../docker/entrypoint.sh"), "utf8");
+  it("calls embedded_setup_db_env and bootstrap_ai_venv instead of inlining them", () => {
+    expect(entrypoint).toMatch(/^\s+embedded_setup_db_env \|\| exit 1$/mu);
+    expect(entrypoint).toMatch(
+      /^bootstrap_ai_venv \/opt\/venv \/data\/ai \/usr\/local\/bin\/reseed-ai-venv\.sh \|\| exit 1$/mu,
+    );
+    expect(entrypoint).not.toContain("NEED_BOOTSTRAP");
+    expect(entrypoint).not.toContain("ensure_embedded_db_secrets");
   });
 });

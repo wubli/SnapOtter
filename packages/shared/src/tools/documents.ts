@@ -42,6 +42,7 @@ export const DOCUMENT_TOOLS: Tool[] = [
     // its own, the base tool lost "shrink pdf" to them (#1070, same as #1322).
     keywords: [
       "compress pdf",
+      "compress pdf size",
       "shrink pdf",
       "reduce pdf size",
       "pdf compressor",
@@ -231,7 +232,7 @@ export const DOCUMENT_TOOLS: Tool[] = [
   {
     id: "crop-pdf",
     name: "Crop PDF",
-    description: "Crop all pages with a uniform margin",
+    description: "Crop pages by margins or to a region",
     category: "pdf-optimize",
     icon: "Crop",
     route: "/crop-pdf",

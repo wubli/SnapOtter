@@ -1,8 +1,8 @@
 ---
 description: "SnapOtter'ı Docker ile üretime dağıtın. Donanım gereksinimleri, GPU kurulumu ve Nginx, Traefik ile Cloudflare için ters proxy yapılandırmaları."
-i18n_source_hash: 524ec02adde3
+i18n_source_hash: 6e6ff036c633
 i18n_provenance: machine
-i18n_output_hash: a9a07b980608
+i18n_output_hash: 1389558b9f16
 i18n_hash_version: 2
 ---
 
@@ -251,6 +251,16 @@ docker logs SnapOtter 2>&1 | head -20
 
 `--gpus all` ve NVIDIA Container Toolkit doğru kurulmuş olmasına rağmen AI araçları CPU üzerinde çalışıyorsa, etkilenen paketi (örneğin Arka Plan Kaldırma) **Settings → AI Features** bölümünden yeniden kurun. Kurucu, ONNX Runtime'ın GPU sürümünü geri yükler; başka bir paketin (örneğin transkripsiyon) getirdiği yalnızca CPU'ya yönelik sürüm, paylaşılan AI ortamında bunu gölgeleyebilir. Eski bir imajda arayüzden yeniden kurulum GPU'yu geri getirmezse [issue #490](https://github.com/snapotter-hq/SnapOtter/issues/490) içindeki elle onarım adımlarına bakın.
 
+## Proxmox LXC {#proxmox-lxc}
+
+Proxmox LXC kurucusu bu depoda değil, [community-scripts](https://community-scripts.org) projesinde bakımı yapılan bir araçtır. Docker örneklerindeki `admin` / `admin` varsayılanlarını kullanmaz. Kurulum, `admin` kullanıcısı için rastgele 20 karakterlik bir parola üretir ve bunu konteynerin içine kaydeder. Konteynerde bir kabuk açın ve şunu çalıştırın:
+
+```bash
+cat ~/snapotter.creds
+```
+
+Aynı değer, `DEFAULT_PASSWORD` olarak `/opt/snapotter_data/.env` içinde de bulunur. Bu değişken hesabı yalnızca ilk çalıştırmada oluşturur; dolayısıyla parolayı sonradan uygulamada değiştirdiyseniz dosya artık onunla eşleşmez.
+
 ## Donanım Gereksinimleri {#hardware-requirements}
 
 Bu sayılar, NVIDIA RTX 4070'li modern bir amd64 iş istasyonundan bir Raspberry Pi'ye kadar çeşitli sistemlerde yapılan kıyaslamalardan gelir: her sistemde araç kataloğunun tamamı çalıştırıldı ve gerçek alt sınırı bulmak için Docker kaynak sınırları taranarak denendi.
@@ -266,6 +276,8 @@ Bu katmanların küçük ucunda (bir Pi, eski bir dizüstü bilgisayar, 2 GB'lı
 | Tam | GPU AI dahil her şey hızlı; büyük toplu işler; çok sayıda kullanıcı | 6-8 çekirdek | 8 GB | NVIDIA 8 GB+ VRAM (12 GB rahat) | ~35 GB |
 
 **Mimari: yalnızca 64 bit** (`linux/amd64` veya `linux/arm64`). SnapOtter; Intel/AMD sunucularda, Apple Silicon Mac'lerde ve **Raspberry Pi 4 ve 5** (4-8 GB) dahil 64 bit ARM kartlarda yerel olarak çalışır. 32 bit ARM'da (`armv7`/`armhf`) çalışmaz, bunun için imaj üretilmez; Pi Zero gibi bellek alt sınırının altında kalan 512 MB sınıfı kartlarda da çalışmaz (aşağıya bakın).
+
+2.4.0 sürümünden itibaren `linux/arm64` imajı, `linux/amd64` gibi Python 3.12 ile Ubuntu 24.04 üzerinde çalışır. arm64 üzerinde yapay zeka özellikleri kuruluysa, yükseltmeden sonra bunları **Settings → AI Features** bölümünden yeniden kurun. Bir özelliğin buna ihtiyacı olduğunda uygulama sizi uyarır.
 
 ### Minimum (görüntü, dosya ve hafif PDF araçları; AI yok) {#minimum-image-files-and-light-pdf-tools-no-ai}
 
@@ -318,10 +330,10 @@ Bazı araçlar birden fazla paylaşılan pakete bağlıdır. Örneğin Passport 
 
 İsteğe bağlı AI paketi depolaması ve CPU bellek alt sınırları (SnapOtter, işi Python sidecar'a göndermeden önce kullanılabilir belleği denetler ve paketin boş bellek alt sınırının altındaki çalıştırmaları hemen reddeder):
 
-| Paket | Disk Boyutu | CPU Bellek Alt Sınırı |
+| Paket | İndirme Boyutu | CPU Bellek Alt Sınırı |
 |---|---|---|
-| Yüz algılama | 200-300 MB | 2 GB ana makine RAM'i (~0,5 GB boş) |
-| Transkripsiyon | ~600 MB | 4 GB ana makine RAM'i (~2 GB boş) |
+| Yüz algılama | 30-60 MB | 2 GB ana makine RAM'i (~0,5 GB boş) |
+| Transkripsiyon | 800-900 MB | 4 GB ana makine RAM'i (~2 GB boş) |
 | Nesne silgisi + Renklendirme | 1-2 GB | 4 GB ana makine RAM'i (~2 GB boş) |
 | Doğru OCR (`balanced`/`best`) | ~208-234 MiB indirme / ~409-488 MiB kurulu | 4 GiB yapılandırılmış etkin bellek (`fast` 2 GB'ta çalışır) |
 | Arka plan kaldırma | 4-5 GB | 4 GB ana makine RAM'i (~2,5 GB boş) |
@@ -330,7 +342,7 @@ Bazı araçlar birden fazla paylaşılan pakete bağlıdır. Örneğin Passport 
 | Yüksek Kaliteli Inpainting (`inpaint-hq`) | 5-7 GB | 8 GB ana makine RAM'i (~6 GB boş) |
 | **Tüm paketler** | **~25 GB kurulu** | **4 GB (`inpaint-hq` ile 8 GB)** |
 
-Hızlı OCR, Tesseract aracılığıyla imaja yerleşiktir, yaklaşık 25 MiB ekler ve isteğe bağlı OCR paketini ya da onun 4 GiB bellek gereksinimini gerektirmez. Hızlı OCR `auto`, `en`, `de`, `es`, `fr`, `zh` ve `ja` dillerini destekler; Korece (`ko`) ve Arapçayı (`ar`) desteklemez. Her ikisi de `balanced` veya `best` kullanır, dolayısıyla doğru paketi gerektirir. Doğru paket resmi Linux amd64 ve arm64 konteynerlerinde bulunur ve ONNX Runtime'ı CPU üzerinde çalıştırır. NVIDIA ana makineleri de aynı CPU OCR çalışma zamanını kullanır, bu nedenle OCR, CUDA sürümüne ya da GPU mimarisine bağlı değildir. Doğru çalışma zamanı en az 4 GiB etkin bellek gerektirir: yapılandırılmış konteyner cgroup sınırı, o yoksa ana makine belleği. SnapOtter, imzalı uyumluluk alt sınırının altındaki sistemleri paketi indirmeden önce reddeder. Doğru paket kurulumu, libc ve Python ABI'sinin garanti edilemediği bare-metal/hazır arşivlerde de reddedilir. Bu desteklenmeyen ana makinelerde Korece ve Arapça OCR açık bir uyumsuzluk hatası döndürür ve sessizce Hızlı OCR'a geri dönmez. Korece için açıkça istenen bir Hızlı OCR isteği, iş kuyruğa alınmadan önce `fast-korean-unsupported` nedeniyle `FEATURE_INCOMPATIBLE` döndürür.
+Hızlı OCR, Tesseract aracılığıyla imaja yerleşiktir, yaklaşık 25 MiB ekler ve isteğe bağlı OCR paketini ya da onun 4 GiB bellek gereksinimini gerektirmez. Hızlı OCR `auto`, `en`, `de`, `es`, `fr`, `zh` ve `ja` dillerini destekler; Korece (`ko`) ve Arapçayı (`ar`) desteklemez. Her ikisi de `balanced` veya `best` kullanır, dolayısıyla doğru paketi gerektirir. Doğru paket resmi Linux amd64 ve arm64 konteynerlerinde bulunur ve ONNX Runtime'ı CPU üzerinde çalıştırır. NVIDIA ana makineleri de aynı CPU OCR çalışma zamanını kullanır, bu nedenle OCR, CUDA sürümüne ya da GPU mimarisine bağlı değildir. Doğru çalışma zamanı en az 4 GiB etkin bellek gerektirir: yapılandırılmış konteyner cgroup sınırı, o yoksa ana makine belleği. SnapOtter, imzalı uyumluluk alt sınırının altındaki sistemleri paketi indirmeden önce reddeder. Doğru paket kurulumu, libc ve Python ABI'sinin garanti edilemediği bare-metal/hazır arşivlerde de reddedilir. Bu desteklenmeyen ana makinelerde Korece ve Arapça OCR açık bir uyumsuzluk hatası döndürür ve sessizce Hızlı OCR'a geri dönmez. Korece için açıkça istenen bir Hızlı OCR isteği, iş kuyruğa alınmadan önce `FEATURE_INCOMPATIBLE` döndürür ve nedeni `fast-korean-unsupported` olarak bildirir.
 
 Aynı `DATA_DIR` birimini paylaşan kopyalar aynı CPU mimarisini kullanmalıdır; çok kopyalı dağıtımları düğüm benzeşimiyle sabitleyin. Karışık amd64/arm64 kopyaları ayrı veri birimleri ve bağımsız SnapOtter dağıtımları gerektirir.
 
@@ -390,9 +402,9 @@ Varsayılan 4 çekirdek sınırlı uygulama konteynerine karşı paralel görün
 
 | Eşzamanlı İstek | Ort. Yanıt Süresi | Hata |
 |---|---|---|
-| 1 | 0,4 sn | 0 |
-| 5 | 1,2 sn | 0 |
-| 10 | 2,1 sn | 0 |
+| 1 | 0.4s | 0 |
+| 5 | 1.2s | 0 |
+| 10 | 2.1s | 0 |
 
 Çalışan havuzu doyuma ulaştıkça yanıt süresi doğrusalın altında artar ve hata oluşmaz. Uygulama konteynerinin `cpus:` sınırını yükseltmek (veya daha fazla çekirdekli bir ana makine kullanmak) tavanı yükseltir. Ağır işlerin (video dönüştürme, CPU üzerinde AI) tüm süre boyunca bir çalışanı tuttuğunu unutmayın; bu nedenle CPU'yu yalnızca istek sayısına göre değil, beklenen eşzamanlı ağır iş sayısına göre boyutlandırın.
 
@@ -406,12 +418,16 @@ Desteklenen her biçim, kullanılan çözücü ve mevcut kalite denetimleri hakk
 
 - **İçeriğe duyarlı yeniden boyutlandırma**, caire ikili dosyasındaki bir sınırlama nedeniyle büyük görüntülerde (>5 MP) çöker. Daha küçük görüntülerde sorunsuz çalışır.
 - **HEIF çözme** 13-23 saniye sürer. HEIC (Apple'ın varyantı) 0,3-0,9 saniye ile çok daha hızlıdır.
-- **Büyütme**, küçük görüntülerin ötesinde her şeyde CPU'da zaman aşımına uğrar. Pratik kullanım için GPU gerekir.
+- **Büyütme**, GPU olmadan CPU tavanını (varsayılan olarak 4 MP, yüksek ölçek katsayılarında daha düşük) aşan bir girdiyi büyütmeden önce küçültür ve bir GPU'dan çok daha yavaş çalışır. [`MAX_CPU_UPSCALE_MP`](/tr/guide/configuration#processing-limits), ana makinede yeterli RAM varsa bu tavanı yükseltir veya kaldırır.
 - **CodeFormer** yüz iyileştirmesi GFPGAN'dan belirgin biçimde yavaştır (GPU'da 53 sn'ye karşı 2 sn). Çoğu kullanım için GFPGAN önerilir.
 
 ### Birden fazla replikada AI paketi kurulumu {#ai-bundle-installs-with-several-replicas}
 
 AI paketlerini yalnızca tek bir replika çalışırken değiştirin. Bir paketi kurmak, çevrimdışı içe aktarmak veya AI ortamını sıfırlamak, `/data/ai/venv` içindeki paylaşılan Python ortamını yeniden yazar. Kurulum kendi replikasındaki AI işlerini bekler ve bu işlemlerin her biri sonrasında o replikanın sidecar'ını yeniden başlatır, ancak hiçbiri diğer replikalardaki AI işlerini göremez. Onların sidecar'ları, dizin yeniden yazılırken torch ve ONNX Runtime'ı o dizinden yüklü tutar ve iş ortasında çökebilir. Dağıtımı tek replikaya düşürün (veya diğerlerini durdurun), değişikliği yapın, sonra tekrar ölçeklendirin.
+
+### İmaj yükseltmesinden sonra AI paketleri {#ai-bundles-after-an-image-upgrade}
+
+AI paketleri, konteynerin ilk başlatmada imajdan doldurduğu `/data/ai/venv` altındaki Python ortamında bulunur. Bir güncelleme imajın temel Python paketlerini değiştirdiğinde, `/opt/venv/.venv-version` damgası (yorumlayıcı sürümü ve `pip freeze` değerinin karması) birimdeki kopyayla artık eşleşmez. Sonraki başlatmada SnapOtter `/data/ai/venv` dizinini imajdan yeniden oluşturur ve `/data/ai/installed.json` dosyasını sıfırlar, bu yüzden kurulu paketler siz onları **Settings → AI Features** bölümünden yeniden kurana kadar çalışmaz. Paketler kuruluysa konteyner günlüğü `WARNING: Installed AI feature bundles were reset after base venv upgrade. Reinstall them from the Settings page.` satırını yazar; bu, o sürümlerde beklenen bir durumdur ve hata değildir. `/data/ai/models` altındaki modeller korunur ve buna yalnızca damgayı kaydıran bir güncelleme yol açar, bu nedenle çoğu yükseltme paketlerinizi yerinde bırakır.
 
 ## Birimler {#volumes}
 
@@ -440,7 +456,7 @@ volumes:
   - SnapOtter-data:/data
 ```
 
-**Bind mount'lar**: İzinleri siz yönetirsiniz. `PUID`/`PGID` değerlerini ana makine kullanıcınızla eşleşecek şekilde ayarlayın:
+**Bind mount'lar**: İzinleri siz yönetirsiniz. [`PUID`](/tr/guide/configuration#env-puid)/[`PGID`](/tr/guide/configuration#env-pgid) değerlerini ana makine kullanıcınızla eşleşecek şekilde ayarlayın:
 ```yaml
 volumes:
   - ./SnapOtter-data:/data
@@ -455,7 +471,7 @@ SnapOtter çalışma zamanında iki konuma yazar: `/data` (kullanıcı dosyalar�
 
 İzinlerin nasıl işleneceği konteynerin nasıl başlatıldığına bağlıdır:
 
-**Varsayılan (root olarak başlar, `snapotter` kullanıcısına düşer)**: giriş noktası root olarak başlar, bağlanan birimlerin sahipliğini düzeltir, ardından `gosu` ile ayrıcalıksız `snapotter` kullanıcısına düşer. Adlandırılmış birimler hiçbir yapılandırma olmadan çalışır. Bind mount'larda, yazdığı dosyaların size ait olması için `PUID`/`PGID` değerlerini ana makine kullanıcınıza ayarlayın (yukarıya bakın).
+**Varsayılan (root olarak başlar, `snapotter` kullanıcısına düşer)**: giriş noktası root olarak başlar, bağlanan birimlerin sahipliğini düzeltir, ardından ayrıcalıksız `snapotter` kullanıcısına `gosu` aracılığıyla düşer. Adlandırılmış birimler hiçbir yapılandırma olmadan çalışır. Bind mount'larda, yazdığı dosyaların size ait olması için `PUID`/`PGID` değerlerini ana makine kullanıcınıza ayarlayın (yukarıya bakın).
 
 **Kubernetes / OpenShift (`runAsUser` ile root olmayan)**: doğrudan root olmayan bir kullanıcıyla başlatılan konteyner birimlerin sahipliğini kendisi değiştiremez; bu yüzden orkestratör onları yazılabilir yapmalıdır. `fsGroup` değerini ayarlayın:
 
@@ -481,24 +497,69 @@ securityContext:
 
 Başlangıç hatası kullanılacak UID'yi tam olarak belirtir; bu yüzden en hızlı yol, uygulamayı bir kez başlatmak, mesajı okumak ve ardından `chown` komutunu (veya kullanıcıyı) buna göre ayarlamaktır.
 
+### Podman ve SELinux {#podman-selinux}
+
+Bu adımlar, SELinux'un enforcing modunda olduğu Fedora 45 üzerinde rootless Podman 6.1 ve podman-compose 1.6 ile test edildi.
+
+Bu dokümanlardaki Compose dosyaları `podman compose up -d` (veya `podman-compose up -d`) ile olduğu gibi çalışır. Podman'ın kısa bir adı çözümlemek zorunda kalmaması için imajı kayıt defteriyle birlikte yazın: `docker.io/snapotter/snapotter:latest`.
+
+**Adlandırılmış birimler** için değişiklik gerekmez. Podman bunları SELinux için kendisi etiketler.
+
+**Bind mount'larda** her birine `:Z` eklemek gerekir. Bu olmadan SELinux, kapsayıcının dizine yazmasını engeller ve kapsayıcı `mkdir: cannot create directory '/data/ai': Permission denied` günlüğünü yazarak döngü halinde yeniden başlar. `:Z` dizini yalnızca bu kapsayıcı için yeniden etiketler. Aynı dizini başka bir kapsayıcı da paylaşacaksa bunun yerine küçük harfli `:z` kullanın. İkisini de yalnızca SnapOtter için oluşturulmuş bir dizine uygulayın; ana dizininize ya da bir sistem yoluna asla uygulamayın, çünkü Podman o dizinin SELinux etiketini değiştirir.
+
+```yaml
+services:
+  snapotter:
+    image: docker.io/snapotter/snapotter:latest
+    container_name: SnapOtter
+    ports:
+      - "1349:1349"
+    volumes:
+      - ./data:/data:Z
+      - ./workspace:/tmp/workspace:Z
+    environment:
+      - DEFAULT_USERNAME=admin
+      - DEFAULT_PASSWORD=admin
+    restart: unless-stopped
+```
+
+**Dosya sahipliği.** Rootless Podman, kapsayıcıdaki kullanıcıları sizin alt kimlik (subordinate ID) aralığınıza eşler. Bu yüzden SnapOtter'ın bir bind mount'a yazdığı dosyalar ana makinede sizin değil, `525286` gibi yüksek bir numaranın sahipliğinde görünür. Yalnızca `PUID`/`PGID` ayarlamak bunu değiştirmez. Bu dosyaları yine de aynı eşleme üzerinden listeleyebilir veya silebilirsiniz:
+
+```bash
+podman unshare ls -l data
+podman unshare rm -rf data
+```
+
+Dosyaların kendi kullanıcınızın sahipliğinde olmasını istiyorsanız UID'nizi kapsayıcıya eşleyin, giriş noktasının birimleri hazırlayabilmesi için root olarak başlamasını sağlayın ve kimliklerinizi iletin:
+
+```yaml
+    userns_mode: keep-id
+    user: "0:0"
+    environment:
+      - PUID=1000    # your UID (run: id -u)
+      - PGID=1000    # your GID (run: id -g)
+```
+
+UID'niz 1000 değil ama GID'niz 1000 ise `PGID` henüz uygulanmaz ([#5392](https://github.com/snapotter-hq/SnapOtter/issues/5392)).
+
 ## Ortam Değişkenleri {#environment-variables}
 
 | Değişken | Varsayılan | Açıklama |
 |---|---|---|
-| `AUTH_ENABLED` | `true` | Oturum açma zorunluluğunu etkinleştirir/devre dışı bırakır |
-| `DEFAULT_USERNAME` | `admin` | İlk yönetici kullanıcı adı |
-| `DEFAULT_PASSWORD` | `admin` | İlk yönetici parolası (ilk oturum açmada değiştirilmesi zorunlu) |
-| `MAX_UPLOAD_SIZE_MB` | `0` (sınırsız) | MB cinsinden dosya başına yükleme sınırı. İmaj `0` ile gelir; kaynaktan derlemede 100 ile başlar |
-| `MAX_BATCH_SIZE` | `0` (sınırsız) | Toplu istek başına en fazla dosya sayısı. İmaj `0` ile gelir; kaynaktan derlemede 100 ile başlar |
-| `RATE_LIMIT_PER_MIN` | `1000` | IP başına dakikadaki API istekleri (devre dışı bırakmak için 0 yapın) |
-| `MAX_USERS` | `0` (sınırsız) | En fazla kullanıcı hesabı sayısı |
-| `TRUST_PROXY` | `loopback,linklocal,uniquelocal` | Hangi eşlerin istemci IP'sini `X-Forwarded-For` üzerinden ayarlayabileceği. Varsayılan olarak yalnızca özel ağlar |
-| `PUID` | `999` | Bu UID olarak çalıştır (bind mount izinleri için) |
-| `PGID` | `999` | Bu GID olarak çalıştır (bind mount izinleri için) |
-| `LOG_LEVEL` | `info` | Günlük ayrıntı düzeyi: fatal, error, warn, info, debug, trace |
-| `CONCURRENT_JOBS` | `0` (otomatik) | En fazla paralel AI işleme işi |
-| `SESSION_DURATION_HOURS` | `168` | Oturum açma oturumu ömrü (7 gün) |
-| `CORS_ORIGIN` | (boş) | Virgülle ayrılmış izin verilen kaynaklar; aynı kaynak için boş bırakın |
+| [`AUTH_ENABLED`](/tr/guide/configuration#env-auth-enabled) | `true` | Oturum açma zorunluluğunu etkinleştirir/devre dışı bırakır |
+| [`DEFAULT_USERNAME`](/tr/guide/configuration#env-default-username) | `admin` | İlk yönetici kullanıcı adı |
+| [`DEFAULT_PASSWORD`](/tr/guide/configuration#env-default-password) | `admin` | İlk yönetici parolası (ilk oturum açmada değiştirilmesi zorunlu) |
+| [`MAX_UPLOAD_SIZE_MB`](/tr/guide/configuration#env-max-upload-size-mb) | `0` (sınırsız) | MB cinsinden dosya başına yükleme sınırı. İmaj `0` ile gelir; kaynaktan derlemede 100 ile başlar |
+| [`MAX_BATCH_SIZE`](/tr/guide/configuration#env-max-batch-size) | `0` (sınırsız) | Toplu istek başına en fazla dosya sayısı. İmaj `0` ile gelir; kaynaktan derlemede 100 ile başlar |
+| [`RATE_LIMIT_PER_MIN`](/tr/guide/configuration#env-rate-limit-per-min) | `1000` | IP başına dakikadaki API istekleri (devre dışı bırakmak için 0 yapın) |
+| [`MAX_USERS`](/tr/guide/configuration#env-max-users) | `0` (sınırsız) | En fazla kullanıcı hesabı sayısı |
+| [`TRUST_PROXY`](/tr/guide/configuration#env-trust-proxy) | `loopback,linklocal,uniquelocal` | Hangi eşlerin istemci IP'sini `X-Forwarded-For` üzerinden ayarlayabileceği. Varsayılan olarak yalnızca özel ağlar |
+| `PUID` | `999` | Bu UID olarak çalıştır (bind mount izinleri için). Yazılabilir bir kök dosya sistemi gerektirir; bkz. [güvenlik kılavuzu](/tr/guide/security#why-read-only-is-not-set) |
+| `PGID` | `999` | Bu GID olarak çalıştır (bind mount izinleri için). Yazılabilir bir kök dosya sistemi gerektirir; bkz. [güvenlik kılavuzu](/tr/guide/security#why-read-only-is-not-set) |
+| [`LOG_LEVEL`](/tr/guide/configuration#env-log-level) | `info` | Günlük ayrıntı düzeyi: fatal, error, warn, info, debug, trace |
+| [`CONCURRENT_JOBS`](/tr/guide/configuration#env-concurrent-jobs) | `0` (otomatik) | En fazla paralel AI işleme işi |
+| [`SESSION_DURATION_HOURS`](/tr/guide/configuration#env-session-duration-hours) | `168` | Oturum açma oturumu ömrü (7 gün) |
+| [`CORS_ORIGIN`](/tr/guide/configuration#env-cors-origin) | (boş) | Virgülle ayrılmış izin verilen kaynaklar; aynı kaynak için boş bırakın |
 
 ### Giden proxy ve özel CA {#outbound-proxy-and-private-ca}
 
@@ -519,6 +580,8 @@ services:
 ```
 
 Proxy kimlik bilgilerini Compose dosyasının dışında tutun (örneğin korumalı bir `.env` dosyasında veya secret içinde). TLS doğrulamasını devre dışı bırakmayın: imzalı OCR dizini sürüm üst verilerinin kimliğini doğrular, normal TLS doğrulaması ise aktarımı ve diğer tüm giden istekleri korumaya devam eder.
+
+huggingface.co'nun kendisi bir proxy gerektirmek yerine engelliyse veya hız sınırına takılıyorsa, AI indirmelerini `HF_ENDPOINT` ile bir Hugging Face yansısına yönlendirin (örneğin `HF_ENDPOINT: https://hf-mirror.com`). Bkz. [Yansı üzerinden indirme](/tr/api/ai#downloading-through-a-mirror).
 
 ## Sağlık Denetimi {#health-check}
 
@@ -578,7 +641,7 @@ server {
 
 ### Alt yol altında dağıtım {#subpath}
 
-`https://example.com/snapotter` adresinden sunmak için SnapOtter konteyner ortamında `BASE_PATH=/snapotter` değerini ayarlayın ve konteyneri yeniden başlatın. Resmi CPU ve GPU Compose dosyaları `BASE_PATH` değerini kabuğunuzdan veya Compose `.env` dosyanızdan da kabul eder. Aynı imaj her yolda çalışır; ön yüzün yeniden derlenmesi gerekmez.
+`https://example.com/snapotter` adresinden sunmak için SnapOtter konteyner ortamında [`BASE_PATH=/snapotter`](/tr/guide/configuration#env-base-path) değerini ayarlayın ve konteyneri yeniden başlatın. Resmi CPU ve GPU Compose dosyaları `BASE_PATH` değerini kabuğunuzdan veya Compose `.env` dosyanızdan da kabul eder. Aynı imaj her yolda çalışır; ön yüzün yeniden derlenmesi gerekmez.
 
 `BASE_PATH`; harf, rakam, `_` veya `-` içeren, eğik çizgiyle ayrılmış bölümleri kabul eder; `/apps/snapotter` gibi iç içe yollar da dahildir. Sondaki eğik çizgi isteğe bağlıdır. Kök dağıtım için boş bırakın (varsayılan) veya `/` yapın.
 
@@ -601,9 +664,9 @@ location /snapotter/ {
 }
 ```
 
-Bu örnek ön eki korur. İletmeden önce `/snapotter` ön ekini kaldıran proxy'ler de desteklenir. Dahili sağlık denetimleri `/api/v1/health` adresini kullanmaya devam edebilir. OIDC veya SAML için ayrıca `EXTERNAL_URL=https://example.com/snapotter` değerini ayarlayın ve kimlik sağlayıcının geri çağırma URL'lerini sırasıyla `/snapotter/api/auth/oidc/callback` veya `/snapotter/api/auth/saml/callback` içerecek şekilde güncelleyin.
+Bu örnek ön eki korur. İletmeden önce `/snapotter` ön ekini kaldıran proxy'ler de desteklenir. Dahili sağlık denetimleri `/api/v1/health` adresini kullanmaya devam edebilir. OIDC veya SAML için ayrıca [`EXTERNAL_URL=https://example.com/snapotter`](/tr/guide/oidc#env-external-url) değerini ayarlayın ve kimlik sağlayıcının geri çağırma URL'lerini sırasıyla `/snapotter/api/auth/oidc/callback` veya `/snapotter/api/auth/saml/callback` içerecek şekilde güncelleyin.
 
-API betikleri değişmeden çalışmaya devam eder: API yanıtlarındaki URL'ler, örneğin bir aracın `downloadUrl` değeri, `BASE_PATH` ne olursa olsun `/api/` ile başlar. Bunları alan adı köküne göre çözümlemek yerine örneğinizin temel URL'sine ekleyin (`https://example.com/snapotter` + `/api/v1/download/...`).
+API betikleri değişmeden çalışmaya devam eder: API yanıtlarındaki URL'ler, örneğin bir aracın `downloadUrl` değeri, `/api/` ile başlar, `BASE_PATH` ne olursa olsun. Bunları alan adı köküne göre çözümlemek yerine örneğinizin temel URL'sine ekleyin (`https://example.com/snapotter` + `/api/v1/download/...`).
 
 Arayüzü ön ekli URL üzerinden açın (`https://example.com/snapotter`). Ön eksiz gelen bir tarayıcı otomatik olarak oraya yönlendirilir; yalnızca API isteklerinin uygulamaya ön eksiz ulaşması beklenir. Günlüklerde `Requests arrive under /snapotter/ but BASE_PATH is empty` görünüyorsa proxy'niz, `BASE_PATH` değerinin bildirmediği bir ön eki iletiyor demektir: `BASE_PATH` değerini bu ön eke ayarlayın veya ön eki proxy'de kaldırın.
 
@@ -702,11 +765,13 @@ Semantic-release sürümü commit geçmişinden belirler. `latest` Docker etiket
 
 ## Analitik {#analytics}
 
-SnapOtter, hataları yakalamaya ve özellikleri geliştirmeye yardımcı olmak için anonim ürün analitiği (araç kullanım örüntüleri, hata raporları) içerir. Varsayılan olarak açıktır. Dosyalarınız, dosya adlarınız ve kişisel verileriniz hiçbir zaman buna dahil değildir. SnapOtter analitik devre dışıyken normal çalışır.
+SnapOtter, hataları yakalamaya ve özellikleri geliştirmeye yardımcı olmak için anonim ürün analitiği (araç kullanım örüntüleri, hata raporları) içerir. Varsayılan olarak açıktır ve bir yönetici bunu Ayarlar'dan kapatabilir. Dosyalarınız, dosya adlarınız ve kişisel verileriniz hiçbir zaman buna dahil değildir. SnapOtter analitik devre dışıyken normal çalışır.
 
 ### Analitiği devre dışı bırakma {#disabling-analytics}
 
 Çalışma zamanı devre dışı bırakma, tek tıklamalık bir yönetici anahtarıdır. Settings > System > Privacy bölümünü açın ve Anonymous Product Analytics seçeneğini kapatın. Tüm örnek için hemen durur, yeniden derleme gerekmez.
+
+Yeni bir örneği analitik zaten kapalı olarak başlatmak için, ilk açılıştan önce uygulama servisinde [`SNAPOTTER_ANALYTICS_DEFAULT=off`](/tr/guide/configuration#env-snapotter-analytics-default) ayarlayın. Bu yalnızca başlangıç değerini belirler, dolayısıyla bir yönetici analitiği daha sonra açabilir.
 
 Hiçbir zaman analitik yayınlayamayacak bir imaj için, depoyu klonlayıp yeniden derleyerek derleme zamanı kalıcı kapatmayı ayarlayın:
 

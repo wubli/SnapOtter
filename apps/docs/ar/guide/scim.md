@@ -1,8 +1,8 @@
 ---
 description: "إعداد توفير SCIM 2.0 لمزامنة المستخدمين والمجموعات من موفّر الهوية لديك إلى SnapOtter. يغطي Okta وAzure AD / Entra ID والتكاملات المخصّصة."
-i18n_source_hash: 77ea64b4082e
-i18n_provenance: human
-i18n_output_hash: 2c19bdc8e58c
+i18n_source_hash: 23d21f09c0e0
+i18n_provenance: machine
+i18n_output_hash: 452d4ac2cdb1
 i18n_hash_version: 2
 ---
 
@@ -18,7 +18,7 @@ i18n_hash_version: 2
 
 - مثيل SnapOtter قيد التشغيل يمكن الوصول إليه عبر عنوان URL عام
 - مفتاح ترخيص enterprise مع ميزة `scim`
-- حساب SnapOtter `admin` مدمج مع مجموعة الأذونات الفعالة الكاملة الخاصة به. لا يمكن لدور مخصص مفوض أو مفتاح API للمشرف الذي يفتقد أي إذن مسؤول إنشاء أو إبطال الرمز المميز SCIM.
+- حساب SnapOtter `admin` مدمج مع مجموعة الأذونات الفعالة الكاملة الخاصة به. لا يمكن لدور مخصص مفوض أو مفتاح API للمشرف الذي يفتقد أي إذن مسؤول إنشاء أو إبطال الرمز المميز SCIM العام.
 - وصول المسؤول إلى إعدادات التوفير لدى موفّر الهوية
 
 ## بداية سريعة {#quick-start}
@@ -112,7 +112,7 @@ curl -X POST https://photos.example.com/api/v1/enterprise/scim/token \
 
 `PUT /api/v1/scim/v2/Users/:id`
 
-يستبدل سمات المستخدم. يدعم `userName` و`externalId` و`emails` و`active`. تُفحَص تغييرات اسم المستخدم بحثاً عن التعارضات (409 إذا كان اسم المستخدم الجديد مأخوذاً من قِبل مستخدم آخر).
+يستبدل سمات المستخدم. يدعم `userName` و`externalId` و`emails` و`active`. يُفحَص كل من `userName` و`externalId` بحثاً عن التعارضات مع مستخدمي SCIM الآخرين. اسم المستخدم الذي يملكه مستخدم آخر بالفعل يُرجع 409 مع `detail: "userName already taken"`؛ و`externalId` الذي يملكه مستخدم آخر بالفعل يُرجع 409 مع `detail: "externalId already assigned to another user"`. يحمل كلاهما `scimType: "uniqueness"`.
 
 ### تصحيح مستخدم {#patch-user}
 
@@ -181,7 +181,7 @@ curl -X POST https://photos.example.com/api/v1/enterprise/scim/token \
 
 `GET /api/v1/scim/v2/Groups`
 
-تدعم التصفية `displayName eq "..."` فقط. مصفّحة بـ`startIndex` و`count` (بحدّ أقصى 200 نتيجة لكل صفحة).
+تدعم التصفية `displayName eq "..."` فقط. مصفّحة بـ `startIndex` و`count` (بحدّ أقصى 200 نتيجة لكل صفحة).
 
 ### جلب مجموعة {#get-group}
 
@@ -276,7 +276,7 @@ curl -X POST https://photos.example.com/api/v1/enterprise/scim/token \
 
 ### 403 "SCIM provisioning requires an enterprise license with the scim feature" {#_403-scim-provisioning-requires-an-enterprise-license-with-the-scim-feature}
 
-ترخيصك لا يتضمّن ميزة `scim`، أو لا يوجد ترخيص مضبوط. يتطلّب SCIM ترخيص خطة enterprise. تأكّد من ضبط `SNAPOTTER_LICENSE_KEY` ومن أن الترخيص يتضمّن ميزة `scim`.
+ترخيصك لا يتضمّن ميزة `scim`، أو لا يوجد ترخيص مضبوط. يتطلّب SCIM ترخيص خطة enterprise. تأكّد من ضبط [`SNAPOTTER_LICENSE_KEY`](/ar/guide/configuration#env-snapotter-license-key) ومن أن الترخيص يتضمّن ميزة `scim`.
 
 ### 401 "Bearer token required" {#_401-bearer-token-required}
 
@@ -290,13 +290,15 @@ curl -X POST https://photos.example.com/api/v1/enterprise/scim/token \
 
 لم يُنشأ أي رمز SCIM بعد. استخدم نقطة النهاية `POST /api/v1/enterprise/scim/token` لإنشاء واحد.
 
-### 409 "User already exists" / "userName already taken" {#_409-user-already-exists-username-already-taken}
+### 409 "User already exists" / "userName already taken" / "externalId already assigned to another user" {#_409-user-already-exists-username-already-taken}
 
-يوجد مستخدم بنفس اسم المستخدم بالفعل. يمكن أن يحدث هذا عندما يعيد موفّر الهوية محاولة إنشاء فاشل. تحقّق من أسماء المستخدمين المكرّرة في لوحة مسؤول SnapOtter.
+يُرجع إنشاء (`POST`) رمز 409 مع `detail: "User already exists"` عندما يكون اسم المستخدم أو `externalId` مُزوّداً بالفعل. يعني هذا عادةً أن موفّر الهوية يعيد محاولة إنشاء نجح بالفعل، لذا ابحث عن المستخدم الموجود قبل إرساله مرة أخرى.
+
+تسمّي عملية التحديث (`PUT` أو `PATCH`) الحقل الذي تعارض. اسم المستخدم الذي يملكه مستخدم آخر بالفعل يُرجع 409 مع `detail: "userName already taken"`؛ و`externalId` الذي يملكه مستخدم آخر بالفعل يُرجع 409 مع `detail: "externalId already assigned to another user"`. يحمل كلاهما `scimType: "uniqueness"`. ابحث في موفّر الهوية لديك عن المستخدم الذي يحمل القيمة المكرّرة وغيّرها أو امسحها قبل إعادة المحاولة.
 
 ### 429 "SCIM rate limit exceeded" {#_429-scim-rate-limit-exceeded}
 
-يرسل موفّر الهوية أكثر من 1000 طلب في الدقيقة. يحدث هذا عادةً أثناء المزامنة الأولية الكبيرة. تعيد معظم موفّري الهوية المحاولة تلقائياً بعد إعادة ضبط نافذة تحديد المعدّل. إذا استمرّت المشكلة، فتحقّق من فاصل مزامنة التوفير لدى موفّر الهوية.
+يرسل موفّر الهوية أكثر من 1000 طلب في الدقيقة. يحدث هذا عادةً أثناء المزامنة الأولية الكبيرة. يعيد معظم موفّري الهوية المحاولة تلقائياً بعد إعادة ضبط نافذة تحديد المعدّل. إذا استمرّت المشكلة، فتحقّق من فاصل مزامنة التوفير لدى موفّر الهوية.
 
 ### أُلغي توفير المستخدمين لكن لم يُزالوا من الواجهة {#users-deprovisioned-but-not-removed-from-the-ui}
 

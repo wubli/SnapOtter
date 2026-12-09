@@ -8,16 +8,24 @@ import { validateImageBuffer } from "../../lib/file-validation.js";
 import { sanitizeFilename } from "../../lib/filename.js";
 import {
   asDecoderOutOfMemory,
+  cliDecodeFailureDetails,
   DecoderOutOfMemoryError,
   decodeToSharpCompat,
   isDecoderUnavailable,
   needsCliDecode,
+  noteDecoderFallback,
 } from "../../lib/format-decoders.js";
 import { decodeHeic } from "../../lib/heic-converter.js";
 import { imageSizeLimitError } from "../../lib/image-error.js";
+import { renderSanitizedSvgOrReply } from "../../lib/image-input-prep.js";
 import { multipartFailure } from "../../lib/multipart-parts.js";
 import { normalizeOperationalWriteError } from "../../lib/object-storage.js";
-import { decompressSvgz, isSvgClientError, sanitizeSvg } from "../../lib/svg-sanitize.js";
+import {
+  decompressSvgz,
+  isSvgClientError,
+  sanitizeSvg,
+  svgClientErrorFields,
+} from "../../lib/svg-sanitize.js";
 
 const settingsSchema = z
   .object({
@@ -238,6 +246,7 @@ export function registerColorPalette(app: FastifyInstance) {
           if (fallbackFormat !== "svg") {
             await sharp(fileBuffer).resize(1).raw().toBuffer();
           }
+          noteDecoderFallback(decodeErr, validation.format, request.log);
         } catch (rawProbeErr) {
           const probeErr = asDecoderOutOfMemory(rawProbeErr);
           if (probeErr instanceof DecoderOutOfMemoryError) throw probeErr;
@@ -245,9 +254,7 @@ export function registerColorPalette(app: FastifyInstance) {
           request.log?.warn({ err: decodeErr, toolId: "color-palette" }, "Decode failed");
           return reply.status(422).send({
             error: `Failed to decode ${validation.format.toUpperCase()} file`,
-            details: stripInternalPaths(
-              decodeErr instanceof Error ? decodeErr.message : String(decodeErr),
-            ),
+            details: cliDecodeFailureDetails(decodeErr, rawProbeErr),
           });
         }
       }
@@ -260,10 +267,14 @@ export function registerColorPalette(app: FastifyInstance) {
         if (isSvgClientError(err)) {
           return reply.status(400).send({
             error: err instanceof Error ? err.message : "Invalid SVG",
+            ...svgClientErrorFields(err),
           });
         }
         throw asDecoderOutOfMemory(err);
       }
+      const rendered = await renderSanitizedSvgOrReply(fileBuffer, reply);
+      if (!rendered) return reply;
+      fileBuffer = rendered;
     }
 
     try {

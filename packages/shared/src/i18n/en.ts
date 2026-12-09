@@ -12,6 +12,7 @@ export const en = {
     process: "Process",
     download: "Download",
     cancel: "Cancel",
+    typeToConfirm: 'Type "{text}" to confirm',
     save: "Save",
     delete: "Delete",
     settings: "Settings",
@@ -47,6 +48,17 @@ export const en = {
     privacyPolicy: "Privacy Policy",
     pageNotFound: "Page not found",
     pageNotFoundDescription: "The page you are looking for does not exist or has been moved.",
+  },
+  toolSubmit: {
+    enterWidthOrHeight: "Enter a width or height",
+    enterPercentage: "Enter a scale percentage",
+    percentageTooLarge: "The scale percentage is above the maximum",
+    enterTargetSize: "Enter a target size",
+    enterCropSize: "Enter a crop width and height",
+    enterPageRange: "Enter a page range",
+    invalidDimensions: "Enter a width or height within the allowed range",
+    areaTooLarge: "The width and height cover too many pixels",
+    enterContentAwareSize: "Enter a width or height, or enable square resize",
   },
   feedback: {
     navLabel: "Share feedback",
@@ -174,13 +186,6 @@ export const en = {
     discoverySourceLabel: "How did you hear about us?",
     optionalHint: "(optional)",
     continueLabel: "Continue",
-    analyticsConsentTitle: "Send anonymous usage stats and crash reports?",
-    analyticsConsentBody:
-      "Analytics does not include your files. You can change this later in Settings.",
-    analyticsConsentLearnMore: "See what is sent",
-    analyticsConsentYes: "Send",
-    analyticsConsentNo: "Don't send",
-    analyticsConsentSaveFailed: "Couldn't save your choice. Please try again.",
   },
   categories: {
     // Image
@@ -746,6 +751,10 @@ export const en = {
       description:
         "Optimize images for web with format conversion, quality control, and live preview",
     },
+    "optimize-svg": {
+      name: "Optimize SVG",
+      description: "Minify SVG code with svgo and keep the result as a vector SVG",
+    },
     "strip-metadata": {
       name: "Remove Image Metadata",
       description: "Remove EXIF, GPS, and camera info",
@@ -978,7 +987,7 @@ export const en = {
     },
     "chart-maker": {
       name: "Chart Maker",
-      description: "Create bar, line, or pie charts from CSV or JSON data, up to 100 rows",
+      description: "Create bar, line, or pie charts from CSV or JSON data",
     },
     "convert-video": {
       name: "Convert Video",
@@ -1030,7 +1039,7 @@ export const en = {
     },
     "video-loudnorm": {
       name: "Normalize Video Audio",
-      description: "Normalize video audio volume to broadcast standard",
+      description: "Normalize video audio to -16 LUFS for streaming and podcasts",
     },
     "aspect-pad": {
       name: "Aspect Pad",
@@ -1115,7 +1124,7 @@ export const en = {
     },
     "normalize-audio": {
       name: "Normalize Audio",
-      description: "Even out loudness to broadcast standard levels",
+      description: "Normalize audio to -16 LUFS for streaming and podcasts",
     },
     "fade-audio": {
       name: "Fade Audio",
@@ -1264,7 +1273,7 @@ export const en = {
     },
     "crop-pdf": {
       name: "Crop PDF",
-      description: "Crop all pages with a uniform margin",
+      description: "Crop pages by margins or to a region",
     },
     "resize-pdf-pages": {
       name: "Resize PDF Pages",
@@ -1640,6 +1649,7 @@ export const en = {
       flip: "Flip",
       horizontal: "Horizontal",
       vertical: "Vertical",
+      transparentBackground: "Transparent background",
       resetAllChanges: "Reset all changes",
       submit: "Apply",
       submitBatch: "Apply ({count} files)",
@@ -1672,6 +1682,16 @@ export const en = {
       larger: "{percent}% larger",
       submit: "Process & Download",
       submitBatch: "Process & Download ({count} files)",
+      progressLabel: "Optimizing",
+    },
+    "optimize-svg": {
+      precision: "Decimal Precision",
+      precisionHint: "Decimal places kept in coordinates. Fewer places give a smaller file.",
+      removeMetadata: "Remove comments and metadata",
+      multipass: "Run multiple passes",
+      pretty: "Pretty-print output",
+      submit: "Optimize SVG",
+      submitBatch: "Optimize SVG ({count} files)",
       progressLabel: "Optimizing",
     },
     "strip-metadata": {
@@ -2677,6 +2697,12 @@ export const en = {
       progressLabel: "Adding text overlay",
       download: "Download",
       defaultText: "Your Text Here",
+      previewImage: "Image preview",
+      boxLabel: "Text box. Drag to move it, or use the arrow keys.",
+      dragHint:
+        "Drag the box to place the text. The box is approximate; the download is rendered on the server.",
+      batchPositionHint:
+        "Top and Bottom are applied to each file, so there's no box to drag. Choose Custom to bring it back.",
     },
     compose: {
       processedKb: "Processed: {size} KB",
@@ -3544,7 +3570,7 @@ export const en = {
       windowTooShort: "Keep at least 0.1 seconds between start and end",
       start: "Start",
       end: "End",
-      precise: "Frame-accurate (re-encodes)",
+      precise: "Exact end frame (re-encodes the whole clip)",
       submit: "Trim",
       submitBatch: "Trim ({count} files)",
       progressLabel: "Trimming",
@@ -3616,13 +3642,13 @@ export const en = {
       progressLabel: "Changing speed",
     },
     "reverse-video": {
-      hint: "Limited to clips up to 5 minutes",
+      hint: "Limited to 5 minutes by default",
       submit: "Reverse",
       submitBatch: "Reverse ({count} files)",
       progressLabel: "Reversing",
     },
     "video-loudnorm": {
-      hint: "Normalizes audio to EBU R128 broadcast standard",
+      hint: "Normalizes audio to -16 LUFS for streaming and podcasts",
       submit: "Normalize",
       submitBatch: "Normalize ({count} files)",
       progressLabel: "Normalizing",
@@ -3814,7 +3840,7 @@ export const en = {
       progressLabel: "Adjusting volume",
     },
     "normalize-audio": {
-      hint: "EBU R128 loudness normalization",
+      hint: "Normalizes audio to -16 LUFS for streaming and podcasts",
       submit: "Normalize",
       submitBatch: "Normalize ({count} files)",
       progressLabel: "Normalizing",
@@ -4076,6 +4102,19 @@ export const en = {
     },
     "crop-pdf": {
       margin: "Margin (points)",
+      mode: "Crop by",
+      modeUniform: "Same margin on every edge",
+      modeSides: "Margin per edge",
+      modeRegion: "Region",
+      top: "Top (points)",
+      right: "Right (points)",
+      bottom: "Bottom (points)",
+      left: "Left (points)",
+      x: "From left (points)",
+      y: "From top (points)",
+      width: "Width (points)",
+      height: "Height (points)",
+      regionHint: "Measured from each page's top-left corner. A 4x6 in label is 288 x 432 points.",
       submit: "Crop",
       submitBatch: "Crop ({count} files)",
       progressLabel: "Cropping",
@@ -4225,6 +4264,9 @@ export const en = {
       stripAll: "Remove document metadata",
       stripAllHint:
         "Clears dates, Creator, Producer, custom fields and XMP before writing the fields below. PDF/A files lose conformance.",
+      removeAttachments: "Also remove attached files",
+      removeAttachmentsHint:
+        "Deletes embedded files and file attachment annotations. E-invoices (ZUGFeRD, Factur-X) and PDF/A-3 files lose their attached data.",
       title: "Title",
       author: "Author",
       subject: "Subject",
@@ -4276,6 +4318,9 @@ export const en = {
     },
     "csv-json": {
       pretty: "Pretty print",
+      typed: "Typed values",
+      typedHint:
+        "Write numbers and true/false as JSON numbers and booleans, and empty cells as null. Leading zeros and numbers too large for JavaScript stay as text.",
       submit: "Convert",
       submitBatch: "Convert ({count} files)",
       progressLabel: "Converting",
@@ -4422,6 +4467,7 @@ export const en = {
     nextImage: "Next file",
     imageCounter: "{current} / {total}",
     settingsLabel: "Settings",
+    docsLink: "Docs",
     downloadAllZip: "Download All (ZIP)",
     hideSettings: "Hide Settings",
     imageArea: "Preview area",
@@ -4431,6 +4477,7 @@ export const en = {
     applyAndDownload: "Apply & Download",
     andMore: "and {count} more",
     importFromFiles: "Import from Files",
+    installedReady: "{tool} is ready. Drop a file to start.",
     saveToFiles: "Save to Files",
     savedToFiles: "Saved to Files",
     resultExpired: "This result has expired. Run the tool again.",
@@ -4451,6 +4498,8 @@ export const en = {
       "This server's ffmpeg is missing the {encoder} encoder, so the preview can't be generated. Contact your administrator.",
     previewEngineUnavailable:
       "ffmpeg isn't installed on this server, so the preview can't be generated. Ask your administrator to install ffmpeg or set FFMPEG_PATH.",
+    previewStorageFull:
+      "The server's storage is full, so the preview can't be generated. Contact your administrator to free up space.",
     previewProgressMessages: [
       "Warming up the otter...",
       "Crunching pixels...",
@@ -5143,6 +5192,11 @@ export const en = {
   },
   settings: {
     heading: "Settings",
+    discardTitle: "Discard unsaved changes?",
+    discardBody: "This section has changes you haven't saved.",
+    discardKeepEditing: "Keep editing",
+    discardConfirm: "Discard",
+    discardSave: "Save",
     nav: {
       general: "General",
       systemSettings: "System Settings",
@@ -5166,6 +5220,8 @@ export const en = {
       defaultToolViewDescription: "How tools are displayed on the home page",
       sidebarOption: "Sidebar",
       fullscreenGridOption: "Fullscreen Grid",
+      showSponsorButtonLabel: "Support Button",
+      showSponsorButtonDescription: "Show the support button in the top navigation",
       appVersionLabel: "App Version",
       appVersionDescription: "Current version of SnapOtter",
       saveButton: "Save Settings",
@@ -5187,7 +5243,7 @@ export const en = {
       languageLabel: "Language",
       languageDescription: "Language for the interface",
       loginAttemptLimitLabel: "Login Attempt Limit",
-      loginAttemptLimitDescription: "Max failed login attempts per minute before lockout",
+      loginAttemptLimitDescription: "Max login requests per minute per IP address",
       fileManagementHeading: "File Management",
       maxFileAgeLabel: "Max File Age (hours)",
       maxFileAgeDescription: "How long processed files are kept before automatic cleanup",
@@ -5221,7 +5277,7 @@ export const en = {
     privacy: {
       title: "Privacy",
       description:
-        "Anonymous Product Analytics helps improve SnapOtter. An administrator sets it for the whole instance.",
+        "Anonymous Product Analytics helps improve SnapOtter. It is on by default and set for the whole instance by an administrator.",
       analyticsLabel: "Anonymous Product Analytics",
       analyticsDescription:
         "Share anonymous usage data (which tools run, durations, error codes) and crash reports. No IP address, no account identity. We never collect your file names, file contents, OCR output, image metadata, or document text. Turn this off to stop all of it.",
@@ -5330,7 +5386,10 @@ export const en = {
       createSuccess: "User created successfully",
       createFailed: "Failed to create user",
       userLimitReached: "User limit reached ({max} max)",
-      deleteConfirm: 'Delete user "{username}"? This cannot be undone.',
+      deleteTitle: "Delete user",
+      deleteBody:
+        'Deleting "{username}" removes their files and signs them out of every session. This cannot be undone.',
+      deleteConfirmLabel: "Delete user",
       deleteSuccess: 'User "{username}" deleted',
       deleteFailed: "Failed to delete user",
       editHeading: "Edit {username}",
@@ -5382,7 +5441,9 @@ export const en = {
       duplicateTeamError: "A team with that name already exists",
       renameSuccess: "Team renamed",
       renameFailed: "Failed to rename team",
-      deleteConfirm: 'Delete team "{name}"? Members will be unassigned.',
+      deleteTitle: "Delete team",
+      deleteBody: 'Deleting "{name}" unassigns its members. This cannot be undone.',
+      deleteConfirmLabel: "Delete team",
       deleteSuccess: 'Team "{name}" deleted',
       deleteFailed: "Failed to delete team",
       cannotDeleteDefault: "Cannot delete the default team or a team with members",
@@ -5424,9 +5485,11 @@ export const en = {
       editCancelButton: "Cancel",
       updateSuccess: "Role updated",
       updateFailed: "Failed to update role",
-      deleteConfirm:
-        'Delete role "{name}"? Its {count} user(s) will be moved to the built-in "user" role.',
-      deleteConfirmSimple: 'Delete role "{name}"?',
+      deleteTitle: "Delete role",
+      deleteBody:
+        'Deleting "{name}" moves its {count} users to the built-in "user" role. This cannot be undone.',
+      deleteBodySimple: 'Deleting "{name}" cannot be undone.',
+      deleteConfirmLabel: "Delete role",
       deleteSuccess: 'Role "{name}" deleted',
       deleteFailed: "Failed to delete role",
       emptyState: "No roles found.",
@@ -5453,7 +5516,8 @@ export const en = {
     auditLog: {
       heading: "Audit Log",
       allActionsFilter: "All actions",
-      emptyState: "No audit log entries.",
+      emptyState:
+        "No audit log entries. Entries appear here as people sign in and change settings.",
       loadFailed: "Couldn't load the audit log.",
       tableHeaderTime: "Time",
       tableHeaderUser: "User",
@@ -5516,7 +5580,9 @@ export const en = {
       scopedPrefix: "Scoped:",
       expiresPrefix: "Expires {date}",
       deleteKeyTitle: "Delete key",
-      deleteConfirm: "Delete this API key? Any integrations using it will stop working.",
+      deleteTitle: "Delete API key",
+      deleteBody: 'Deleting "{name}" stops any integration using it. This cannot be undone.',
+      deleteConfirmLabel: "Delete key",
       emptyState: "No API keys yet. Generate one to get started.",
       loadFailed: "Couldn't load your API keys.",
     },
@@ -5542,6 +5608,7 @@ export const en = {
       description: "Manage AI model bundles for advanced file processing.",
       installAll: "Install All",
       diskUsage: "Disk usage: {size}",
+      readyTools: "Ready to try:",
       statusStale: "Couldn't refresh the bundle status. The list below may be out of date.",
       sizeOnDisk: "{size} on disk",
       installed: "Installed",
@@ -5566,9 +5633,13 @@ export const en = {
       resetTitle: "Reset AI Environment",
       resetDescription:
         "Deletes every installed AI feature and downloaded model, then starts fresh. Use this if AI tools are behaving unexpectedly after an update and reinstalling a bundle doesn't fix it.",
+      resetDescriptionPartial:
+        "Deletes every installed AI feature and downloaded model, then starts fresh. This install has no packaged Python base, so the shared Python environment is kept and any stale package inside it survives. Rebuild that environment yourself if it is the problem.",
       resetButton: "Reset",
       resetConfirmMessage:
         "This deletes all installed AI features and models. You'll need to reinstall them from Hugging Face. This can't be undone.",
+      resetConfirmMessagePartial:
+        "This deletes all installed AI features and models. You'll need to reinstall them from Hugging Face. The shared Python environment is kept, so a stale package inside it survives. This can't be undone.",
       resetFailed: "Reset failed: {error}",
       resetVenvKept:
         "The shared Python environment was left in place: this install has no packaged base to rebuild it from. Models, the download cache and the install records were cleared. Recreate that environment yourself if a stale package in it is the problem.",
@@ -5617,6 +5688,10 @@ export const en = {
     password: "Password",
     loginButton: "Login",
     loggingIn: "Logging in...",
+    forgotPassword: "Forgot password?",
+    forgotPasswordHelp:
+      "Ask an admin to reset it in Settings > People. If you're the only admin, run this on the server:",
+    forgotPasswordGuide: "Account recovery guide",
     invalidCredentials: "Invalid username or password",
     connectionError: "Connection error",
     signInWith: "Sign in with {provider}",
@@ -5707,6 +5782,12 @@ export const en = {
     currentPasswordPlaceholder: "Enter current password",
     newPasswordLabel: "New password",
     generateButton: "Generate strong password",
+    generateForMeButton: "Generate a strong password for me",
+    generateHint: "Recommended. Your browser can save it for you.",
+    generatedTitle: "Strong password ready",
+    regenerateButton: "Generate another",
+    generatedHint: "It's filled in below. Copy it somewhere safe, or let your browser save it.",
+    savedConfirm: "I've saved this password somewhere safe",
     newPasswordPlaceholder: "Enter new password",
     confirmPasswordLabel: "Confirm new password",
     confirmPasswordPlaceholder: "Repeat new password",
@@ -5755,6 +5836,7 @@ export const en = {
     templatesLabel: "Templates",
     importButton: "Import",
     noSavedPipelines: "No saved pipelines",
+    browseTemplates: "Browse templates",
     stepCount: "({count} step)",
     stepCountPlural: "({count} steps)",
     exportPipeline: "Export pipeline",
@@ -5821,6 +5903,8 @@ export const en = {
     fileCount: "{count} files",
     fileCountSingular: "{count} file",
     noFilesFound: "No files found",
+    noMatchingFiles: "No matching files",
+    clearSearch: "Clear search",
     loadFailed: "Couldn't load your files.",
     selectFilePrompt: "Select a file to view details",
     openFile: "Open File",
@@ -5845,6 +5929,7 @@ export const en = {
     },
   },
   dropzone: {
+    unsupportedFileNamed: "{ext} files are not supported by this tool",
     unsupportedFileType: "This file type is not supported by this tool",
     urlFetchFailed: "Could not fetch file from URL",
     ariaLabel: "File drop zone",
@@ -5859,6 +5944,8 @@ export const en = {
     addUrlButton: "Add",
     importMultipleUrls: "Import multiple URLs...",
     filesSelected: "{count} files selected",
+    maxFileSize: "Up to {limit} per file",
+    fileTooLarge: "{file} is larger than the {limit} upload limit.",
     dropToAdd: "Drop to add files",
     dropToReplace: "Drop to replace file",
     ignoredWhileRunning: "A run is in progress. Wait for it to finish before adding files.",
@@ -5877,12 +5964,22 @@ export const en = {
     downloadAllZipSize: "Download All (ZIP, {size})",
     downloadFilesZipSize: "Download {count} files (ZIP, {size})",
     downloadTypeSize: "Download {type} ({size})",
+    copyImage: "Copy image",
+    nextSteps: "Next",
+    nextStepsHint: "Continue with the same file",
+    automationPromptTitle: "Keep this sequence?",
+    automationPromptBody:
+      "You chained {count} steps in this session. Save them as an automation you can run again.",
+    automationPromptAccept: "Save as automation",
+    automationPromptDismiss: "Not now",
+    warningsTitle: "Finished with warnings",
   },
   features: {
-    notEnabledTitle: "Feature Not Enabled",
     notEnabledDescription:
       "This feature is not enabled. Ask your administrator to enable it in Settings.",
     requiresDownload: "This feature requires an additional download (~{size})",
+    notInstalledTitle: "{name} isn't installed yet",
+    adminCanInstall: "An administrator can install it from Settings > AI Features.",
     retryButton: "Retry",
     queued: "Queued for installation...",
     enableButton: "Enable {name}",
@@ -5961,36 +6058,42 @@ export const en = {
     versionLabel: "SnapOtter v{version}",
   },
   errors: {
-    networkFailed: "Network error",
+    networkFailed: "Can't reach the server. Check your connection and try again.",
     loadTemplatesFailed: "Failed to load templates",
     memeGenerationFailed: "Meme generation failed",
     loadFilesFailed: "Failed to load files",
-    deleteFailed: "Delete failed",
+    deleteFailed: "Couldn't delete that. Refresh the list and try again.",
     readPdfFailed: "Failed to read PDF",
     conversionFailed: "Conversion failed",
     installFailed: "Failed to start installation",
     uninstallFailed: "Uninstall failed",
     cancelInstallFailed: "Couldn't cancel the install",
-    resetFailed: "Reset failed",
+    resetFailed:
+      "Couldn't reset. Try again, and ask your server admin to check the logs if it keeps failing.",
     codes: {
       ANALYSIS_EXPIRED: "This analysis has expired. Start again.",
       BACKGROUND_REMOVAL_EXPIRED: "This background removal has expired. Start again.",
       BROWSER_CRASHED: "The browser crashed while rendering. Try again.",
-      BROWSER_NOT_AVAILABLE: "The browser this tool needs isn't available right now.",
+      BROWSER_NOT_AVAILABLE:
+        "The browser this tool needs isn't available right now. Try again in a moment, or ask your server admin to check the browser install.",
       DECODED_DATA_NOT_TEXT:
-        "This Base64 decodes to binary data, not text, so it can't be shown here.",
-      DEPENDENCY_VALIDATION_FAILED: "This setting depends on another setting that isn't valid.",
+        "This Base64 decodes to binary data, not text, so it can't be shown here. Check that you pasted Base64 for a text value and try again.",
+      DEPENDENCY_VALIDATION_FAILED:
+        "This setting depends on another setting that isn't valid. Fix the setting it depends on and try again.",
       ENCODED_TEXT_INVALID: "That isn't valid Base64. Check for stray characters or a cut-off end.",
       FEATURE_CPU_UNSUPPORTED:
-        "This feature needs a CPU with AVX support, and this server's CPU doesn't have it.",
+        "This feature needs a CPU with AVX support, and this server's CPU doesn't have it. Use a server with a newer CPU, or pick a different tool.",
       FEATURE_INCOMPATIBLE: "This feature can't run with the current settings.",
-      FST_REQ_FILE_TOO_LARGE: "This file is too large to upload.",
+      FST_REQ_FILE_TOO_LARGE:
+        "This file is too large to upload. Try a smaller file, or ask your server admin to raise the upload limit.",
       IDLE_TIMEOUT: "You were signed out after being idle. Sign in again.",
-      INPUT_MISSING: "A file or setting this step needs is missing.",
-      INVALID_CIDR: "That IP address range isn't valid.",
+      INPUT_MISSING:
+        "A file or setting this step needs is missing. Add the missing file or setting and try again.",
+      INVALID_CIDR: "That IP address range isn't valid. Enter it in CIDR form, like 10.0.0.0/8.",
       INVALID_CODE: "That code isn't valid. Try again.",
       INVALID_PASSWORD: "That password isn't correct.",
-      INVALID_STORED_NAME: "That stored file name isn't valid.",
+      INVALID_STORED_NAME:
+        "That stored file name isn't valid. Refresh the file list and try again.",
       LOGIN_THROTTLED: "Too many sign-in attempts. Wait a few minutes and try again.",
       MFA_ALREADY_ENABLED: "Two-factor sign-in is already on for this account.",
       MFA_ATTEMPTS_EXHAUSTED: "Too many wrong codes. Start the sign-in again.",
@@ -6000,7 +6103,7 @@ export const en = {
       MFA_NOT_ENABLED: "Two-factor sign-in isn't on for this account.",
       MFA_POLICY_UNAVAILABLE: "The two-factor policy couldn't be checked. Try again.",
       MUST_CHANGE_PASSWORD: "You must change your password before continuing.",
-      NOT_ANIMATED: "This file isn't an animated GIF.",
+      NOT_ANIMATED: "This file isn't an animated GIF. Choose an animated GIF and try again.",
       NO_PENDING_ENROLLMENT: "No two-factor setup is in progress. Start it again.",
       OIDC_DISCOVERY_FAILED: "The single sign-on provider couldn't be reached.",
       OIDC_DISCOVERY_TIMEOUT: "The single sign-on provider didn't respond in time.",
@@ -6009,34 +6112,52 @@ export const en = {
       OIDC_ISSUER_SCHEME_MISMATCH: "The single sign-on issuer address doesn't match its scheme.",
       OIDC_NO_PASSWORD: "This account signs in with single sign-on, so it has no password.",
       PASSWORD_CHANGED: "Your password was changed. Sign in again.",
-      READONLY_SETTING: "This setting is read-only.",
+      READONLY_SETTING:
+        "The server manages this setting, so it can't be changed here. Ask your server admin if you need it changed.",
       SELF_DELETE: "You can't delete your own account.",
       SELF_DEMOTE: "You can't remove your own administrator role.",
       SELF_LOCKOUT: "This change would lock you out.",
       SETTING_DECRYPTION_FAILED: "This setting couldn't be read. Enter it again.",
-      STAGED_DISCARD_FAILED: "The staged file couldn't be discarded.",
-      UNKNOWN_ROLE: "That role doesn't exist.",
-      UNKNOWN_SETTING: "That setting doesn't exist.",
-      UNKNOWN_TEAM: "That team doesn't exist.",
+      STAGED_DISCARD_FAILED:
+        "The staged file couldn't be discarded. Refresh the page and try again, and ask your server admin to check the logs if it keeps happening.",
+      UNKNOWN_ROLE: "That role doesn't exist. Pick a role from the list.",
+      UNKNOWN_SETTING: "That setting doesn't exist. Refresh the page and try again.",
+      UNKNOWN_TEAM: "That team doesn't exist. Pick a team from the list.",
       USERNAME_RACE_EXHAUSTED: "That username is taken. Choose another.",
-      USER_LIMIT_REACHED: "This instance has reached its user limit.",
+      USER_LIMIT_REACHED:
+        "This instance has reached its user limit. Ask your server admin to raise the limit.",
       WEBHOOK_DECRYPTION_FAILED: "The webhook secret couldn't be read. Enter it again.",
-      FEATURE_NOT_INSTALLED: "This feature isn't installed yet.",
-      FEATURE_NOT_LICENSED: "This feature needs a license.",
-      ESCALATION_DENIED: "You can't grant more access than you have.",
-      LAST_ADMIN: "At least one administrator must remain.",
-      USER_DISABLED: "This account is disabled.",
+      FEATURE_NOT_INSTALLED:
+        "This feature isn't installed yet. Install it from Settings > AI Features, or ask your server admin to install it.",
+      FEATURE_NOT_LICENSED:
+        "This feature needs a license. Ask your server admin to add a license, then try again.",
+      ESCALATION_DENIED:
+        "You can't grant more access than you have. Ask an admin to make this change for you.",
+      LAST_ADMIN:
+        "At least one administrator must remain. Make another user an admin first, then try again.",
+      USER_DISABLED: "This account is disabled. Ask your server admin to re-enable the account.",
       MFA_EXPIRED: "Your verification expired. Start again.",
-      ENGINE_UNAVAILABLE: "This processing engine isn't available right now.",
-      STORAGE_QUOTA_EXCEEDED: "Storage quota exceeded.",
-      TARGET_SIZE_EXCEEDED: "The result can't reach the target size.",
-      TOO_MANY_FRAMES: "This file has too many frames to process.",
+      ENGINE_UNAVAILABLE:
+        "This processing engine isn't available right now. Try again in a moment, or choose a different tool.",
+      OCR_RUNTIME_UNAVAILABLE:
+        "The OCR runtime isn't available. Install or update the Accurate OCR pack in Settings > AI Features, then try again.",
+      STORAGE_QUOTA_EXCEEDED:
+        "You're out of storage space. Delete some saved files, or ask an admin to raise your quota.",
+      TARGET_SIZE_EXCEEDED:
+        "The result can't reach the target size. Choose a larger target or a lower quality setting.",
+      TOO_MANY_FRAMES:
+        "This file has too many frames to process. Use fewer frames or a shorter animation and try again.",
       FEATURE_INSTALL_BUSY:
         "The install is updating the AI environment and can't be stopped right now. It will finish shortly.",
       MULTI_FRAME_UNSUPPORTED:
         "This tool edits one image at a time. Split the pages or frames into separate images first.",
+      SVG_TOO_LARGE:
+        "This SVG is too large or complex to process. Simplify the SVG or use a smaller one, then try again.",
+      SVG_ENCODING_UNSUPPORTED:
+        "This SVG must be encoded as UTF-8. Save it as UTF-8 and try again.",
       CANCELED: "The operation was canceled.",
-      PAGE_OUT_OF_RANGE: "That page range includes a page this PDF doesn't have.",
+      PAGE_OUT_OF_RANGE:
+        "That page range includes a page this PDF doesn't have. Check the page count and enter a range within it.",
       INVALID_PAGE_RANGE: "That page range isn't valid. Use page numbers like 1-3,5.",
       CANNOT_REMOVE_ALL_PAGES: "You can't remove every page. Keep at least one.",
       NESTING_TOO_DEEP: "This file is nested too deeply to convert.",
@@ -6045,6 +6166,8 @@ export const en = {
       PDF_DAMAGED: "This PDF is damaged. Run it through the Repair PDF tool, then try again.",
       PDF_PASSWORD_PROTECTED:
         "This PDF is password-protected. Unlock it with the Unlock PDF tool, then try again.",
+      SVG_TOO_COMPLEX:
+        "This SVG takes too long to render. Simplify its filters or repeated shapes and try again.",
       IMAGE_TOO_LARGE: "This image is too large to process. Reduce its dimensions and try again.",
       RESULT_TOO_LARGE:
         "The result these settings would produce is too large. Use a smaller image or settings that make a smaller result.",
@@ -6053,13 +6176,14 @@ export const en = {
         "This image can't be read. The file may be damaged or use an encoding this tool doesn't support.",
       INVALID_SETTINGS: "These settings don't work with this file. Check the values and try again.",
       CHART_DATA_INVALID:
-        "Chart Maker couldn't read chart data from this file. Use CSV or JSON with up to 100 rows, each with a label and a number of zero or more.",
+        "Chart Maker couldn't read chart data from this file. Use CSV or JSON where each row has a label and a number of zero or more, and fewer rows if the data set is very large.",
       NO_FACE_DETECTED: "No face was found. Upload a clear, front-facing photo with good lighting.",
       TARGET_SIZE_UNREACHABLE:
         "This file can't be made small enough for the target size. Try a larger target.",
       TOO_MANY_PAGES:
         "This PDF has too many pages to process at once. Choose fewer pages and try again.",
-      METADATA_DAMAGED: "This image's existing metadata is damaged, so it can't be edited safely.",
+      METADATA_DAMAGED:
+        "This image's existing metadata is damaged, so it can't be edited safely. Remove the metadata first, then try again.",
       REMOTE_RESOURCES_DISABLED:
         "This file loads images or styles from the internet, which this server doesn't allow. Embed them in the file and try again.",
       TOO_MANY_PIXELS:
@@ -6069,7 +6193,8 @@ export const en = {
       FONT_UNSUPPORTED:
         "This font can't be converted. It may be damaged, too large, a font collection (.ttc), or a variable font this format can't hold.",
     },
-    generic: "An error occurred",
+    generic:
+      "Something went wrong. Try again, and if it keeps happening, ask your server admin to check the logs.",
     offline: "You're offline",
     reconnecting: "Reconnecting to server...",
     connected: "Connected",
@@ -6080,6 +6205,8 @@ export const en = {
     connectionError: "Connection error",
     fileTooLarge:
       "This file is too large to upload. Try a smaller file, or ask your server admin to raise the upload limit.",
+    fileTooLargeWithLimit:
+      "This file is larger than the {limit} upload limit. Try a smaller file, or ask your server admin to raise the upload limit.",
     featureNotInstalledForTool:
       '{tool} requires the "{feature}" feature. Enable it in Settings → AI Features.',
     featureNotInstalled:
@@ -6129,6 +6256,12 @@ export const en = {
     fileNotFoundInBatch: "File not found in batch results",
     noFilesSelected: "No files selected",
   },
+  commandPalette: {
+    placeholder: "Search tools...",
+    empty: "No tools found",
+    hint: "Type a tool or task to search",
+  },
+
   sidebar: {
     tools: "Tools",
     grid: "Grid",
@@ -6143,6 +6276,10 @@ export const en = {
   toolCard: {
     pin: "Pin",
     unpin: "Unpin",
+    aiStatusNotInstalled: "AI feature not installed",
+    aiStatusQueued: "AI feature queued for installation",
+    aiStatusInstalling: "AI feature installing",
+    needsAdmin: "Needs admin",
   },
   appLayout: {
     mobileNavTools: "Tools",
@@ -6228,9 +6365,15 @@ export const en = {
     notInstalled: "Not installed",
     queued: "Queued for install",
     installing: "Installing",
-    imageNOfTotal: "Image {n} of {total}",
-    processingComplete: "Image processed successfully",
+    fileNOfTotal: "File {n} of {total}",
+    processingComplete: "Processing complete",
     processingFailed: "Processing failed",
+    fileStatusCompleted: "Completed",
+    fileStatusFailed: "Failed",
+    fileStatusProcessing: "Processing",
+    fileStatusWaiting: "Waiting",
+    batchRunComplete: "{completed} of {total} done",
+    batchRunCompleteWithFailures: "{completed} of {total} done, {failed} failed",
     settingsDialog: "Settings",
     helpDialog: "Help",
     navigationMenu: "Navigation",

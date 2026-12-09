@@ -4,8 +4,13 @@ import type { FastifyInstance } from "fastify";
 import sharp, { type Metadata } from "sharp";
 import { z } from "zod";
 import { isAnimated, isMultiPageTiff, runPerFrame } from "../../lib/animated-image.js";
+import { hexColor } from "../../lib/hex-color.js";
 import { asInputErrorIfUndecodable, withImageEncodeContext } from "../../lib/image-error.js";
-import { outputFormatFor, resolveOutputFormat } from "../../lib/output-format.js";
+import {
+  inputOutputFormat,
+  outputFormatFor,
+  resolveOutputFormat,
+} from "../../lib/output-format.js";
 import { createToolRoute } from "../tool-factory.js";
 
 const settingsSchema = z.object({
@@ -13,10 +18,7 @@ const settingsSchema = z.object({
   ratioW: z.number().int().min(1).max(100).default(1),
   ratioH: z.number().int().min(1).max(100).default(1),
   background: z.enum(["color", "transparent", "blur"]).default("color"),
-  color: z
-    .string()
-    .regex(/^#[0-9a-fA-F]{6}$/)
-    .default("#ffffff"),
+  color: hexColor.default("#ffffff"),
   padding: z.number().int().min(0).max(50).default(0),
 });
 
@@ -86,6 +88,7 @@ export function registerImagePad(app: FastifyInstance) {
   createToolRoute(app, {
     toolId: "image-pad",
     settingsSchema,
+    outputFormat: inputOutputFormat,
     // Rejects an oversized canvas at submit time. The same check runs per frame
     // in the job, which also covers pipeline and batch runs that skip this hook.
     preValidate: async ({ inputs, settings }) => {

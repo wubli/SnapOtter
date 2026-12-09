@@ -14,6 +14,7 @@ export const sv: TranslationKeys = {
     process: "Bearbeta",
     download: "Ladda ner",
     cancel: "Avbryt",
+    typeToConfirm: 'Skriv "{text}" för att bekräfta',
     save: "Spara",
     delete: "Radera",
     settings: "Inställningar",
@@ -49,6 +50,17 @@ export const sv: TranslationKeys = {
     privacyPolicy: "Integritetspolicy",
     pageNotFound: "Sidan hittades inte",
     pageNotFoundDescription: "Sidan du letar efter finns inte eller har flyttats.",
+  },
+  toolSubmit: {
+    enterWidthOrHeight: "Ange en bredd eller höjd",
+    enterPercentage: "Ange en skalningsprocent",
+    percentageTooLarge: "Skalningsprocenten överstiger maxvärdet",
+    enterTargetSize: "Ange en målstorlek",
+    enterCropSize: "Ange bredd och höjd för beskärningen",
+    enterPageRange: "Ange ett sidintervall",
+    invalidDimensions: "Ange en bredd eller höjd inom det tillåtna intervallet",
+    areaTooLarge: "Bredden och höjden täcker för många pixlar",
+    enterContentAwareSize: "Ange en bredd eller höjd, eller aktivera kvadratisk storleksändring",
   },
   feedback: {
     navLabel: "Dela feedback",
@@ -179,13 +191,6 @@ export const sv: TranslationKeys = {
     discoverySourceLabel: "Hur hörde du talas om oss?",
     optionalHint: "(valfritt)",
     continueLabel: "Fortsätt",
-    analyticsConsentTitle: "Skicka anonym användningsstatistik och kraschrapporter?",
-    analyticsConsentBody:
-      "Analysdata innehåller inga av dina filer. Du kan ändra valet senare i Inställningar.",
-    analyticsConsentLearnMore: "Se vad som skickas",
-    analyticsConsentYes: "Skicka",
-    analyticsConsentNo: "Skicka inte",
-    analyticsConsentSaveFailed: "Det gick inte att spara ditt val. Försök igen.",
   },
   categories: {
     essentials: "Grundläggande",
@@ -758,6 +763,10 @@ export const sv: TranslationKeys = {
       description:
         "Optimera bilder för webben med formatkonvertering, kvalitetskontroll och förhandsvisning",
     },
+    "optimize-svg": {
+      name: "Optimera SVG",
+      description: "Minifiera SVG-kod med svgo och behåll resultatet som vektor-SVG",
+    },
     "strip-metadata": {
       name: "Ta bort bildmetadata",
       description: "Ta bort EXIF, GPS och kamerainformation",
@@ -1020,8 +1029,7 @@ export const sv: TranslationKeys = {
     },
     "chart-maker": {
       name: "Diagramskapare",
-      description:
-        "Skapa stapel-, linje- eller cirkeldiagram från CSV- eller JSON-data, upp till 100 rader",
+      description: "Skapa stapel-, linje- eller cirkeldiagram från CSV- eller JSON-data",
     },
     "convert-video": {
       name: "Konvertera video",
@@ -1073,7 +1081,7 @@ export const sv: TranslationKeys = {
     },
     "video-loudnorm": {
       name: "Normalisera videons ljud",
-      description: "Normalisera videovolymen till sändningsstandard",
+      description: "Normalisera videons ljud till -16 LUFS för streaming och poddsändningar",
     },
     "aspect-pad": {
       name: "Bildförhållandefyllnad",
@@ -1158,7 +1166,7 @@ export const sv: TranslationKeys = {
     },
     "normalize-audio": {
       name: "Normalisera ljud",
-      description: "Jämna ut ljudnivån till sändningsstandardnivåer",
+      description: "Normalisera ljudet till -16 LUFS för streaming och poddsändningar",
     },
     "fade-audio": {
       name: "Tona ljud",
@@ -1308,7 +1316,7 @@ export const sv: TranslationKeys = {
     },
     "crop-pdf": {
       name: "Beskär PDF",
-      description: "Beskär alla sidor med en enhetlig marginal",
+      description: "Beskär sidor med marginaler eller till ett område",
     },
     "resize-pdf-pages": {
       name: "Ändra storlek på PDF-sidor",
@@ -1692,6 +1700,7 @@ export const sv: TranslationKeys = {
       flip: "Vänd",
       horizontal: "Horisontell",
       vertical: "Vertikal",
+      transparentBackground: "Transparent bakgrund",
       resetAllChanges: "Återställ alla ändringar",
       submit: "Tillämpa",
       submitBatch: "Tillämpa ({count} filer)",
@@ -1724,6 +1733,16 @@ export const sv: TranslationKeys = {
       larger: "{percent}% större",
       submit: "Bearbeta & Ladda ner",
       submitBatch: "Bearbeta & Ladda ner ({count} filer)",
+      progressLabel: "Optimerar",
+    },
+    "optimize-svg": {
+      precision: "Decimalprecision",
+      precisionHint: "Antal decimaler i koordinater. Färre decimaler ger en mindre fil.",
+      removeMetadata: "Ta bort kommentarer och metadata",
+      multipass: "Kör flera omgångar",
+      pretty: "Formatera utdata läsbart",
+      submit: "Optimera SVG",
+      submitBatch: "Optimera SVG ({count} filer)",
       progressLabel: "Optimerar",
     },
     "strip-metadata": {
@@ -2733,6 +2752,12 @@ export const sv: TranslationKeys = {
       progressLabel: "Lägger till textoverlay",
       download: "Ladda ner",
       defaultText: "Din text här",
+      previewImage: "Bildförhandsvisning",
+      boxLabel: "Textruta. Dra för att flytta den eller använd piltangenterna.",
+      dragHint:
+        "Dra rutan för att placera texten. Rutan är ungefärlig; nedladdningen skapas på servern.",
+      batchPositionHint:
+        "Topp och Botten tillämpas på varje fil för sig, så det finns ingen ruta att dra. Välj Anpassad för att få tillbaka den.",
     },
     compose: {
       screen: "Skärm",
@@ -3601,7 +3626,7 @@ export const sv: TranslationKeys = {
       windowTooShort: "Lämna minst 0,1 sekund mellan start och slut",
       start: "Start",
       end: "Slut",
-      precise: "Bildruteexakt (omkodas)",
+      precise: "Exakt slutbildruta (omkodar hela klippet)",
       submit: "Trimma",
       submitBatch: "Trimma ({count} filer)",
       progressLabel: "Trimmar",
@@ -3673,13 +3698,13 @@ export const sv: TranslationKeys = {
       progressLabel: "Ändrar hastighet",
     },
     "reverse-video": {
-      hint: "Begränsat till klipp upp till 5 minuter",
+      hint: "Som standard begränsat till klipp upp till 5 minuter",
       submit: "Reversera",
       submitBatch: "Reversera ({count} filer)",
       progressLabel: "Reverserar",
     },
     "video-loudnorm": {
-      hint: "Normaliserar ljud till EBU R128-sändningsstandard",
+      hint: "Normaliserar ljud till -16 LUFS för streaming och poddsändningar",
       submit: "Normalisera",
       submitBatch: "Normalisera ({count} filer)",
       progressLabel: "Normaliserar",
@@ -3871,7 +3896,7 @@ export const sv: TranslationKeys = {
       progressLabel: "Justerar volym",
     },
     "normalize-audio": {
-      hint: "EBU R128 ljudstyrkenormalisering",
+      hint: "Normaliserar ljud till -16 LUFS för streaming och poddsändningar",
       submit: "Normalisera",
       submitBatch: "Normalisera ({count} filer)",
       progressLabel: "Normaliserar",
@@ -4136,6 +4161,20 @@ export const sv: TranslationKeys = {
     },
     "crop-pdf": {
       margin: "Marginal (punkter)",
+      mode: "Beskär efter",
+      modeUniform: "Samma marginal på alla kanter",
+      modeSides: "Marginal per kant",
+      modeRegion: "Område",
+      top: "Överkant (punkter)",
+      right: "Höger (punkter)",
+      bottom: "Nederkant (punkter)",
+      left: "Vänster (punkter)",
+      x: "Från vänster (punkter)",
+      y: "Från toppen (punkter)",
+      width: "Bredd (punkter)",
+      height: "Höjd (punkter)",
+      regionHint:
+        "Mäts från varje sidas övre vänstra hörn. En etikett på 4x6 tum är 288 x 432 punkter.",
       submit: "Beskär",
       submitBatch: "Beskär ({count} filer)",
       progressLabel: "Beskär",
@@ -4287,6 +4326,9 @@ export const sv: TranslationKeys = {
       stripAll: "Ta bort dokumentets metadata",
       stripAllHint:
         "Rensar datum, Creator, Producer, egna fält och XMP innan fälten nedan skrivs. PDF/A-filer förlorar sin överensstämmelse.",
+      removeAttachments: "Ta även bort bifogade filer",
+      removeAttachmentsHint:
+        "Tar bort inbäddade filer och filbilagekommentarer. E-fakturor (ZUGFeRD, Factur-X) och PDF/A-3-filer förlorar sina bifogade data.",
       title: "Titel",
       author: "Författare",
       subject: "Ämne",
@@ -4338,6 +4380,9 @@ export const sv: TranslationKeys = {
     },
     "csv-json": {
       pretty: "Formaterad utskrift",
+      typed: "Typade värden",
+      typedHint:
+        "Skriver tal och true/false som JSON-tal och booleska värden, och tomma celler som null. Inledande nollor och tal som är för stora för JavaScript blir kvar som text.",
       submit: "Konvertera",
       submitBatch: "Konvertera ({count} filer)",
       progressLabel: "Konverterar",
@@ -4484,6 +4529,7 @@ export const sv: TranslationKeys = {
     nextImage: "Nästa fil",
     imageCounter: "{current} / {total}",
     settingsLabel: "Inställningar",
+    docsLink: "Docs",
     downloadAllZip: "Ladda ner alla (ZIP)",
     hideSettings: "Dölj inställningar",
     imageArea: "Förhandsvisningsområde",
@@ -4493,6 +4539,7 @@ export const sv: TranslationKeys = {
     applyAndDownload: "Tillämpa och ladda ner",
     andMore: "och {count} till",
     importFromFiles: "Importera från Filer",
+    installedReady: "{tool} är redo. Släpp en fil för att börja.",
     saveToFiles: "Spara till Filer",
     savedToFiles: "Sparad till Filer",
     resultExpired: "Resultatet har gått ut. Kör verktyget igen.",
@@ -4513,6 +4560,8 @@ export const sv: TranslationKeys = {
       "Serverns ffmpeg saknar kodaren {encoder}, så förhandsvisningen kan inte skapas. Kontakta din administrator.",
     previewEngineUnavailable:
       "ffmpeg är inte installerat på servern, så förhandsvisningen kan inte skapas. Be din administratör att installera ffmpeg eller ange FFMPEG_PATH.",
+    previewStorageFull:
+      "Serverns lagring är full, så förhandsvisningen kan inte skapas. Be din administratör att frigöra utrymme.",
     previewProgressMessages: [
       "Uttern värmer upp...",
       "Tuggar pixlar...",
@@ -5208,6 +5257,11 @@ export const sv: TranslationKeys = {
   },
   settings: {
     heading: "Inställningar",
+    discardTitle: "Förkasta osparade ändringar?",
+    discardBody: "Det här avsnittet har ändringar som du inte har sparat.",
+    discardKeepEditing: "Fortsätt redigera",
+    discardConfirm: "Förkasta",
+    discardSave: "Spara",
     nav: {
       general: "Allmänt",
       systemSettings: "Systeminställningar",
@@ -5231,6 +5285,8 @@ export const sv: TranslationKeys = {
       defaultToolViewDescription: "Hur verktyg visas på startsidan",
       sidebarOption: "Sidofält",
       fullscreenGridOption: "Helskärm-rutnät",
+      showSponsorButtonLabel: "Stödknapp",
+      showSponsorButtonDescription: "Visa stödknappen i det övre navigeringsfältet",
       appVersionLabel: "Appversion",
       appVersionDescription: "Aktuell version av SnapOtter",
       saveButton: "Spara inställningar",
@@ -5252,7 +5308,7 @@ export const sv: TranslationKeys = {
       languageLabel: "Språk",
       languageDescription: "Språk för gränsnittet",
       loginAttemptLimitLabel: "Inloggningsförsöksgräns",
-      loginAttemptLimitDescription: "Max misslyckade inloggningsförsök per minut före låsning",
+      loginAttemptLimitDescription: "Högsta antal inloggningsförfrågningar per minut och IP",
       fileManagementHeading: "Filhantering",
       maxFileAgeLabel: "Max filålder (timmar)",
       maxFileAgeDescription: "Hur länge bearbetade filer behålls före automatisk rensning",
@@ -5286,7 +5342,7 @@ export const sv: TranslationKeys = {
     privacy: {
       title: "Integritet",
       description:
-        "Anonym produktanalys hjälper till att förbättra SnapOtter. En administratör ställer in den för hela instansen.",
+        "Anonym produktanalys hjälper till att förbättra SnapOtter. Den är på som standard och ställs in för hela instansen av en administratör.",
       analyticsLabel: "Anonym produktanalys",
       analyticsDescription:
         "Dela anonyma användningsdata (vilka verktyg som körs, tidsåtgång, felkoder) och kraschrapporter. Ingen IP-adress, ingen kontoidentitet. Vi samlar aldrig in dina filnamn, filinnehåll, OCR-utdata, bildmetadata eller dokumenttext. Stäng av det här för att stoppa allt.",
@@ -5397,7 +5453,10 @@ export const sv: TranslationKeys = {
       createSuccess: "Användare skapad",
       createFailed: "Kunde inte skapa användare",
       userLimitReached: "Användargräns nådd (max {max})",
-      deleteConfirm: 'Radera användare "{username}"? Detta kan inte ångras.',
+      deleteTitle: "Radera användare",
+      deleteBody:
+        'Att radera "{username}" tar bort användarens filer och loggar ut alla sessioner. Detta kan inte ångras.',
+      deleteConfirmLabel: "Radera användare",
       deleteSuccess: 'Användare "{username}" raderad',
       deleteFailed: "Kunde inte radera användare",
       editHeading: "Redigera {username}",
@@ -5450,7 +5509,9 @@ export const sv: TranslationKeys = {
       duplicateTeamError: "Ett team med det namnet finns redan",
       renameSuccess: "Team omdöpt",
       renameFailed: "Kunde inte byta namn på team",
-      deleteConfirm: 'Radera team "{name}"? Medlemmar kopplas bort.',
+      deleteTitle: "Radera team",
+      deleteBody: 'Att radera "{name}" kopplar bort medlemmarna. Detta kan inte ångras.',
+      deleteConfirmLabel: "Radera team",
       deleteSuccess: 'Team "{name}" raderat',
       deleteFailed: "Kunde inte radera team",
       cannotDeleteDefault: "Standardteamet eller ett team med medlemmar kan inte raderas",
@@ -5492,9 +5553,11 @@ export const sv: TranslationKeys = {
       editCancelButton: "Avbryt",
       updateSuccess: "Roll uppdaterad",
       updateFailed: "Kunde inte uppdatera roll",
-      deleteConfirm:
-        'Radera roll "{name}"? Dess {count} användare flyttas till den inbyggda rollen "user".',
-      deleteConfirmSimple: 'Radera roll "{name}"?',
+      deleteTitle: "Radera roll",
+      deleteBody:
+        'Att radera "{name}" flyttar dess {count} användare till den inbyggda rollen "user". Detta kan inte ångras.',
+      deleteBodySimple: 'Att radera "{name}" kan inte ångras.',
+      deleteConfirmLabel: "Radera roll",
       deleteSuccess: 'Roll "{name}" raderad',
       deleteFailed: "Kunde inte radera roll",
       emptyState: "Inga roller hittades.",
@@ -5521,7 +5584,8 @@ export const sv: TranslationKeys = {
     auditLog: {
       heading: "Granskningslogg",
       allActionsFilter: "Alla åtgärder",
-      emptyState: "Inga granskningsloggposter.",
+      emptyState:
+        "Inga granskningsloggposter. Poster visas här när personer loggar in och ändrar inställningar.",
       loadFailed: "Kunde inte läsa in granskningsloggen.",
       tableHeaderTime: "Tid",
       tableHeaderUser: "Användare",
@@ -5584,7 +5648,10 @@ export const sv: TranslationKeys = {
       scopedPrefix: "Avgränsad:",
       expiresPrefix: "Går ut {date}",
       deleteKeyTitle: "Radera nyckel",
-      deleteConfirm: "Radera denna API-nyckel? Integrationer som använder den slutar fungera.",
+      deleteTitle: "Radera API-nyckel",
+      deleteBody:
+        'Att radera "{name}" stoppar alla integrationer som använder den. Detta kan inte ångras.',
+      deleteConfirmLabel: "Radera nyckel",
       emptyState: "Inga API-nycklar än. Generera en för att börja.",
       loadFailed: "Kunde inte läsa in API-nycklar.",
     },
@@ -5631,6 +5698,7 @@ export const sv: TranslationKeys = {
       description: "Hantera AI-modellpaket för avancerad filbehandling.",
       installAll: "Installera alla",
       diskUsage: "Diskanvändning: {size}",
+      readyTools: "Redo att prova:",
       statusStale: "Det gick inte att uppdatera paketstatusen. Listan nedan kan vara inaktuell.",
       sizeOnDisk: "{size} på disk",
       installed: "Installerad",
@@ -5656,9 +5724,13 @@ export const sv: TranslationKeys = {
       resetTitle: "Återställ AI-miljö",
       resetDescription:
         "Tar bort alla installerade AI-funktioner och nedladdade modeller, och börjar sedan om från grunden. Använd det här om AI-verktyg beter sig oväntat efter en uppdatering och det inte hjälper att installera om ett paket.",
+      resetDescriptionPartial:
+        "Tar bort alla installerade AI-funktioner och nedladdade modeller, och börjar sedan om från grunden. Den här installationen har ingen medföljande Python-bas, så den delade Python-miljön behålls och ett föråldrat paket i den överlever. Skapa om miljön själv om det är problemet.",
       resetButton: "Återställ",
       resetConfirmMessage:
         "Detta tar bort alla installerade AI-funktioner och modeller. Du måste installera om dem från Hugging Face. Det går inte att ångra.",
+      resetConfirmMessagePartial:
+        "Detta tar bort alla installerade AI-funktioner och modeller. Du måste installera om dem från Hugging Face. Den delade Python-miljön behålls, så ett föråldrat paket i den överlever. Det går inte att ångra.",
       resetFailed: "Återställning misslyckades: {error}",
       resetVenvKept:
         "Den delade Python-miljön lämnades orörd: den här installationen har ingen medföljande bas att bygga om den från. Modeller, nedladdningscachen och installationsposterna rensades. Skapa om miljön själv om ett föråldrat paket i den är problemet.",
@@ -5690,6 +5762,10 @@ export const sv: TranslationKeys = {
     password: "Lösenord",
     loginButton: "Logga in",
     loggingIn: "Loggar in...",
+    forgotPassword: "Glömt lösenordet?",
+    forgotPasswordHelp:
+      "Be en administratör återställa det under Inställningar > Personer. Om du är den enda administratören kör du detta på servern:",
+    forgotPasswordGuide: "Guide för kontoåterställning",
     invalidCredentials: "Ogiltigt användarnamn eller lösenord",
     connectionError: "Anslutningsfel",
     signInWith: "Logga in med {provider}",
@@ -5781,6 +5857,13 @@ export const sv: TranslationKeys = {
     currentPasswordPlaceholder: "Ange nuvarande lösenord",
     newPasswordLabel: "Nytt lösenord",
     generateButton: "Generera starkt lösenord",
+    generateForMeButton: "Generera ett starkt lösenord åt mig",
+    generateHint: "Rekommenderas. Webbläsaren kan spara det åt dig.",
+    generatedTitle: "Starkt lösenord klart",
+    regenerateButton: "Generera ett nytt",
+    generatedHint:
+      "Det är ifyllt nedan. Kopiera det till en säker plats eller låt webbläsaren spara det.",
+    savedConfirm: "Jag har sparat lösenordet på ett säkert ställe",
     newPasswordPlaceholder: "Ange nytt lösenord",
     confirmPasswordLabel: "Bekräfta nytt lösenord",
     confirmPasswordPlaceholder: "Upprepa nytt lösenord",
@@ -5829,6 +5912,7 @@ export const sv: TranslationKeys = {
     templatesLabel: "Mallar",
     importButton: "Importera",
     noSavedPipelines: "Inga sparade pipelines",
+    browseTemplates: "Bläddra bland mallar",
     stepCount: "({count} steg)",
     stepCountPlural: "({count} steg)",
     exportPipeline: "Exportera pipeline",
@@ -5895,6 +5979,8 @@ export const sv: TranslationKeys = {
     fileCount: "{count} filer",
     fileCountSingular: "{count} fil",
     noFilesFound: "Inga filer hittades",
+    noMatchingFiles: "Inga matchande filer",
+    clearSearch: "Rensa sökning",
     loadFailed: "Kunde inte läsa in dina filer.",
     selectFilePrompt: "Välj en fil för att visa detaljer",
     openFile: "Öppna fil",
@@ -5919,6 +6005,7 @@ export const sv: TranslationKeys = {
     },
   },
   dropzone: {
+    unsupportedFileNamed: "{ext}-filer stöds inte av det här verktyget",
     unsupportedFileType: "Denna filtyp stöds inte av detta verktyg",
     urlFetchFailed: "Kunde inte hämta fil från URL",
     ariaLabel: "Filsläppzon",
@@ -5933,6 +6020,8 @@ export const sv: TranslationKeys = {
     addUrlButton: "Lägg till",
     importMultipleUrls: "Importera flera URL:er...",
     filesSelected: "{count} filer valda",
+    maxFileSize: "Upp till {limit} per fil",
+    fileTooLarge: "{file} är större än uppladdningsgränsen på {limit}.",
     dropToAdd: "Släpp för att lägga till filer",
     dropToReplace: "Släpp för att ersätta fil",
     ignoredWhileRunning: "En körning pågår. Vänta tills den är klar innan du lägger till filer.",
@@ -5951,12 +6040,22 @@ export const sv: TranslationKeys = {
     downloadAllZipSize: "Ladda ner alla (ZIP, {size})",
     downloadFilesZipSize: "Ladda ner {count} filer (ZIP, {size})",
     downloadTypeSize: "Ladda ner {type} ({size})",
+    copyImage: "Kopiera bild",
+    nextSteps: "Nästa",
+    nextStepsHint: "Fortsätt med samma fil",
+    automationPromptTitle: "Spara den här sekvensen?",
+    automationPromptBody:
+      "Du kedjade ihop {count} steg i den här sessionen. Spara dem som en automatisering du kan köra igen.",
+    automationPromptAccept: "Spara som automatisering",
+    automationPromptDismiss: "Inte nu",
+    warningsTitle: "Klart med varningar",
   },
   features: {
-    notEnabledTitle: "Funktionen inte aktiverad",
     notEnabledDescription:
       "Denna funktion är inte aktiverad. Be din administrator att aktivera den i Inställningar.",
     requiresDownload: "Denna funktion kräver en extra nedladdning (~{size})",
+    notInstalledTitle: "{name} är inte installerad än",
+    adminCanInstall: "En administratör kan installera den under Inställningar > AI-funktioner.",
     retryButton: "Försök igen",
     queued: "I kö för installation...",
     enableButton: "Aktivera {name}",
@@ -6035,17 +6134,18 @@ export const sv: TranslationKeys = {
     versionLabel: "SnapOtter v{version}",
   },
   errors: {
-    networkFailed: "Nätverksfel",
+    networkFailed: "Det går inte att nå servern. Kontrollera anslutningen och försök igen.",
     loadTemplatesFailed: "Det gick inte att läsa in mallarna",
     memeGenerationFailed: "Det gick inte att skapa memet",
     loadFilesFailed: "Det gick inte att läsa in filerna",
-    deleteFailed: "Det gick inte att ta bort",
+    deleteFailed: "Det gick inte att ta bort. Uppdatera listan och försök igen.",
     readPdfFailed: "Det gick inte att läsa PDF-filen",
     conversionFailed: "Konverteringen misslyckades",
     installFailed: "Det gick inte att starta installationen",
     uninstallFailed: "Avinstallationen misslyckades",
     cancelInstallFailed: "Det gick inte att avbryta installationen",
-    resetFailed: "Återställningen misslyckades",
+    resetFailed:
+      "Det gick inte att återställa. Försök igen och be serveradministratören kontrollera loggarna om det fortsätter att misslyckas.",
     codes: {
       MFA_ENROLLMENT_REQUIRED:
         "Din administratör kräver tvåfaktorsinloggning. Konfigurera den för att fortsätta.",
@@ -6053,23 +6153,27 @@ export const sv: TranslationKeys = {
       BACKGROUND_REMOVAL_EXPIRED: "Den här bakgrundsborttagningen har gått ut. Börja om.",
       BROWSER_CRASHED: "Webbläsaren kraschade under renderingen. Försök igen.",
       BROWSER_NOT_AVAILABLE:
-        "Webbläsaren som det här verktyget behöver är inte tillgänglig just nu.",
+        "Webbläsaren som det här verktyget behöver är inte tillgänglig just nu. Försök igen om en stund, eller be serveradministratören att kontrollera webbläsarinstallationen.",
       DECODED_DATA_NOT_TEXT:
-        "Den här Base64-texten innehåller binärdata, inte text, så den kan inte visas här.",
+        "Den här Base64-texten innehåller binärdata, inte text, så den kan inte visas här. Kontrollera att du klistrade in Base64 för ett textvärde och försök igen.",
       DEPENDENCY_VALIDATION_FAILED:
-        "Den här inställningen beror på en annan inställning som inte är giltig.",
+        "Den här inställningen beror på en annan inställning som inte är giltig. Rätta inställningen som den beror på och försök igen.",
       ENCODED_TEXT_INVALID:
         "Det är inte giltig Base64. Leta efter lösa tecken eller ett avklippt slut.",
       FEATURE_CPU_UNSUPPORTED:
-        "Den här funktionen kräver en processor med AVX-stöd, och den här serverns processor saknar det.",
+        "Den här funktionen kräver en processor med AVX-stöd, och den här serverns processor saknar det. Använd en server med en nyare CPU eller välj ett annat verktyg.",
       FEATURE_INCOMPATIBLE: "Den här funktionen kan inte köras med de nuvarande inställningarna.",
-      FST_REQ_FILE_TOO_LARGE: "Filen är för stor för att laddas upp.",
+      FST_REQ_FILE_TOO_LARGE:
+        "Filen är för stor för att laddas upp. Prova en mindre fil eller be serveradministratören höja uppladdningsgränsen.",
       IDLE_TIMEOUT: "Du loggades ut efter att ha varit inaktiv. Logga in igen.",
-      INPUT_MISSING: "En fil eller inställning som det här steget behöver saknas.",
-      INVALID_CIDR: "Det IP-adressintervallet är inte giltigt.",
+      INPUT_MISSING:
+        "En fil eller inställning som det här steget behöver saknas. Lägg till filen eller inställningen som saknas och försök igen.",
+      INVALID_CIDR:
+        "Det IP-adressintervallet är inte giltigt. Ange den i CIDR-form, till exempel 10.0.0.0/8.",
       INVALID_CODE: "Den koden är inte giltig. Försök igen.",
       INVALID_PASSWORD: "Det lösenordet är inte korrekt.",
-      INVALID_STORED_NAME: "Det lagrade filnamnet är inte giltigt.",
+      INVALID_STORED_NAME:
+        "Det lagrade filnamnet är inte giltigt. Uppdatera fillistan och försök igen.",
       LOGIN_THROTTLED: "För många inloggningsförsök. Vänta några minuter och försök igen.",
       MFA_ALREADY_ENABLED: "Tvåfaktorsinloggning är redan aktiverad för det här kontot.",
       MFA_ATTEMPTS_EXHAUSTED: "För många felaktiga koder. Starta inloggningen igen.",
@@ -6078,7 +6182,7 @@ export const sv: TranslationKeys = {
       MFA_POLICY_UNAVAILABLE:
         "Policyn för tvåfaktorsinloggning kunde inte kontrolleras. Försök igen.",
       MUST_CHANGE_PASSWORD: "Du måste byta lösenord innan du fortsätter.",
-      NOT_ANIMATED: "Den här filen är inte en animerad GIF.",
+      NOT_ANIMATED: "Den här filen är inte en animerad GIF. Välj en animerad GIF och försök igen.",
       NO_PENDING_ENROLLMENT: "Ingen konfiguration av tvåfaktorsinloggning pågår. Starta den igen.",
       OIDC_DISCOVERY_FAILED: "Det gick inte att nå leverantören för enkel inloggning.",
       OIDC_DISCOVERY_TIMEOUT: "Leverantören för enkel inloggning svarade inte i tid.",
@@ -6089,34 +6193,53 @@ export const sv: TranslationKeys = {
       OIDC_NO_PASSWORD:
         "Det här kontot loggar in med enkel inloggning och har därför inget lösenord.",
       PASSWORD_CHANGED: "Ditt lösenord har ändrats. Logga in igen.",
-      READONLY_SETTING: "Den här inställningen är skrivskyddad.",
+      READONLY_SETTING:
+        "Den här inställningen hanteras av servern och kan inte ändras här. Be serveradministratören ändra den om du behöver det.",
       SELF_DELETE: "Du kan inte radera ditt eget konto.",
       SELF_DEMOTE: "Du kan inte ta bort din egen administratörsroll.",
       SELF_LOCKOUT: "Den här ändringen skulle låsa ute dig.",
       SETTING_DECRYPTION_FAILED: "Den här inställningen kunde inte läsas. Ange den igen.",
-      STAGED_DISCARD_FAILED: "Den mellanlagrade filen kunde inte kasseras.",
-      UNKNOWN_ROLE: "Den rollen finns inte.",
-      UNKNOWN_SETTING: "Den inställningen finns inte.",
-      UNKNOWN_TEAM: "Det teamet finns inte.",
+      STAGED_DISCARD_FAILED:
+        "Den mellanlagrade filen kunde inte kasseras. Uppdatera sidan och försök igen; be serveradministratören att granska loggarna om det fortsätter att misslyckas.",
+      UNKNOWN_ROLE: "Den rollen finns inte. Välj en roll i listan.",
+      UNKNOWN_SETTING: "Den inställningen finns inte. Uppdatera sidan och försök igen.",
+      UNKNOWN_TEAM: "Det teamet finns inte. Välj ett team i listan.",
       USERNAME_RACE_EXHAUSTED: "Det användarnamnet är upptaget. Välj ett annat.",
-      USER_LIMIT_REACHED: "Den här instansen har nått sin användargräns.",
+      USER_LIMIT_REACHED:
+        "Den här instansen har nått sin användargräns. Be serveradministratören att höja gränsen.",
       WEBHOOK_DECRYPTION_FAILED: "Webhook-hemligheten kunde inte läsas. Ange den igen.",
-      FEATURE_NOT_INSTALLED: "Den här funktionen är inte installerad än.",
-      FEATURE_NOT_LICENSED: "Den här funktionen kräver en licens.",
-      ESCALATION_DENIED: "Du kan inte ge mer åtkomst än du själv har.",
-      LAST_ADMIN: "Minst en administratör måste finnas kvar.",
-      USER_DISABLED: "Det här kontot är inaktiverat.",
+      FEATURE_NOT_INSTALLED:
+        "Den här funktionen är inte installerad än. Installera den under Inställningar > AI-funktioner, eller be serveradministratören att installera den.",
+      FEATURE_NOT_LICENSED:
+        "Den här funktionen kräver en licens. Be serveradministratören att lägga till en licens och försök igen.",
+      ESCALATION_DENIED:
+        "Du kan inte ge mer åtkomst än du själv har. Be en administratör att göra den här ändringen åt dig.",
+      LAST_ADMIN:
+        "Minst en administratör måste finnas kvar. Gör först en annan användare till administratör och försök igen.",
+      USER_DISABLED:
+        "Det här kontot är inaktiverat. Be serveradministratören att aktivera kontot igen.",
       MFA_EXPIRED: "Din verifiering har gått ut. Börja om.",
-      ENGINE_UNAVAILABLE: "Den här bearbetningsmotorn är inte tillgänglig just nu.",
-      STORAGE_QUOTA_EXCEEDED: "Lagringskvoten har överskridits.",
-      TARGET_SIZE_EXCEEDED: "Resultatet kan inte nå målstorleken.",
-      TOO_MANY_FRAMES: "Den här filen har för många bildrutor för att bearbetas.",
+      ENGINE_UNAVAILABLE:
+        "Den här bearbetningsmotorn är inte tillgänglig just nu. Försök igen om en stund, eller välj ett annat verktyg.",
+      OCR_RUNTIME_UNAVAILABLE:
+        "OCR-körtiden är inte tillgänglig. Installera eller uppdatera Accurate OCR-paketet under Inställningar > AI-funktioner och försök igen.",
+      STORAGE_QUOTA_EXCEEDED:
+        "Lagringsutrymmet är fullt. Ta bort några sparade filer eller be en administratör höja din kvot.",
+      TARGET_SIZE_EXCEEDED:
+        "Resultatet kan inte nå målstorleken. Välj en större målstorlek eller en lägre kvalitet.",
+      TOO_MANY_FRAMES:
+        "Den här filen har för många bildrutor för att bearbetas. Använd färre bildrutor eller en kortare animation och försök igen.",
       FEATURE_INSTALL_BUSY:
         "Installationen uppdaterar AI-miljön och kan inte stoppas just nu. Den blir klar snart.",
       MULTI_FRAME_UNSUPPORTED:
         "Det här verktyget redigerar en bild åt gången. Dela först upp sidorna eller bildrutorna i separata bilder.",
+      SVG_TOO_LARGE:
+        "Den här SVG-filen är för stor eller komplex för att bearbetas. Förenkla SVG-filen eller använd en mindre och försök igen.",
+      SVG_ENCODING_UNSUPPORTED:
+        "Den här SVG-filen måste vara kodad som UTF-8. Spara den som UTF-8 och försök igen.",
       CANCELED: "Åtgärden avbröts.",
-      PAGE_OUT_OF_RANGE: "Sidintervallet innehåller en sida som den här PDF-filen inte har.",
+      PAGE_OUT_OF_RANGE:
+        "Sidintervallet innehåller en sida som den här PDF-filen inte har. Kontrollera sidantalet och ange ett intervall inom det.",
       INVALID_PAGE_RANGE: "Sidintervallet är ogiltigt. Använd sidnummer som 1-3,5.",
       CANNOT_REMOVE_ALL_PAGES: "Du kan inte ta bort alla sidor. Behåll minst en.",
       NESTING_TOO_DEEP: "Den här filen är för djupt nästlad för att konverteras.",
@@ -6126,6 +6249,8 @@ export const sv: TranslationKeys = {
         "Den här PDF-filen är skadad. Kör den genom verktyget Reparera PDF och försök sedan igen.",
       PDF_PASSWORD_PROTECTED:
         "Den här PDF-filen är lösenordsskyddad. Lås upp den med verktyget Lås upp PDF och försök sedan igen.",
+      SVG_TOO_COMPLEX:
+        "Den här SVG-filen tar för lång tid att rendera. Förenkla dess filter eller upprepade former och försök igen.",
       IMAGE_TOO_LARGE:
         "Bilden är för stor för att bearbetas. Minska dess dimensioner och försök igen.",
       RESULT_TOO_LARGE:
@@ -6136,7 +6261,7 @@ export const sv: TranslationKeys = {
       INVALID_SETTINGS:
         "De här inställningarna fungerar inte med den här filen. Kontrollera värdena och försök igen.",
       CHART_DATA_INVALID:
-        "Diagramskaparen kunde inte läsa diagramdata från filen. Använd CSV eller JSON med högst 100 rader, var och en med en etikett och ett tal som är noll eller större.",
+        "Diagramskaparen kunde inte läsa diagramdata från filen. Använd CSV eller JSON där varje rad har en etikett och ett tal som är noll eller större, och använd färre rader om datamängden är mycket stor.",
       NO_FACE_DETECTED:
         "Inget ansikte hittades. Ladda upp ett skarpt foto taget rakt framifrån i bra ljus.",
       TARGET_SIZE_UNREACHABLE:
@@ -6144,7 +6269,7 @@ export const sv: TranslationKeys = {
       TOO_MANY_PAGES:
         "Den här PDF-filen har för många sidor för att bearbetas på en gång. Välj färre sidor och försök igen.",
       METADATA_DAMAGED:
-        "Bildens befintliga metadata är skadade, så de kan inte redigeras på ett säkert sätt.",
+        "Bildens befintliga metadata är skadade, så de kan inte redigeras på ett säkert sätt. Ta bort metadata först och försök igen.",
       REMOTE_RESOURCES_DISABLED:
         "Filen laddar bilder eller stilar från internet, vilket den här servern inte tillåter. Bädda in dem i filen och försök igen.",
       TOO_MANY_PIXELS:
@@ -6154,7 +6279,8 @@ export const sv: TranslationKeys = {
       FONT_UNSUPPORTED:
         "Det här typsnittet kan inte konverteras. Det kan vara skadat, för stort, en typsnittssamling (.ttc) eller ett variabelt typsnitt som det här formatet inte stöder.",
     },
-    generic: "Ett fel uppstod",
+    generic:
+      "Något gick fel. Försök igen och be serveradministratören kontrollera loggarna om det fortsätter att hända.",
     offline: "Du är offline",
     reconnecting: "Återansluter till servern...",
     connected: "Ansluten",
@@ -6165,6 +6291,8 @@ export const sv: TranslationKeys = {
     connectionError: "Anslutningsfel",
     fileTooLarge:
       "Den här filen är för stor för att laddas upp. Prova en mindre fil eller be serveradministratören att höja uppladdningsgränsen.",
+    fileTooLargeWithLimit:
+      "Den här filen är större än uppladdningsgränsen på {limit}. Prova en mindre fil eller be serveradministratören att höja uppladdningsgränsen.",
     featureNotInstalledForTool:
       '{tool} kräver funktionen "{feature}". Aktivera den under Inställningar → AI-funktioner.',
     featureNotInstalled:
@@ -6214,6 +6342,12 @@ export const sv: TranslationKeys = {
     fileNotFoundInBatch: "Filen hittades inte i satsresultaten",
     noFilesSelected: "Inga filer valda",
   },
+  commandPalette: {
+    placeholder: "Sök verktyg...",
+    empty: "Inga verktyg hittades",
+    hint: "Skriv ett verktyg eller en uppgift för att söka",
+  },
+
   sidebar: {
     sponsor: "Stöd oss",
     tools: "Verktyg",
@@ -6228,6 +6362,10 @@ export const sv: TranslationKeys = {
   toolCard: {
     pin: "Fäst",
     unpin: "Ta bort",
+    aiStatusNotInstalled: "AI-funktionen är inte installerad",
+    aiStatusQueued: "AI-funktionen väntar på installation",
+    aiStatusInstalling: "AI-funktionen installeras",
+    needsAdmin: "Admin krävs",
   },
   appLayout: {
     mobileNavTools: "Verktyg",
@@ -6314,8 +6452,14 @@ export const sv: TranslationKeys = {
     notInstalled: "Ej installerad",
     queued: "Köad för installation",
     installing: "Installerar",
-    imageNOfTotal: "Bild {n} av {total}",
-    processingComplete: "Bilden har bearbetats",
+    fileNOfTotal: "Fil {n} av {total}",
+    processingComplete: "Bearbetningen är klar",
+    fileStatusCompleted: "Klar",
+    fileStatusFailed: "Misslyckades",
+    fileStatusProcessing: "Bearbetar",
+    fileStatusWaiting: "Väntar",
+    batchRunComplete: "{completed} av {total} klara",
+    batchRunCompleteWithFailures: "{completed} av {total} klara, {failed} misslyckades",
     processingFailed: "Bearbetningen misslyckades",
     settingsDialog: "Inställningar",
     helpDialog: "Hjälp",

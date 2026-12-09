@@ -17,7 +17,9 @@ import {
   FEATURE_BUNDLES,
   hasServerErrorStatus,
   isSafeMessageError,
+  isToolInputError,
   TOOLS,
+  toolInputErrorCode,
   toolSection,
 } from "@snapotter/shared";
 import type { FlowJob } from "bullmq";
@@ -43,7 +45,9 @@ import {
   type ToolJobResult,
 } from "../jobs/types.js";
 import { autoOrient } from "../lib/auto-orient.js";
+import { type BatchFileError, compactFileErrors } from "../lib/batch-file-errors.js";
 import { type BatchFileNotes, compactFileNotes } from "../lib/batch-file-notes.js";
+import { clientDisconnectSignal } from "../lib/client-disconnect-signal.js";
 import { getSecurityHeaders } from "../lib/csp.js";
 import {
   type BatchFault,
@@ -66,6 +70,7 @@ import {
   decodeToSharpCompat,
   isDecoderUnavailable,
   needsCliDecode,
+  noteDecoderFallback,
 } from "../lib/format-decoders.js";
 import { decodeHeic } from "../lib/heic-converter.js";
 import { formatLimit, multipartFailure } from "../lib/multipart-parts.js";
@@ -76,7 +81,7 @@ import {
   putObject,
   workspaceHeadroomBytes,
 } from "../lib/object-storage.js";
-import { resolveOcrIngressSettings } from "../lib/ocr-capability.js";
+import { ocrIngressStatus, resolveOcrIngressSettings } from "../lib/ocr-capability.js";
 import { prepareOcrIngressImage } from "../lib/ocr-image-input.js";
 import {
   ocrUploadErrorMessage,
@@ -84,24 +89,36 @@ import {
   resolveOcrUploadLimits,
 } from "../lib/ocr-limits.js";
 import {
+  assertOcrPdfPageSelection,
   configuredUploadLimit,
+  ocrPdfPagesSetting,
   type SpooledMultipartFile,
   spoolMultipartFile,
   storeValidatedOcrPdf,
 } from "../lib/ocr-pdf-ingress.js";
 import { isUniqueViolation } from "../lib/pg-errors.js";
 import { resolveCanonicalToolId, resolveToolPool } from "../lib/pool.js";
+import { rateLimitMax } from "../lib/rate-limit-max.js";
 import { withRouteScratch } from "../lib/route-scratch.js";
 import { settledFailureResponse } from "../lib/settled-failure.js";
 import { toStorableJson } from "../lib/storable-json.js";
-import { decompressSvgz, isSvgClientError, sanitizeSvg } from "../lib/svg-sanitize.js";
+import {
+  decompressSvgz,
+  isSvgClientError,
+  sanitizeSvg,
+  svgClientErrorFields,
+} from "../lib/svg-sanitize.js";
 import { InputValidationError } from "../modality/contract.js";
-import { engineUnavailable } from "../modality/image-input.js";
+import {
+  engineUnavailable,
+  rasterizeSvgInput,
+  replaceExtWithPng,
+} from "../modality/image-input.js";
 import { inputHandlerForInput } from "../modality/input-handler.js";
 import { requireToolAccess } from "../permissions.js";
 import { buildAsyncAcceptedPayload } from "./async-response.js";
 import { failBatchJob, updateJobProgress } from "./progress.js";
-import { getToolConfig } from "./tool-factory.js";
+import { getToolConfig, orientOutputFormat } from "./tool-factory.js";
 
 const formatMb = (bytes: number): string => `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 
@@ -131,7 +148,11 @@ async function readSpooledFile(file: SpooledMultipartFile): Promise<Buffer> {
 export async function registerBatchRoutes(app: FastifyInstance): Promise<void> {
   app.post(
     "/api/v1/tools/:section/:toolId/batch",
-    { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } },
+    {
+      config: {
+        rateLimit: { max: rateLimitMax(env.BATCH_RATE_LIMIT_PER_MIN), timeWindow: "1 minute" },
+      },
+    },
     async (
       request: FastifyRequest<{ Params: { section: string; toolId: string } }>,
       reply: FastifyReply,
@@ -181,8 +202,7 @@ export async function registerBatchRoutes(app: FastifyInstance): Promise<void> {
       }
 
       return withRouteScratch("batch", async (scratchDir) => {
-        const ingressAbort = new AbortController();
-        const abortIngress = () => ingressAbort.abort();
+        const ingressSignal = clientDisconnectSignal(reply);
         // Every key stored for this batch until the flow is enqueued. An
         // ingress failure after some files were stored (the workspace cap
         // tripping on a later file) must not leave them behind: they are
@@ -198,12 +218,11 @@ export async function registerBatchRoutes(app: FastifyInstance): Promise<void> {
           childIds: string[];
           preFailures: Array<{ filename: string; error: string }>;
         } | null = null;
-        request.raw.once("aborted", abortIngress);
-        if (request.raw.aborted) ingressAbort.abort();
         try {
           // Parse multipart: spool all files to scratch and collect the settings field
           const files: SpooledMultipartFile[] = [];
           let settingsRaw: string | null = null;
+          let settingsSentAsFile = false;
           let clientJobId: string | null = null;
           let clientJobIdRaw: string | null = null;
           const ocrUploadLimits =
@@ -223,6 +242,13 @@ export async function registerBatchRoutes(app: FastifyInstance): Promise<void> {
             );
             for await (const part of parts) {
               if (part.type === "file") {
+                // A file part named "settings" is the settings JSON sent the
+                // wrong way. Skip it instead of spooling it as a batch input,
+                // then report the field-specific error after the loop.
+                if (part.fieldname === "settings") {
+                  settingsSentAsFile = true;
+                  continue;
+                }
                 const remainingAggregate =
                   ocrUploadLimits !== undefined
                     ? Math.max(0, ocrUploadLimits.aggregateBytes - totalEncodedBytes)
@@ -235,7 +261,7 @@ export async function registerBatchRoutes(app: FastifyInstance): Promise<void> {
                 try {
                   file = await spoolMultipartFile(part, scratchDir, filePartIndex, {
                     maxBytes: partMaxBytes,
-                    signal: ingressAbort.signal,
+                    signal: ingressSignal,
                   });
                 } catch (spoolErr) {
                   if (
@@ -286,6 +312,12 @@ export async function registerBatchRoutes(app: FastifyInstance): Promise<void> {
             return reply.status(statusCode).send({
               error: ocrUploadErrorMessage(statusCode),
               details: stripInternalPaths(err instanceof Error ? err.message : String(err)),
+            });
+          }
+
+          if (settingsSentAsFile) {
+            return reply.status(400).send({
+              error: "The settings field must be a form value, not a file upload",
             });
           }
 
@@ -353,7 +385,7 @@ export async function registerBatchRoutes(app: FastifyInstance): Promise<void> {
             });
             if (!ocrResolution.ok) {
               const bundle = FEATURE_BUNDLES.ocr;
-              return reply.status(501).send({
+              return reply.status(ocrIngressStatus(ocrResolution.code)).send({
                 error:
                   ocrResolution.code === "FEATURE_INCOMPATIBLE"
                     ? "Feature incompatible"
@@ -375,7 +407,7 @@ export async function registerBatchRoutes(app: FastifyInstance): Promise<void> {
           const missingBundleId = getFirstMissingBundleForTool(toolId);
           if (missingBundleId) {
             const bundle = FEATURE_BUNDLES[missingBundleId];
-            return reply.status(501).send({
+            return reply.status(409).send({
               error: "Feature not installed",
               code: "FEATURE_NOT_INSTALLED",
               feature: missingBundleId,
@@ -492,9 +524,19 @@ export async function registerBatchRoutes(app: FastifyInstance): Promise<void> {
 
             if (toolId === "ocr-pdf") {
               try {
+                await assertOcrPdfPageSelection(
+                  file.path,
+                  ocrPdfPagesSetting(resolvedSettingsList[i]),
+                  {
+                    maxPages: env.MAX_OCR_PDF_PAGES,
+                    signal: ingressSignal,
+                    log: request.log,
+                  },
+                );
                 await storeValidatedOcrPdf(file, key, {
                   maxBytes: ocrUploadLimits?.fileBytes ?? file.size,
-                  signal: ingressAbort.signal,
+                  signal: ingressSignal,
+                  log: request.log,
                   beforeStore: async () => {
                     await insertChildRow(key);
                   },
@@ -508,6 +550,17 @@ export async function registerBatchRoutes(app: FastifyInstance): Promise<void> {
                     filename: file.filename,
                     error: err.message,
                     ...preFailureFaultFields(err),
+                  });
+                  continue;
+                }
+                if (isToolInputError(err)) {
+                  const code = toolInputErrorCode(err);
+                  preFailures.push({
+                    originalIndex: i,
+                    filename: file.filename,
+                    error: err.message,
+                    statusCode: 400,
+                    ...(code && { code }),
                   });
                   continue;
                 }
@@ -530,6 +583,7 @@ export async function registerBatchRoutes(app: FastifyInstance): Promise<void> {
                     processBuffer,
                     processFilename,
                     scratchDir,
+                    { maxPixels: env.MAX_OCR_INPUT_PIXELS },
                   );
                   processBuffer = prepared.buffer;
                   processFilename = prepared.filename;
@@ -640,6 +694,7 @@ export async function registerBatchRoutes(app: FastifyInstance): Promise<void> {
                       if (fallbackFormat !== "svg") {
                         await sharp(processBuffer).resize(1).raw().toBuffer();
                       }
+                      noteDecoderFallback(decodeErr, validation.format, request.log);
                     } catch (rawProbeErr) {
                       const probeErr = asDecoderOutOfMemory(rawProbeErr);
                       if (probeErr instanceof DecoderOutOfMemoryError) {
@@ -679,6 +734,7 @@ export async function registerBatchRoutes(app: FastifyInstance): Promise<void> {
                         originalIndex: i,
                         filename: file.filename,
                         error: err instanceof Error ? err.message : "Invalid SVG",
+                        ...svgClientErrorFields(err),
                       });
                       continue;
                     }
@@ -696,10 +752,46 @@ export async function registerBatchRoutes(app: FastifyInstance): Promise<void> {
                     }
                     throw err;
                   }
+                  try {
+                    if (!toolConfig.keepSvgVector) {
+                      processBuffer = await rasterizeSvgInput(processBuffer, {
+                        density: toolConfig.svgDensity,
+                        signal: ingressSignal,
+                      });
+                      processFilename = replaceExtWithPng(processFilename);
+                    }
+                  } catch (err) {
+                    if (!(err instanceof InputValidationError)) throw err;
+                    reportEngineUnavailable(err, toolId, request.log);
+                    preFailures.push({
+                      originalIndex: i,
+                      filename: file.filename,
+                      error: err.message,
+                      ...preFailureFaultFields(err),
+                    });
+                    continue;
+                  }
                 } else if (!skipPreprocess) {
                   try {
-                    processBuffer = await autoOrient(processBuffer);
+                    processBuffer = await autoOrient(processBuffer, request.log, {
+                      outputFormat: orientOutputFormat(
+                        toolId,
+                        () => requestedSettingsList[i],
+                        processFilename,
+                      ),
+                    });
                   } catch (rawErr) {
+                    if (isToolInputError(rawErr)) {
+                      const code = toolInputErrorCode(rawErr);
+                      preFailures.push({
+                        originalIndex: i,
+                        filename: file.filename,
+                        error: rawErr.message,
+                        statusCode: 400,
+                        ...(code && { code }),
+                      });
+                      continue;
+                    }
                     const err = asDecoderOutOfMemory(rawErr);
                     if (isDecoderUnavailable(err) || hasServerErrorStatus(err)) {
                       const unavailable = engineUnavailable(err);
@@ -725,6 +817,7 @@ export async function registerBatchRoutes(app: FastifyInstance): Promise<void> {
                   ).prepare(processBuffer, processFilename, {
                     scratchDir,
                     lenient: toolConfig?.skipStructuralValidation,
+                    log: request.log,
                   });
                   processBuffer = prepared.buffer;
                   processFilename = prepared.filename;
@@ -861,9 +954,11 @@ export async function registerBatchRoutes(app: FastifyInstance): Promise<void> {
                 flowChildCount: flowChildren.length,
                 fileIndexMap,
                 // So the finalize weighs every file when deciding whether one
-                // engine fault failed them all (#1627).
+                // engine fault failed them all (#1627), and keys each reason
+                // alongside fileResults (#5737).
                 preFailureFaults: preFailures.map(
-                  ({ filename, error, statusCode, code, details }): BatchFault => ({
+                  ({ originalIndex, filename, error, statusCode, code, details }): BatchFault => ({
+                    originalIndex,
                     filename,
                     error,
                     ...(statusCode !== undefined && { statusCode }),
@@ -957,6 +1052,7 @@ export async function registerBatchRoutes(app: FastifyInstance): Promise<void> {
                   size: number;
                   fileResults: Record<string, string>;
                   fileNotes?: Record<string, unknown>;
+                  fileErrors?: Record<string, unknown>;
                 };
               }
             | undefined;
@@ -1029,6 +1125,14 @@ export async function registerBatchRoutes(app: FastifyInstance): Promise<void> {
                   (zip.fileNotes ?? {}) as Record<string, BatchFileNotes>,
                   zip.fileResults,
                 ),
+              ),
+            ),
+            // Why each upload missing from X-File-Results failed, keyed the
+            // same way (#4199). The client puts the reason on that file's entry
+            // and can offer OCR for one whose code is NO_TEXT_LAYER.
+            "X-File-Errors": encodeURIComponent(
+              JSON.stringify(
+                compactFileErrors((zip.fileErrors ?? {}) as Record<string, BatchFileError>),
               ),
             ),
             ...getSecurityHeaders(),
@@ -1111,7 +1215,6 @@ export async function registerBatchRoutes(app: FastifyInstance): Promise<void> {
           }
           throw err;
         } finally {
-          request.raw.removeListener("aborted", abortIngress);
           await Promise.all(
             [...uncommittedKeys].map((key) =>
               deleteObject(key).catch((cleanupErr) => {

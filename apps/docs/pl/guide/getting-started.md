@@ -1,8 +1,8 @@
 ---
 description: "Instalacja SnapOtter z Docker jednym poleceniem, logowanie i otwarcie pierwszego narzędzia. Obejmuje akcelerację GPU, małe maszyny, Docker Compose i budowanie ze źródeł."
-i18n_source_hash: c2aae540add0
+i18n_source_hash: ff805974340c
 i18n_provenance: machine
-i18n_output_hash: 4cb8dac7996a
+i18n_output_hash: b3f98e0d2674
 i18n_hash_version: 2
 ---
 
@@ -24,7 +24,7 @@ Następnie należy otworzyć [http://localhost:1349](http://localhost:1349) i za
 
 Teraz można otworzyć narzędzie. Wystarczy wybrać jedno z paska bocznego albo przejść od razu do [Zmiany rozmiaru](http://localhost:1349/image/resize), upuścić obraz i pobrać wynik.
 
-To cała instalacja. Ten pojedynczy kontener uruchamia wszystko, czego potrzebuje: bez ustawionego `DATABASE_URL` startuje własne PostgreSQL i Redis na interfejsie loopback (tryb wbudowany) i przechowuje wszystkie dane w woluminie `SnapOtter-data`. To najszybszy sposób na wypróbowanie SnapOtter lub samodzielne hostowanie w domowym laboratorium. Tryb wbudowany działa jako root (domyślnie) i wyłącza się automatycznie, gdy tylko zostanie ustawione `DATABASE_URL`. W środowisku produkcyjnym należy użyć [stosu Docker Compose](#docker-compose), który trzyma PostgreSQL i Redis w osobnych kontenerach.
+To cała instalacja. Ten pojedynczy kontener uruchamia wszystko, czego potrzebuje: bez ustawionego [`DATABASE_URL`](/pl/guide/configuration#env-database-url) startuje własne PostgreSQL i Redis na interfejsie loopback (tryb wbudowany) i przechowuje wszystkie dane w woluminie `SnapOtter-data`. To najszybszy sposób na wypróbowanie SnapOtter lub samodzielne hostowanie w domowym laboratorium. Tryb wbudowany działa jako root (domyślnie) i wyłącza się automatycznie, gdy tylko zostanie ustawione `DATABASE_URL`. W środowisku produkcyjnym należy użyć [stosu Docker Compose](#docker-compose), który trzyma PostgreSQL i Redis w osobnych kontenerach.
 
 Wyniki zadań nie są przechowywane w wolumenie danych, więc znikają po wymianie kontenera (na przykład przy aktualizacji obrazu), a ich linki do pobrania przestają działać. [Zachowywanie wyników zadań](/pl/guide/deployment#keeping-job-output) w przewodniku wdrożenia wyjaśnia, jak je zachować.
 
@@ -86,6 +86,8 @@ volumes:
 
 Podobnie jak polecenie `docker run`, służy do wypróbowania SnapOtter i małych instalacji. Wszystkie ustawienia z [Konfiguracji](/pl/guide/configuration) trafiają do `environment`.
 
+W przypadku Podman z SELinux zobacz [Podman i SELinux](/pl/guide/deployment#podman-selinux).
+
 ### Docker Compose (produkcja) {#docker-compose}
 
 Należy użyć pliku produkcyjnego utrzymywanego i testowanego z każdym wydaniem, zamiast kopiować skrócony przykład Compose z tej strony:
@@ -93,7 +95,7 @@ Należy użyć pliku produkcyjnego utrzymywanego i testowanego z każdym wydanie
 ```bash
 install -d -m 700 snapotter && cd snapotter
 curl --proto '=https' --tlsv1.2 -fsSLo docker-compose.yml \
-  https://raw.githubusercontent.com/snapotter-hq/SnapOtter/v2.3.0/docker/docker-compose.yml
+  https://raw.githubusercontent.com/snapotter-hq/SnapOtter/v2.4.0/docker/docker-compose.yml
 
 # Keep generated service credentials out of shell history and world-readable files.
 umask 077
@@ -108,7 +110,7 @@ docker compose -f docker-compose.yml up -d --no-build
 
 Otwórz [http://localhost:1349](http://localhost:1349) i zaloguj się jako `admin` / `admin`.
 
-Kanoniczny [`docker/docker-compose.yml`](https://github.com/snapotter-hq/SnapOtter/blob/v2.3.0/docker/docker-compose.yml) zawiera wszystkie cztery woluminy uruchomieniowe, kontrole stanu, limity zasobów, trwałą konfigurację Redis, przypięte obrazy bazy danych i pamięci podręcznej oraz aktualne utwardzenie kontenerów. Hasło domyślnego administratora należy zmienić zaraz po pierwszym logowaniu. Aby wdrożenie było powtarzalne, obraz aplikacji SnapOtter należy przypiąć do zweryfikowanego tagu wydania lub skrótu (digest), zamiast śledzić `latest`.
+Kanoniczny [`docker/docker-compose.yml`](https://github.com/snapotter-hq/SnapOtter/blob/v2.4.0/docker/docker-compose.yml) zawiera wszystkie cztery woluminy uruchomieniowe, kontrole stanu, limity zasobów, trwałą konfigurację Redis, przypięte obrazy bazy danych i pamięci podręcznej oraz aktualne utwardzenie kontenerów. Hasło domyślnego administratora należy zmienić zaraz po pierwszym logowaniu. Aby wdrożenie było powtarzalne, obraz aplikacji SnapOtter należy przypiąć do zweryfikowanego tagu wydania lub skrótu (digest), zamiast śledzić `latest`.
 
 Wszystkie zmienne środowiskowe opisano w [Konfiguracja](/pl/guide/configuration), a wskazówki dotyczące sekretów, zasad sieciowych i kopii zapasowych w [Bezpieczeństwo i utwardzanie](/pl/guide/security).
 
@@ -141,11 +143,11 @@ pnpm dev
 
 | Modalność | Liczba | Przykładowe narzędzia |
 |----------|-------|---------------|
-| **Obraz** | 112 | Zmiana rozmiaru, Kadrowanie, Kompresja, Konwersja, Usuwanie tła, Powiększanie, OCR, Znak wodny, Kolaż, Koloryzacja, Narzędzia GIF, presety formatów |
+| **Obraz** | 114 | Zmiana rozmiaru, Kadrowanie, Kompresja, Konwersja, Usuwanie tła, Powiększanie, OCR, Znak wodny, Kolaż, Koloryzacja, Narzędzia GIF, presety formatów |
 | **Wideo** | 63 | Przycinanie, Kadrowanie, Kompresja, Konwersja, Łączenie, Wyodrębnianie dźwięku, Automatyczne napisy, Wideo do GIF, Zmiana rozmiaru, Stabilizacja, presety formatów |
 | **Audio** | 57 | Przycinanie, Łączenie, Konwersja, Normalizacja, Redukcja szumów, Transkrypcja, Zmiana wysokości dźwięku, Wyciszanie, Kreator dzwonków, presety formatów |
 | **PDF / Dokument** | 37 | Łączenie, Dzielenie, Kompresja, OCR, Znak wodny, Redakcja, Word do PDF, Excel do PDF, Obracanie, Zabezpieczanie, Naprawa |
-| **Pliki** | 25 | CSV do JSON, JSON do XML, Łączenie CSV, Dzielenie CSV, Tworzenie ZIP, Wyodrębnianie ZIP, Kreator wykresów, YAML/JSON |
+| **Pliki** | 32 | CSV do JSON, JSON do XML, Łączenie CSV, Dzielenie CSV, Tworzenie ZIP, Wyodrębnianie ZIP, Kreator wykresów, YAML/JSON, Konwersja czcionek, Kalkulator proporcji, Base64, presety formatów |
 
 ### Potoki {#pipelines}
 
@@ -156,13 +158,13 @@ Narzędzia można łączyć w wieloetapowe przepływy pracy i stosować je do je
 3. Uruchomić dla pojedynczego pliku albo całej partii naraz.
 4. Zapisać potok do ponownego użycia.
 
-Potoki domyślnie dopuszczają 20 kroków. Ustawienie `MAX_PIPELINE_STEPS=0` znosi to ograniczenie.
+Potoki domyślnie dopuszczają 20 kroków. Ustawienie [`MAX_PIPELINE_STEPS=0`](/pl/guide/configuration#env-max-pipeline-steps) znosi to ograniczenie.
 
 ### Biblioteka plików {#file-library}
 
 Każdy przetworzony plik można zapisać w bibliotece **Files**. SnapOtter śledzi pełną historię wersji, dzięki czemu można prześledzić każdy etap przetwarzania od oryginalnego przesłania do wyniku końcowego.
 
-Zapis jest jawny: wyniki zapisane w bibliotece są przechowywane do momentu ich usunięcia, a wyniki przetworzone i niezapisane są automatycznie usuwane po 72 godzinach (konfigurowalne przez `FILE_MAX_AGE_HOURS`).
+Zapis jest jawny: wyniki zapisane w bibliotece są przechowywane do momentu ich usunięcia, a wyniki przetworzone i niezapisane są automatycznie usuwane po 72 godzinach (konfigurowalne przez [`FILE_MAX_AGE_HOURS`](/pl/guide/configuration#env-file-max-age-hours)).
 
 ### REST API i klucze API {#rest-api-api-keys}
 
@@ -186,7 +188,15 @@ Wielu użytkowników można włączyć z kontrolą dostępu opartą na rolach:
 
 Zespoły tworzy się w **Settings → Teams**, aby grupować użytkowników.
 
-Należy ustawić `AUTH_ENABLED=true` (lub `false` dla użytku jednoosobowego bez logowania).
+Należy ustawić [`AUTH_ENABLED=true`](/pl/guide/configuration#env-auth-enabled) (lub `false` dla użytku jednoosobowego bez logowania).
+
+### Języki {#languages}
+
+Interfejs jest dostępny w 21 językach, z obsługą pisma od prawej do lewej dla arabskiego. Każdy użytkownik wybiera język w ustawieniach, za pomocą selektora globusa w stopce lub na stronie logowania. Administratorzy ustawiają domyślny język instancji w sekcji Ustawienia → System. Przewodnik po tłumaczeniach zawiera listę wszystkich obsługiwanych języków.
+
+### Platformy {#platforms}
+
+Obraz aplikacji działa natywnie na x86-64 i arm64: serwerach Intel i AMD, komputerach Mac z Apple Silicon oraz hostach ARM 64-bitowych. ARM 32-bitowy (armv7) nie jest obsługiwany. Przed wyborem maszyny sprawdź wymagania sprzętowe w przewodniku wdrożeniowym.
 
 ## Użycie na telefonie {#use-it-from-your-phone}
 

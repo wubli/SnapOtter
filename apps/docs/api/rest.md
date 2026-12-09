@@ -11,6 +11,10 @@ Machine-readable specs:
 - `/llms.txt` - LLM-friendly summary
 - `/llms-full.txt` - Complete LLM-friendly docs
 
+## Rate Limits {#rate-limits}
+
+Every operation is behind the global rate limiter, so any endpoint can return `429` once a client exceeds its window, even when the operation does not set a limit of its own. Routes with their own limit also document `429`. The `Retry-After` header says when to retry.
+
 ## Authentication {#authentication}
 
 All endpoints require authentication unless `AUTH_ENABLED=false`.
@@ -80,7 +84,7 @@ Keys are prefixed `si_` and stored as scrypt hashes - the raw key is shown once 
 | `PUT` | `/api/auth/users/:id` | Admin (`users:manage`; target authority) | Update user role or team |
 | `POST` | `/api/auth/users/:id/reset-password` | Admin (`users:manage`; target authority) | Reset user's password |
 | `DELETE` | `/api/auth/users/:id` | Admin (`users:manage`; target authority) | Delete a user |
-| `GET` | `/api/v1/config/auth` | Public | Check if authentication is enabled (`{ authEnabled: bool }`) |
+| `GET` | `/api/v1/config/auth` | Public | Check if authentication is enabled and which SSO methods are offered |
 | `POST` | `/api/auth/mfa/enroll` | Auth | Start TOTP MFA enrollment. Requires the enterprise `mfa` feature |
 | `POST` | `/api/auth/mfa/verify` | Auth | Confirm MFA enrollment with a TOTP code |
 | `POST` | `/api/auth/mfa/complete` | Public | Complete a pending MFA login challenge |
@@ -93,6 +97,8 @@ Keys are prefixed `si_` and stored as scrypt hashes - the raw key is shown once 
 | `POST` | `/api/auth/saml/callback` | Public | SAML assertion consumer service |
 
 When MFA is enabled for a user, `POST /api/auth/login` returns `{"requiresMfa":true,"mfaToken":"..."}` instead of a session token. Send that `mfaToken` plus a TOTP or recovery code to `/api/auth/mfa/complete`.
+
+`GET /api/v1/config/auth` returns `authEnabled` and `ssoEnforced` on every instance. OIDC adds `oidcEnabled`, `oidcProviderName` (null when unset) and `oidcLoginUrl` only when OIDC is enabled. SAML adds `samlEnabled`, `samlProviderName` and `samlLoginUrl` only when SAML is enabled and licensed. `defaultCredentialsActive` is present only when authentication is enabled. `ssoEnforced` stays false unless the instance is licensed for SSO enforcement.
 
 ### Permissions {#permissions}
 
@@ -117,19 +123,19 @@ When MFA is enabled for a user, `POST /api/auth/login` returns `{"requiresMfa":t
 
 Every tool follows the same pattern:
 
-```bash
+```bash example
 # Single file
-curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId> \
+curl -X POST http://localhost:1349/api/v1/tools/image/resize \
   -H "Authorization: Bearer <token>" \
   -F "file=@input.jpg" \
   -F 'settings={"width":800,"height":600}'
 
 # Batch (returns ZIP)
-curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
+curl -X POST http://localhost:1349/api/v1/tools/image/resize/batch \
   -H "Authorization: Bearer <token>" \
   -F "files=@a.jpg" \
   -F "files=@b.jpg" \
-  -F 'settings={...}'
+  -F 'settings={"width":800}'
 ```
 
 `<section>` is one of `image`, `video`, `audio`, `pdf`, or `files`.
@@ -139,7 +145,7 @@ curl -X POST http://localhost:1349/api/v1/tools/<section>/<toolId>/batch \
 - `clientJobId` is an optional form field for caller-supplied progress correlation.
 - `fileId` is an optional form field referencing an existing file library item. When present, the processed output is saved as a new version and the response includes `savedFileId`.
 - **Fast tools** usually return 200 JSON: `{"jobId":"...","downloadUrl":"/api/v1/download/<jobId>/<filename>","originalSize":1234,"processedSize":567}`. Fetch the processed file from `downloadUrl`.
-- **Any queued tool** can return 202 JSON if it is long-running or exceeds the synchronous wait window: `{"jobId":"...","async":true}`. Connect to SSE for progress, then download when complete (see [Progress Tracking](#progress-tracking)).
+- **Any queued tool** can return 202 JSON if it is long-running or exceeds the synchronous wait window: `{"jobId":"...","async":true,"statusUrl":"/api/v1/jobs/<jobId>","progressUrl":"/api/v1/jobs/<jobId>/progress"}`. The `Location` header carries the same `statusUrl`. Connect to SSE for progress, or poll [Job Status](#job-status), then download when complete (see [Progress Tracking](#progress-tracking)).
 - **Batch** routes return a ZIP archive streamed directly (with `X-Job-Id` header) for tools registered in the generic batch registry.
 
 ## Tools Reference {#tools-reference}
@@ -152,7 +158,7 @@ The shared catalog includes 121 dedicated conversion preset endpoints such as `j
 
 Each preset locks the output format and delegates to a base tool such as `convert`, `convert-video`, `extract-audio`, `convert-audio`, `image-to-pdf`, `pdf-to-image`, `svg-to-raster`, or `convert-spreadsheet`. See [Conversion Presets](/tools/conversion-presets) for the complete route table and optional settings.
 
-Compression presets work the same way. `compress-image-to-20kb`, `compress-image-to-50kb`, `compress-image-to-100kb`, `compress-image-to-200kb` and `compress-image-to-500kb` run `compress`; `compress-pdf-to-100kb`, `compress-pdf-to-200kb`, `compress-pdf-to-500kb`, `compress-pdf-to-1mb` and `compress-pdf-to-2mb` run `compress-pdf`. Each one locks `mode` to `targetSize` and `targetSizeKb` to the size in its name.
+Compression presets work the same way. `compress-image-to-20kb`, `compress-image-to-50kb`, `compress-image-to-100kb`, `compress-image-to-200kb` and `compress-image-to-500kb` run `compress`; `compress-pdf-to-100kb`, `compress-pdf-to-200kb`, `compress-pdf-to-500kb`, `compress-pdf-to-1mb` and `compress-pdf-to-2mb` run `compress-pdf`. Each one locks `mode` to `targetSize` and `targetSizeKb` to the size in its name. The five `compress-image-to-*kb` paths are deprecated but still work. Call `compress` with `{"mode":"targetSize","targetSizeKb":N}` instead.
 
 ### Essentials {#essentials}
 
@@ -160,7 +166,7 @@ Compression presets work the same way. `compress-image-to-20kb`, `compress-image
 |---------|------|-------------|
 | `resize` | Resize | `width`, `height`, `fit` (cover/contain/fill/inside/outside), `percentage`, `withoutEnlargement`, plus 23 social media presets |
 | `crop` | Crop | `left`, `top`, `width`, `height`, `unit` (px/percent) |
-| `rotate` | Rotate & Flip | `angle`, `horizontal` (bool), `vertical` (bool) |
+| `rotate` | Rotate & Flip | `angle`, `horizontal` (bool), `vertical` (bool), `transparent` (bool; PNG/WebP/AVIF/TIFF/JXL only, JPEG/GIF stay black) |
 | `convert` | Convert | `format` (jpg/png/webp/avif/tiff/gif/heic/heif), `quality` |
 | `compress` | Compress | `mode` (quality/targetSize), `quality` (1–100), `targetSizeKb` |
 
@@ -169,6 +175,7 @@ Compression presets work the same way. `compress-image-to-20kb`, `compress-image
 | Tool ID | Name | Key settings |
 |---------|------|-------------|
 | `optimize-for-web` | Optimize for Web | `format` (webp/jpeg/avif/png), `quality`, `maxWidth`, `maxHeight`, `progressive`, `stripMetadata` |
+| `optimize-svg` | Optimize SVG | `precision` (0-8), `multipass` (bool), `removeMetadata` (bool), `pretty` (bool) |
 | `strip-metadata` | Strip Metadata | - |
 | `edit-metadata` | Edit Metadata | `title`, `description`, `author`, `copyright`, `keywords`, `gps` (lat/lon), `dateTime` |
 | `bulk-rename` | Bulk Rename | `pattern` (supports `{n}`, `{date}`, `{original}`), `startIndex`, `padding` |
@@ -244,7 +251,7 @@ All AI tools run on your hardware: CPU by default, or NVIDIA CUDA when a support
 
 | Tool ID | Name | Key settings |
 |---------|------|-------------|
-| `collage` | Collage / Grid | `template` (25+ layouts), `gap`, `backgroundColor`, `borderRadius` - multi-file |
+| `collage` | Collage / Grid | `template`, `gap`, `backgroundColor`, `borderRadius` - multi-file |
 | `stitch` | Stitch / Combine | `direction` (horizontal/vertical/grid), `gap`, `backgroundColor`, `alignment` - multi-file |
 | `split` | Image Splitting | `mode` (grid/rows/cols), `rows`, `cols`, `tileWidth`, `tileHeight` |
 | `border` | Border & Frame | `width`, `color`, `style` (solid/gradient/pattern), `borderRadius`, `padding`, `shadow` |
@@ -278,7 +285,7 @@ All AI tools run on your hardware: CPU by default, or NVIDIA CUDA when a support
 | `change-fps` | Change FPS | `fps` (1-120) |
 | `video-color` | Video Color | `brightness`, `contrast`, `saturation`, `gamma` |
 | `video-speed` | Video Speed | `factor` (0.25-4), `keepPitch` (bool) |
-| `reverse-video` | Reverse Video | - (max 5 minutes) |
+| `reverse-video` | Reverse Video | - (default max 5 minutes; `REVERSE_VIDEO_MAX_DURATION_S`) |
 | `video-loudnorm` | Normalize Audio | - (EBU R128) |
 | `aspect-pad` | Aspect Pad | `target` (16:9/9:16/1:1/4:3/3:4), `color` (hex) |
 | `blur-pad` | Blur Pad | `target` (16:9/9:16/1:1/4:3/3:4), `blur` (2-50) |
@@ -307,7 +314,7 @@ All AI tools run on your hardware: CPU by default, or NVIDIA CUDA when a support
 | `trim-audio` | Trim Audio | `mode` (range/ends), `startS`, `endS`, `cutStartS`, `cutEndS` |
 | `volume-adjust` | Volume Adjust | `gainDb` (-30 to 30) |
 | `normalize-audio` | Normalize Audio | - (EBU R128, -16 LUFS) |
-| `fade-audio` | Fade Audio | `fadeInS` (0-30), `fadeOutS` (0-30) |
+| `fade-audio` | Fade Audio | `fadeInS` (0-30), `fadeOutS` (0-30); at least one must be above 0 |
 | `reverse-audio` | Reverse Audio | - |
 | `audio-speed` | Audio Speed | `factor` (0.25-4) |
 | `pitch-shift` | Pitch Shift | `semitones` (-12 to 12) |
@@ -339,7 +346,7 @@ All AI tools run on your hardware: CPU by default, or NVIDIA CUDA when a support
 | `linearize-pdf` | Web-Optimize PDF | - (linearize for fast web viewing) |
 | `grayscale-pdf` | Grayscale PDF | - |
 | `pdfa-convert` | PDF/A Convert | - (archival PDF/A-2) |
-| `crop-pdf` | Crop PDF | `margin` (0-2000 points) |
+| `crop-pdf` | Crop PDF | `mode` (uniform/sides/region), `margin` (0-2000 points), `top`/`right`/`bottom`/`left`, `x`/`y`/`width`/`height` |
 | `resize-pdf-pages` | Resize PDF Pages | `pageSize` (`4x6in`, `100x150mm`, `a4`, `a5`, `a6`, `letter`, `legal`, `custom`), `width`, `height`, `unit` (`in`, `mm`), `keepOrientation` |
 | `nup-pdf` | N-up PDF | `perSheet` (2/3/4/8/9/12/16) |
 | `booklet-pdf` | Booklet PDF | `perSheet` (2/4/6/8) |
@@ -467,7 +474,7 @@ Apply a generic batch-enabled tool to multiple files at once. Returns a ZIP arch
 
 The `ocr-pdf` tool supports this generic `/batch` route.
 
-```bash
+```bash example
 curl -X POST http://localhost:1349/api/v1/tools/image/compress/batch \
   -H "Authorization: Bearer <token>" \
   -F "files=@a.jpg" \
@@ -482,7 +489,7 @@ Concurrency is controlled by `CONCURRENT_JOBS` (default: auto-detected from CPU 
 
 ### Execute a pipeline {#execute-a-pipeline}
 
-```bash
+```bash example
 # Single file
 curl -X POST http://localhost:1349/api/v1/pipeline/execute \
   -H "Authorization: Bearer <token>" \
@@ -509,8 +516,10 @@ Each step's output is the next step's input. Pipelines allow 20 steps by default
 |--------|------|-------------|
 | `POST` | `/api/v1/pipeline/save` | Save a named pipeline (`name`, `description`, `steps[]`) |
 | `GET` | `/api/v1/pipeline/list` | List saved pipelines (admins see all; users see own) |
+| `GET` | `/api/v1/pipeline/:id` | Read one saved pipeline (owner, admin, or a legacy pipeline without an owner) |
+| `PUT` | `/api/v1/pipeline/:id` | Update a pipeline's name, description and steps (owner or admin) |
 | `DELETE` | `/api/v1/pipeline/:id` | Delete (owner or admin) |
-| `GET` | `/api/v1/pipeline/tools` | List tool IDs valid for pipeline steps |
+| `GET` | `/api/v1/pipeline/tools` | List tool IDs valid for pipeline steps, with name, modality and accepted inputs where the tool has catalog metadata |
 
 ## Progress Tracking {#progress-tracking}
 
@@ -527,6 +536,8 @@ Event format:
 data: {"jobId":"...","type":"single","phase":"processing","stage":"Upscaling","percent":42}
 data: {"jobId":"...","type":"single","phase":"complete","percent":100,"result":{"downloadUrl":"/api/v1/download/..."}}
 data: {"jobId":"...","type":"batch","status":"processing","completedFiles":2,"totalFiles":5,"failedFiles":0,"errors":[]}
+data: {"jobId":"...","type":"batch","status":"failed","completedFiles":0,"totalFiles":5,"failedFiles":5,"errors":[{"filename":"","error":"FFmpeg is not available: Check FFMPEG_PATH"}],"code":"ENGINE_UNAVAILABLE","details":"Check FFMPEG_PATH"}
+data: {"jobId":"...","type":"batch","status":"completed","completedFiles":5,"totalFiles":5,"failedFiles":0,"errors":[],"result":{"downloadUrl":"/api/v1/download/...","fileResults":{}}}
 ```
 
 You can request cancellation for a queued or running job with `POST /api/v1/jobs/:jobId/cancel`. The response is `{"canceled":true|false}`.
@@ -670,7 +681,7 @@ curl -X POST http://localhost:1349/api/v1/admin/features/import \
   -F "archive=@ocr-linux-amd64-cpu-py312.tar.gz"
 ```
 
-Use the `linux-arm64-cpu-py311` archive on arm64. A signed artifact for another target is rejected rather than installed.
+Use the `linux-arm64-cpu-py312` archive on arm64. A signed artifact for another target is rejected rather than installed.
 
 ## Admin Operations {#admin-operations}
 
@@ -769,5 +780,5 @@ All errors return JSON:
 | 413 | File too large (see `MAX_UPLOAD_SIZE_MB`) |
 | 422 | Processing failed after validation |
 | 429 | Rate limited (see `RATE_LIMIT_PER_MIN`) |
-| 501 | Required AI feature bundle is not installed (`FEATURE_NOT_INSTALLED`) |
+| 409 | Required AI feature bundle is not installed (`FEATURE_NOT_INSTALLED`) |
 | 500 | Internal server error |

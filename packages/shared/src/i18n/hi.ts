@@ -14,6 +14,7 @@ export const hi: TranslationKeys = {
     process: "प्रोसेस करें",
     download: "डाउनलोड",
     cancel: "रद्द करें",
+    typeToConfirm: 'पुष्टि करने के लिए "{text}" टाइप करें',
     save: "सहेजें",
     delete: "हटाएं",
     settings: "सेटिंग्स",
@@ -49,6 +50,17 @@ export const hi: TranslationKeys = {
     privacyPolicy: "गोपनीयता नीति",
     pageNotFound: "पेज नहीं मिला",
     pageNotFoundDescription: "आप जो पेज ढूँढ रहे हैं वह मौजूद नहीं है या स्थानांतरित कर दिया गया है।",
+  },
+  toolSubmit: {
+    enterWidthOrHeight: "चौड़ाई या ऊँचाई दर्ज करें",
+    enterPercentage: "स्केल प्रतिशत दर्ज करें",
+    percentageTooLarge: "स्केल प्रतिशत अधिकतम से अधिक है",
+    enterTargetSize: "लक्ष्य आकार दर्ज करें",
+    enterCropSize: "क्रॉप की चौड़ाई और ऊँचाई दर्ज करें",
+    enterPageRange: "पेज रेंज दर्ज करें",
+    invalidDimensions: "स्वीकार्य सीमा के भीतर चौड़ाई या ऊँचाई दर्ज करें।",
+    areaTooLarge: "चौड़ाई और ऊँचाई बहुत अधिक पिक्सेल घेरती हैं",
+    enterContentAwareSize: "चौड़ाई या ऊँचाई दर्ज करें, या वर्ग आकार बदलना चालू करें।",
   },
   feedback: {
     navLabel: "प्रतिक्रिया साझा करें",
@@ -176,13 +188,6 @@ export const hi: TranslationKeys = {
     discoverySourceLabel: "आपको हमारे बारे में कैसे पता चला?",
     optionalHint: "(वैकल्पिक)",
     continueLabel: "जारी रखें",
-    analyticsConsentTitle: "क्या अनाम उपयोग आँकड़े और क्रैश रिपोर्ट भेजें?",
-    analyticsConsentBody:
-      "विश्लेषण डेटा में आपकी फ़ाइलें शामिल नहीं होतीं। आप इस विकल्प को बाद में सेटिंग्स में बदल सकते हैं।",
-    analyticsConsentLearnMore: "देखें कि क्या भेजा जाता है",
-    analyticsConsentYes: "भेजें",
-    analyticsConsentNo: "न भेजें",
-    analyticsConsentSaveFailed: "आपकी पसंद सहेजी नहीं जा सकी। कृपया पुनः प्रयास करें।",
   },
   categories: {
     essentials: "आवश्यक टूल्स",
@@ -538,6 +543,10 @@ export const hi: TranslationKeys = {
       name: "वेब के लिए ऑप्टिमाइज़",
       description: "फॉर्मेट कन्वर्शन, क्वालिटी कंट्रोल और लाइव प्रीव्यू के साथ वेब के लिए इमेज ऑप्टिमाइज़ करें",
     },
+    "optimize-svg": {
+      name: "SVG ऑप्टिमाइज़",
+      description: "svgo से SVG कोड छोटा करें और नतीजा वेक्टर SVG ही रखें",
+    },
     "strip-metadata": {
       name: "इमेज मेटाडेटा हटाएं",
       description: "EXIF, GPS और कैमरा जानकारी हटाएं",
@@ -796,7 +805,7 @@ export const hi: TranslationKeys = {
     },
     "chart-maker": {
       name: "चार्ट मेकर",
-      description: "CSV या JSON डेटा से बार, लाइन, या पाई चार्ट बनाएँ, अधिकतम 100 पंक्तियाँ",
+      description: "CSV या JSON डेटा से बार, लाइन, या पाई चार्ट बनाएँ",
     },
     "convert-video": {
       name: "वीडियो कन्वर्ट",
@@ -848,7 +857,7 @@ export const hi: TranslationKeys = {
     },
     "video-loudnorm": {
       name: "वीडियो ऑडियो नॉर्मलाइज़",
-      description: "वीडियो ऑडियो वॉल्यूम को ब्रॉडकास्ट स्टैंडर्ड पर नॉर्मलाइज़ करें",
+      description: "वीडियो ऑडियो को स्ट्रीमिंग और पॉडकास्ट के लिए -16 LUFS पर नॉर्मलाइज़ करें",
     },
     "aspect-pad": {
       name: "आस्पेक्ट पैड",
@@ -933,7 +942,7 @@ export const hi: TranslationKeys = {
     },
     "normalize-audio": {
       name: "ऑडियो नॉर्मलाइज़",
-      description: "लाउडनेस को ब्रॉडकास्ट स्टैंडर्ड स्तर पर समान करें",
+      description: "ऑडियो को स्ट्रीमिंग और पॉडकास्ट के लिए -16 LUFS पर नॉर्मलाइज़ करें",
     },
     "fade-audio": {
       name: "ऑडियो फ़ेड",
@@ -1082,7 +1091,7 @@ export const hi: TranslationKeys = {
     },
     "crop-pdf": {
       name: "PDF क्रॉप",
-      description: "एक समान मार्जिन से सभी पेज क्रॉप करें",
+      description: "मार्जिन से या किसी क्षेत्र तक पेज क्रॉप करें",
     },
     "resize-pdf-pages": {
       name: "PDF पेज का आकार बदलें",
@@ -1459,6 +1468,7 @@ export const hi: TranslationKeys = {
       flip: "फ्लिप",
       horizontal: "क्षैतिज",
       vertical: "लंबवत",
+      transparentBackground: "पारदर्शी पृष्ठभूमि",
       resetAllChanges: "सभी बदलाव रीसेट करें",
       submit: "लागू करें",
       submitBatch: "लागू करें ({count} फाइलें)",
@@ -1491,6 +1501,16 @@ export const hi: TranslationKeys = {
       larger: "{percent}% बड़ा",
       submit: "प्रोसेस और डाउनलोड",
       submitBatch: "प्रोसेस और डाउनलोड ({count} फाइलें)",
+      progressLabel: "ऑप्टिमाइज़ हो रहा है",
+    },
+    "optimize-svg": {
+      precision: "दशमलव सटीकता",
+      precisionHint: "कोऑर्डिनेट में रखे जाने वाले दशमलव स्थान। कम स्थान से फ़ाइल छोटी होती है।",
+      removeMetadata: "कमेंट और मेटाडेटा हटाएं",
+      multipass: "कई पास चलाएं",
+      pretty: "आउटपुट को पढ़ने लायक फॉर्मेट करें",
+      submit: "SVG ऑप्टिमाइज़ करें",
+      submitBatch: "SVG ऑप्टिमाइज़ करें ({count} फाइलें)",
       progressLabel: "ऑप्टिमाइज़ हो रहा है",
     },
     "strip-metadata": {
@@ -2491,6 +2511,12 @@ export const hi: TranslationKeys = {
       progressLabel: "टेक्स्ट ओवरले जोड़ा जा रहा है",
       download: "डाउनलोड",
       defaultText: "यहाँ अपना टेक्स्ट लिखें",
+      previewImage: "छवि पूर्वावलोकन",
+      boxLabel: "टेक्स्ट बॉक्स। इसे हिलाने के लिए खींचें या तीर कुंजियों का उपयोग करें।",
+      dragHint:
+        "टेक्स्ट की जगह तय करने के लिए बॉक्स को खींचें। बॉक्स अनुमानित है; डाउनलोड की गई फ़ाइल सर्वर पर बनती है।",
+      batchPositionHint:
+        "ऊपर और नीचे हर फ़ाइल पर अलग से लागू होते हैं, इसलिए खींचने के लिए बॉक्स नहीं दिखता। बॉक्स वापस लाने के लिए कस्टम चुनें।",
     },
     compose: {
       screen: "स्क्रीन",
@@ -3357,7 +3383,7 @@ export const hi: TranslationKeys = {
       windowTooShort: "शुरुआत और अंत के बीच कम से कम 0.1 सेकंड रखें",
       start: "शुरुआत",
       end: "अंत",
-      precise: "फ़्रेम-सटीक (री-एनकोड)",
+      precise: "सटीक अंतिम फ़्रेम (पूरी क्लिप री-एनकोड होती है)",
       submit: "ट्रिम करें",
       submitBatch: "ट्रिम करें ({count} फ़ाइलें)",
       progressLabel: "ट्रिम हो रहा है",
@@ -3429,13 +3455,13 @@ export const hi: TranslationKeys = {
       progressLabel: "गति बदल रही है",
     },
     "reverse-video": {
-      hint: "5 मिनट तक की क्लिप के लिए सीमित",
+      hint: "डिफ़ॉल्ट रूप से 5 मिनट तक की क्लिप के लिए सीमित",
       submit: "रिवर्स करें",
       submitBatch: "रिवर्स करें ({count} फ़ाइलें)",
       progressLabel: "रिवर्स हो रहा है",
     },
     "video-loudnorm": {
-      hint: "EBU R128 प्रसारण मानक के अनुसार ऑडियो नॉर्मलाइज़ करता है",
+      hint: "-16 LUFS पर ऑडियो को स्ट्रीमिंग और पॉडकास्ट के लिए नॉर्मलाइज़ करता है",
       submit: "नॉर्मलाइज़ करें",
       submitBatch: "नॉर्मलाइज़ करें ({count} फ़ाइलें)",
       progressLabel: "नॉर्मलाइज़ हो रहा है",
@@ -3627,7 +3653,7 @@ export const hi: TranslationKeys = {
       progressLabel: "वॉल्यूम समायोजित हो रहा है",
     },
     "normalize-audio": {
-      hint: "EBU R128 लाउडनेस नॉर्मलाइज़ेशन",
+      hint: "-16 LUFS पर ऑडियो को स्ट्रीमिंग और पॉडकास्ट के लिए नॉर्मलाइज़ करता है",
       submit: "नॉर्मलाइज़ करें",
       submitBatch: "नॉर्मलाइज़ करें ({count} फ़ाइलें)",
       progressLabel: "नॉर्मलाइज़ हो रहा है",
@@ -3889,6 +3915,19 @@ export const hi: TranslationKeys = {
     },
     "crop-pdf": {
       margin: "मार्जिन (पॉइंट)",
+      mode: "क्रॉप का तरीका",
+      modeUniform: "हर किनारे पर एक जैसा मार्जिन",
+      modeSides: "हर किनारे का अलग मार्जिन",
+      modeRegion: "क्षेत्र",
+      top: "ऊपर (पॉइंट)",
+      right: "दाएँ (पॉइंट)",
+      bottom: "नीचे (पॉइंट)",
+      left: "बाएँ (पॉइंट)",
+      x: "बाएँ से (पॉइंट)",
+      y: "ऊपर से (पॉइंट)",
+      width: "चौड़ाई (पॉइंट)",
+      height: "ऊँचाई (पॉइंट)",
+      regionHint: "हर पेज के ऊपरी बाएँ कोने से मापा जाता है। 4x6 इंच का लेबल 288 x 432 पॉइंट का होता है।",
       submit: "क्रॉप करें",
       submitBatch: "क्रॉप करें ({count} फ़ाइलें)",
       progressLabel: "क्रॉप हो रहा है",
@@ -4037,6 +4076,9 @@ export const hi: TranslationKeys = {
       stripAll: "दस्तावेज़ का मेटाडेटा हटाएँ",
       stripAllHint:
         "नीचे के फ़ील्ड लिखने से पहले तारीखें, Creator, Producer, कस्टम फ़ील्ड और XMP हटा देता है। PDF/A फ़ाइलों की अनुरूपता खत्म हो जाती है।",
+      removeAttachments: "संलग्न फ़ाइलें भी हटाएँ",
+      removeAttachmentsHint:
+        "एम्बेड की गई फ़ाइलें और फ़ाइल अटैचमेंट एनोटेशन हटा देता है। ई-इनवॉइस (ZUGFeRD, Factur-X) और PDF/A-3 फ़ाइलों का संलग्न डेटा खो जाता है।",
       title: "शीर्षक",
       author: "लेखक",
       subject: "विषय",
@@ -4088,6 +4130,9 @@ export const hi: TranslationKeys = {
     },
     "csv-json": {
       pretty: "सुव्यवस्थित प्रिंट",
+      typed: "टाइप किए गए मान",
+      typedHint:
+        "संख्याओं और true/false को JSON संख्या और बूलियन के रूप में, और खाली सेल को null के रूप में लिखता है। अग्रणी शून्य और JavaScript के लिए बहुत बड़ी संख्याएँ टेक्स्ट ही रहती हैं।",
       submit: "रूपांतरित करें",
       submitBatch: "रूपांतरित करें ({count} फ़ाइलें)",
       progressLabel: "रूपांतरित हो रहा है",
@@ -4234,6 +4279,7 @@ export const hi: TranslationKeys = {
     nextImage: "अगली फ़ाइल",
     imageCounter: "{current} / {total}",
     settingsLabel: "सेटिंग्स",
+    docsLink: "दस्तावेज़",
     downloadAllZip: "सभी डाउनलोड करें (ZIP)",
     hideSettings: "सेटिंग्स छुपाएं",
     imageArea: "पूर्वावलोकन क्षेत्र",
@@ -4243,6 +4289,7 @@ export const hi: TranslationKeys = {
     applyAndDownload: "लागू करें और डाउनलोड करें",
     andMore: "और {count} अन्य",
     importFromFiles: "फ़ाइल्स से आयात करें",
+    installedReady: "{tool} तैयार है। शुरू करने के लिए एक फ़ाइल छोड़ें।",
     saveToFiles: "फ़ाइल्स में सहेजें",
     savedToFiles: "फ़ाइल्स में सहेजा गया",
     resultExpired: "यह परिणाम समाप्त हो चुका है। टूल को फिर से चलाएं।",
@@ -4263,6 +4310,8 @@ export const hi: TranslationKeys = {
       "इस सर्वर के ffmpeg में {encoder} एनकोडर नहीं है, इसलिए प्रीव्यू नहीं बन सकता। अपने एडमिनिस्ट्रेटर से संपर्क करें।",
     previewEngineUnavailable:
       "इस सर्वर पर ffmpeg इंस्टॉल नहीं है, इसलिए प्रीव्यू नहीं बन सकता। अपने एडमिनिस्ट्रेटर से ffmpeg इंस्टॉल करने या FFMPEG_PATH सेट करने को कहें।",
+    previewStorageFull:
+      "सर्वर का स्टोरेज भर गया है, इसलिए प्रीव्यू नहीं बन सकता। जगह खाली करने के लिए अपने एडमिनिस्ट्रेटर से कहें।",
     previewProgressMessages: [
       "ऊदबिलाव वॉर्म-अप कर रहा है...",
       "पिक्सेल पीसे जा रहे हैं...",
@@ -4955,6 +5004,11 @@ export const hi: TranslationKeys = {
   },
   settings: {
     heading: "सेटिंग्स",
+    discardTitle: "बिना सहेजे बदलाव छोड़ दें?",
+    discardBody: "इस अनुभाग में ऐसे बदलाव हैं जिन्हें आपने सहेजा नहीं है।",
+    discardKeepEditing: "संपादन जारी रखें",
+    discardConfirm: "छोड़ दें",
+    discardSave: "सहेजें",
     nav: {
       general: "सामान्य",
       systemSettings: "सिस्टम सेटिंग्स",
@@ -4978,6 +5032,8 @@ export const hi: TranslationKeys = {
       defaultToolViewDescription: "होम पेज पर टूल्स कैसे दिखाए जाएं",
       sidebarOption: "साइडबार",
       fullscreenGridOption: "फुलस्क्रीन ग्रिड",
+      showSponsorButtonLabel: "सहायता बटन",
+      showSponsorButtonDescription: "शीर्ष नेविगेशन में सहायता बटन दिखाएँ",
       appVersionLabel: "ऐप वर्शन",
       appVersionDescription: "SnapOtter का वर्तमान वर्शन",
       saveButton: "सेटिंग्स सहेजें",
@@ -4999,7 +5055,7 @@ export const hi: TranslationKeys = {
       languageLabel: "भाषा",
       languageDescription: "इंटरफेस की भाषा",
       loginAttemptLimitLabel: "लॉगिन प्रयास सीमा",
-      loginAttemptLimitDescription: "लॉक होने से पहले प्रति मिनट अधिकतम विफल लॉगिन प्रयास",
+      loginAttemptLimitDescription: "प्रति IP प्रति मिनट अधिकतम लॉगिन अनुरोध",
       fileManagementHeading: "फाइल प्रबंधन",
       maxFileAgeLabel: "अधिकतम फाइल आयु (घंटे)",
       maxFileAgeDescription: "ऑटोमैटिक क्लीनअप से पहले प्रोसेस्ड फाइलें कितने समय रखी जाएं",
@@ -5033,7 +5089,7 @@ export const hi: TranslationKeys = {
     privacy: {
       title: "गोपनीयता",
       description:
-        "अनाम उत्पाद एनालिटिक्स SnapOtter को बेहतर बनाने में मदद करता है। पूरे इंस्टेंस के लिए इसे एक प्रशासक सेट करता है।",
+        "अनाम उत्पाद एनालिटिक्स SnapOtter को बेहतर बनाने में मदद करता है। यह डिफ़ॉल्ट रूप से चालू रहता है और पूरे इंस्टेंस के लिए इसे एक प्रशासक द्वारा सेट किया जाता है।",
       analyticsLabel: "अनाम उत्पाद एनालिटिक्स",
       analyticsDescription:
         "अनाम उपयोग डेटा (कौन-से टूल चलते हैं, अवधि, त्रुटि कोड) और क्रैश रिपोर्ट साझा करें। कोई IP पता नहीं, कोई खाता पहचान नहीं। हम आपकी फ़ाइलों के नाम, फ़ाइल सामग्री, OCR आउटपुट, छवि मेटाडेटा या दस्तावेज़ टेक्स्ट कभी एकत्र नहीं करते। यह सब रोकने के लिए इसे बंद कर दें।",
@@ -5139,7 +5195,10 @@ export const hi: TranslationKeys = {
       createSuccess: "उपयोगकर्ता सफलतापूर्वक बनाया गया",
       createFailed: "उपयोगकर्ता बनाने में विफल",
       userLimitReached: "उपयोगकर्ता सीमा पहुंच गई (अधिकतम {max})",
-      deleteConfirm: 'उपयोगकर्ता "{username}" को हटाएं? यह पूर्ववत नहीं किया जा सकता।',
+      deleteTitle: "उपयोगकर्ता हटाएं",
+      deleteBody:
+        '"{username}" को हटाने से उनकी फ़ाइलें हट जाएंगी और सभी सत्रों से साइन आउट हो जाएंगे। यह पूर्ववत नहीं किया जा सकता।',
+      deleteConfirmLabel: "उपयोगकर्ता हटाएं",
       deleteSuccess: 'उपयोगकर्ता "{username}" हटाया गया',
       deleteFailed: "उपयोगकर्ता हटाने में विफल",
       editHeading: "{username} संपादित करें",
@@ -5190,7 +5249,9 @@ export const hi: TranslationKeys = {
       duplicateTeamError: "इस नाम की टीम पहले से मौजूद है",
       renameSuccess: "टीम का नाम बदला गया",
       renameFailed: "टीम का नाम बदलने में विफल",
-      deleteConfirm: 'टीम "{name}" को हटाएं? सदस्यों को अनअसाइन किया जाएगा।',
+      deleteTitle: "टीम हटाएं",
+      deleteBody: '"{name}" को हटाने से इसके सदस्यों का असाइनमेंट हट जाएगा। यह पूर्ववत नहीं किया जा सकता।',
+      deleteConfirmLabel: "टीम हटाएं",
       deleteSuccess: 'टीम "{name}" हटाई गई',
       deleteFailed: "टीम हटाने में विफल",
       cannotDeleteDefault: "डिफॉल्ट टीम या सदस्यों वाली टीम नहीं हटा सकते",
@@ -5231,9 +5292,11 @@ export const hi: TranslationKeys = {
       editCancelButton: "रद्द करें",
       updateSuccess: "भूमिका अपडेट की गई",
       updateFailed: "भूमिका अपडेट करने में विफल",
-      deleteConfirm:
-        'भूमिका "{name}" हटाएं? इसके {count} उपयोगकर्ता(ओं) को बिल्ट-इन "user" भूमिका में ले जाया जाएगा।',
-      deleteConfirmSimple: 'भूमिका "{name}" हटाएं?',
+      deleteTitle: "भूमिका हटाएं",
+      deleteBody:
+        '"{name}" को हटाने से इसके {count} उपयोगकर्ता अंतर्निहित "user" भूमिका में चले जाएंगे। यह पूर्ववत नहीं किया जा सकता।',
+      deleteBodySimple: '"{name}" को हटाना पूर्ववत नहीं किया जा सकता।',
+      deleteConfirmLabel: "भूमिका हटाएं",
       deleteSuccess: 'भूमिका "{name}" हटाई गई',
       deleteFailed: "भूमिका हटाने में विफल",
       emptyState: "कोई भूमिका नहीं मिली।",
@@ -5260,7 +5323,8 @@ export const hi: TranslationKeys = {
     auditLog: {
       heading: "ऑडिट लॉग",
       allActionsFilter: "सभी कार्रवाइयां",
-      emptyState: "कोई ऑडिट लॉग प्रविष्टि नहीं।",
+      emptyState:
+        "कोई ऑडिट लॉग प्रविष्टि नहीं। जब लोग साइन इन करते हैं और सेटिंग्स बदलते हैं, तो प्रविष्टियाँ यहाँ दिखाई देती हैं।",
       loadFailed: "ऑडिट लॉग लोड नहीं हो सका।",
       tableHeaderTime: "समय",
       tableHeaderUser: "उपयोगकर्ता",
@@ -5323,7 +5387,10 @@ export const hi: TranslationKeys = {
       scopedPrefix: "स्कोप:",
       expiresPrefix: "समाप्ति {date}",
       deleteKeyTitle: "कुंजी हटाएं",
-      deleteConfirm: "यह API कुंजी हटाएं? इसका उपयोग करने वाले सभी इंटीग्रेशन काम करना बंद कर देंगे।",
+      deleteTitle: "API कुंजी हटाएं",
+      deleteBody:
+        '"{name}" को हटाने से इसका उपयोग करने वाला कोई भी इंटीग्रेशन रुक जाएगा। यह पूर्ववत नहीं किया जा सकता।',
+      deleteConfirmLabel: "कुंजी हटाएं",
       emptyState: "अभी कोई API कुंजी नहीं है। शुरू करने के लिए एक जनरेट करें।",
       loadFailed: "API कुंजियां लोड नहीं हो सकीं।",
     },
@@ -5365,6 +5432,7 @@ export const hi: TranslationKeys = {
       description: "उन्नत फ़ाइल प्रोसेसिंग के लिए AI मॉडल बंडल प्रबंधित करें।",
       installAll: "सभी इंस्टॉल करें",
       diskUsage: "डिस्क उपयोग: {size}",
+      readyTools: "आज़माने के लिए तैयार:",
       statusStale: "बंडल की स्थिति ताज़ा नहीं हो सकी। नीचे की सूची पुरानी हो सकती है।",
       sizeOnDisk: "डिस्क पर {size}",
       installed: "इंस्टॉल किया गया",
@@ -5389,9 +5457,13 @@ export const hi: TranslationKeys = {
       resetTitle: "AI परिवेश रीसेट करें",
       resetDescription:
         "सभी इंस्टॉल की गई AI सुविधाएं और डाउनलोड किए गए मॉडल हटा देता है, फिर नए सिरे से शुरुआत करता है। इसका उपयोग तब करें जब अपडेट के बाद AI टूल असामान्य व्यवहार करें और बंडल को फिर से इंस्टॉल करने से समस्या ठीक न हो।",
+      resetDescriptionPartial:
+        "सभी इंस्टॉल की गई AI सुविधाएं और डाउनलोड किए गए मॉडल हटा देता है, फिर नए सिरे से शुरुआत करता है। इस इंस्टॉलेशन में कोई शामिल Python आधार नहीं है, इसलिए साझा Python परिवेश बना रहता है और उसमें मौजूद कोई पुराना पैकेज भी बचा रहता है। यदि वही परिवेश समस्या है तो उसे स्वयं दोबारा बनाएं।",
       resetButton: "रीसेट करें",
       resetConfirmMessage:
         "इससे सभी इंस्टॉल की गई AI सुविधाएं और मॉडल हट जाएंगे। आपको उन्हें Hugging Face से दोबारा इंस्टॉल करना होगा। इसे पूर्ववत नहीं किया जा सकता।",
+      resetConfirmMessagePartial:
+        "इससे सभी इंस्टॉल की गई AI सुविधाएं और मॉडल हट जाएंगे। आपको उन्हें Hugging Face से दोबारा इंस्टॉल करना होगा। साझा Python परिवेश बना रहता है, इसलिए उसमें मौजूद कोई पुराना पैकेज भी बचा रहता है। इसे पूर्ववत नहीं किया जा सकता।",
       resetFailed: "रीसेट विफल: {error}",
       resetVenvKept:
         "साझा Python परिवेश को यथावत छोड़ दिया गया: इस इंस्टॉलेशन में उसे दोबारा बनाने के लिए कोई शामिल आधार नहीं है। मॉडल, डाउनलोड कैश और इंस्टॉल रिकॉर्ड मिटा दिए गए। यदि उसमें मौजूद कोई पुराना पैकेज ही समस्या है, तो वह परिवेश स्वयं दोबारा बनाएं।",
@@ -5423,6 +5495,10 @@ export const hi: TranslationKeys = {
     password: "पासवर्ड",
     loginButton: "लॉगिन",
     loggingIn: "लॉगिन हो रहा है...",
+    forgotPassword: "पासवर्ड भूल गए?",
+    forgotPasswordHelp:
+      "किसी एडमिन से सेटिंग्स > सदस्य में इसे रीसेट करने को कहें। अगर आप अकेले एडमिन हैं, तो सर्वर पर यह चलाएँ:",
+    forgotPasswordGuide: "खाता रिकवरी गाइड",
     invalidCredentials: "गलत यूज़रनेम या पासवर्ड",
     connectionError: "कनेक्शन त्रुटि",
     signInWith: "{provider} से साइन इन करें",
@@ -5511,6 +5587,12 @@ export const hi: TranslationKeys = {
     currentPasswordPlaceholder: "मौजूदा पासवर्ड दर्ज करें",
     newPasswordLabel: "नया पासवर्ड",
     generateButton: "मजबूत पासवर्ड जनरेट करें",
+    generateForMeButton: "मेरे लिए एक मजबूत पासवर्ड जनरेट करें",
+    generateHint: "अनुशंसित। आपका ब्राउज़र इसे आपके लिए सहेज सकता है।",
+    generatedTitle: "मजबूत पासवर्ड तैयार है",
+    regenerateButton: "दूसरा जनरेट करें",
+    generatedHint: "यह नीचे भर दिया गया है। इसे किसी सुरक्षित जगह कॉपी करें, या अपने ब्राउज़र को इसे सहेजने दें।",
+    savedConfirm: "मैंने यह पासवर्ड किसी सुरक्षित जगह सहेज लिया है",
     newPasswordPlaceholder: "नया पासवर्ड दर्ज करें",
     confirmPasswordLabel: "नए पासवर्ड की पुष्टि करें",
     confirmPasswordPlaceholder: "नया पासवर्ड दोहराएं",
@@ -5559,6 +5641,7 @@ export const hi: TranslationKeys = {
     templatesLabel: "टेम्पलेट",
     importButton: "इम्पोर्ट",
     noSavedPipelines: "कोई सहेजा गया Pipeline नहीं",
+    browseTemplates: "टेम्पलेट ब्राउज़ करें",
     stepCount: "({count} स्टेप)",
     stepCountPlural: "({count} स्टेप्स)",
     exportPipeline: "Pipeline एक्सपोर्ट करें",
@@ -5625,6 +5708,8 @@ export const hi: TranslationKeys = {
     fileCount: "{count} फ़ाइलें",
     fileCountSingular: "{count} फ़ाइल",
     noFilesFound: "कोई फ़ाइल नहीं मिली",
+    noMatchingFiles: "कोई मेल खाने वाली फ़ाइल नहीं",
+    clearSearch: "खोज साफ़ करें",
     loadFailed: "आपकी फ़ाइलें लोड नहीं हो सकीं।",
     selectFilePrompt: "विवरण देखने के लिए फ़ाइल चुनें",
     openFile: "फ़ाइल खोलें",
@@ -5649,6 +5734,7 @@ export const hi: TranslationKeys = {
     },
   },
   dropzone: {
+    unsupportedFileNamed: "{ext} फ़ाइलें इस टूल द्वारा समर्थित नहीं हैं",
     unsupportedFileType: "इस फाइल प्रकार को यह टूल सपोर्ट नहीं करता",
     urlFetchFailed: "URL से फाइल नहीं ला सके",
     ariaLabel: "फाइल ड्रॉप ज़ोन",
@@ -5663,6 +5749,8 @@ export const hi: TranslationKeys = {
     addUrlButton: "जोड़ें",
     importMultipleUrls: "कई URL इम्पोर्ट करें...",
     filesSelected: "{count} फाइलें चुनी गईं",
+    maxFileSize: "प्रति फ़ाइल {limit} तक",
+    fileTooLarge: "{file} {limit} की अपलोड सीमा से बड़ी है।",
     dropToAdd: "फाइलें जोड़ने के लिए छोड़ें",
     dropToReplace: "फाइल बदलने के लिए छोड़ें",
     ignoredWhileRunning: "प्रोसेसिंग चल रही है। फाइलें जोड़ने से पहले उसके पूरा होने की प्रतीक्षा करें।",
@@ -5681,11 +5769,21 @@ export const hi: TranslationKeys = {
     downloadAllZipSize: "सभी डाउनलोड करें (ZIP, {size})",
     downloadFilesZipSize: "{count} फ़ाइलें डाउनलोड करें (ZIP, {size})",
     downloadTypeSize: "{type} डाउनलोड करें ({size})",
+    copyImage: "छवि कॉपी करें",
+    nextSteps: "अगला",
+    nextStepsHint: "उसी फ़ाइल के साथ जारी रखें",
+    automationPromptTitle: "यह क्रम सहेजें?",
+    automationPromptBody:
+      "आपने इस सत्र में {count} चरण जोड़े। इन्हें ऐसी ऑटोमेशन के रूप में सहेजें जिसे आप फिर चला सकें।",
+    automationPromptAccept: "ऑटोमेशन के रूप में सहेजें",
+    automationPromptDismiss: "अभी नहीं",
+    warningsTitle: "चेतावनियों के साथ पूरा हुआ",
   },
   features: {
-    notEnabledTitle: "फीचर सक्रिय नहीं है",
     notEnabledDescription: "यह फीचर सक्रिय नहीं है। अपने एडमिनिस्ट्रेटर से इसे सेटिंग्स में सक्रिय करने को कहें।",
     requiresDownload: "इस फीचर के लिए अतिरिक्त डाउनलोड आवश्यक है (~{size})",
+    notInstalledTitle: "{name} अभी इंस्टॉल नहीं है",
+    adminCanInstall: "एक एडमिनिस्ट्रेटर इसे सेटिंग्स > AI फीचर्स से इंस्टॉल कर सकता है।",
     retryButton: "पुनः प्रयास",
     queued: "इंस्टॉलेशन की कतार में...",
     enableButton: "{name} सक्रिय करें",
@@ -5764,38 +5862,43 @@ export const hi: TranslationKeys = {
     versionLabel: "SnapOtter v{version}",
   },
   errors: {
-    networkFailed: "नेटवर्क त्रुटि",
+    networkFailed: "सर्वर से कनेक्ट नहीं हो पा रहा है। अपना कनेक्शन जांचें और फिर से प्रयास करें।",
     loadTemplatesFailed: "टेम्पलेट लोड नहीं हो सके",
     memeGenerationFailed: "मीम बनाना विफल रहा",
     loadFilesFailed: "फ़ाइलें लोड नहीं हो सकीं",
-    deleteFailed: "हटाना विफल रहा",
+    deleteFailed: "हटाया नहीं जा सका। सूची को रीफ़्रेश करें और फिर से प्रयास करें।",
     readPdfFailed: "PDF पढ़ी नहीं जा सकी",
     conversionFailed: "रूपांतरण विफल रहा",
     installFailed: "इंस्टॉलेशन शुरू नहीं हो सका",
     uninstallFailed: "अनइंस्टॉल विफल रहा",
     cancelInstallFailed: "इंस्टॉलेशन रद्द नहीं हो सका",
-    resetFailed: "रीसेट विफल रहा",
+    resetFailed:
+      "रीसेट नहीं हो सका। फिर से प्रयास करें, और अगर विफलता बनी रहे तो अपने सर्वर व्यवस्थापक से लॉग जांचने के लिए कहें।",
     codes: {
       MFA_ENROLLMENT_REQUIRED:
         "आपके व्यवस्थापक को दो-चरणीय साइन-इन की आवश्यकता है। जारी रखने के लिए इसे सेट करें।",
       ANALYSIS_EXPIRED: "यह विश्लेषण समाप्त हो गया है। फिर से शुरू करें।",
       BACKGROUND_REMOVAL_EXPIRED: "यह बैकग्राउंड हटाने का सत्र समाप्त हो गया है। फिर से शुरू करें।",
       BROWSER_CRASHED: "रेंडर करते समय ब्राउज़र क्रैश हो गया। फिर से कोशिश करें।",
-      BROWSER_NOT_AVAILABLE: "इस टूल को जिस ब्राउज़र की ज़रूरत है, वह अभी उपलब्ध नहीं है।",
+      BROWSER_NOT_AVAILABLE:
+        "इस टूल को जिस ब्राउज़र की ज़रूरत है, वह अभी उपलब्ध नहीं है। थोड़ी देर बाद फिर से कोशिश करें, या अपने सर्वर व्यवस्थापक से ब्राउज़र इंस्टॉल जाँचने के लिए कहें।",
       DECODED_DATA_NOT_TEXT:
-        "यह Base64 टेक्स्ट नहीं, बाइनरी डेटा में डिकोड होता है, इसलिए इसे यहाँ नहीं दिखाया जा सकता।",
-      DEPENDENCY_VALIDATION_FAILED: "यह सेटिंग एक ऐसी सेटिंग पर निर्भर है जो मान्य नहीं है।",
+        "यह Base64 टेक्स्ट नहीं, बाइनरी डेटा में डिकोड होता है, इसलिए इसे यहाँ नहीं दिखाया जा सकता। जाँचें कि आपने किसी टेक्स्ट मान का Base64 पेस्ट किया है, फिर फिर से कोशिश करें।",
+      DEPENDENCY_VALIDATION_FAILED:
+        "यह सेटिंग एक ऐसी सेटिंग पर निर्भर है जो मान्य नहीं है। जिस सेटिंग पर यह निर्भर है उसे ठीक करें, फिर फिर से कोशिश करें।",
       ENCODED_TEXT_INVALID: "यह मान्य Base64 नहीं है। अतिरिक्त अक्षर या कटा हुआ अंत जाँचें।",
       FEATURE_CPU_UNSUPPORTED:
-        "इस फ़ीचर के लिए AVX सपोर्ट वाला CPU चाहिए, और इस सर्वर के CPU में यह नहीं है।",
+        "इस फ़ीचर के लिए AVX सपोर्ट वाला CPU चाहिए, और इस सर्वर के CPU में यह नहीं है। नए CPU वाले सर्वर का उपयोग करें या कोई दूसरा टूल चुनें।",
       FEATURE_INCOMPATIBLE: "यह फ़ीचर मौजूदा सेटिंग के साथ नहीं चल सकता।",
-      FST_REQ_FILE_TOO_LARGE: "यह फ़ाइल अपलोड करने के लिए बहुत बड़ी है।",
+      FST_REQ_FILE_TOO_LARGE:
+        "यह फ़ाइल अपलोड करने के लिए बहुत बड़ी है। छोटी फ़ाइल आज़माएं, या अपने सर्वर व्यवस्थापक से अपलोड सीमा बढ़ाने के लिए कहें।",
       IDLE_TIMEOUT: "निष्क्रिय रहने के कारण आपको साइन आउट कर दिया गया। फिर से साइन इन करें।",
-      INPUT_MISSING: "इस चरण के लिए ज़रूरी कोई फ़ाइल या सेटिंग मौजूद नहीं है।",
-      INVALID_CIDR: "यह IP पता सीमा मान्य नहीं है।",
+      INPUT_MISSING:
+        "इस चरण के लिए ज़रूरी कोई फ़ाइल या सेटिंग मौजूद नहीं है। गुम फ़ाइल या सेटिंग जोड़ें, फिर फिर से कोशिश करें।",
+      INVALID_CIDR: "यह IP पता सीमा मान्य नहीं है। इसे CIDR रूप में दर्ज करें, जैसे 10.0.0.0/8।",
       INVALID_CODE: "यह कोड मान्य नहीं है। फिर से कोशिश करें।",
       INVALID_PASSWORD: "यह पासवर्ड सही नहीं है।",
-      INVALID_STORED_NAME: "यह संग्रहीत फ़ाइल नाम मान्य नहीं है।",
+      INVALID_STORED_NAME: "यह संग्रहीत फ़ाइल नाम मान्य नहीं है। फ़ाइल सूची रीफ़्रेश करें, फिर फिर से कोशिश करें।",
       LOGIN_THROTTLED: "साइन-इन के बहुत अधिक प्रयास हुए। कुछ मिनट रुककर फिर से कोशिश करें।",
       MFA_ALREADY_ENABLED: "इस खाते में दो-चरणीय साइन-इन पहले से चालू है।",
       MFA_ATTEMPTS_EXHAUSTED: "बहुत अधिक गलत कोड दर्ज हुए। साइन-इन फिर से शुरू करें।",
@@ -5803,7 +5906,7 @@ export const hi: TranslationKeys = {
       MFA_NOT_ENABLED: "इस खाते में दो-चरणीय साइन-इन चालू नहीं है।",
       MFA_POLICY_UNAVAILABLE: "दो-चरणीय नीति की जाँच नहीं हो सकी। फिर से कोशिश करें।",
       MUST_CHANGE_PASSWORD: "आगे बढ़ने से पहले आपको अपना पासवर्ड बदलना होगा।",
-      NOT_ANIMATED: "यह फ़ाइल एनिमेटेड GIF नहीं है।",
+      NOT_ANIMATED: "यह फ़ाइल एनिमेटेड GIF नहीं है। कोई एनिमेटेड GIF चुनें, फिर फिर से कोशिश करें।",
       NO_PENDING_ENROLLMENT: "कोई दो-चरणीय सेटअप जारी नहीं है। उसे फिर से शुरू करें।",
       OIDC_DISCOVERY_FAILED: "सिंगल साइन-ऑन प्रदाता तक पहुँचा नहीं जा सका।",
       OIDC_DISCOVERY_TIMEOUT: "सिंगल साइन-ऑन प्रदाता ने समय पर जवाब नहीं दिया।",
@@ -5812,34 +5915,51 @@ export const hi: TranslationKeys = {
       OIDC_ISSUER_SCHEME_MISMATCH: "सिंगल साइन-ऑन जारीकर्ता का पता उसकी स्कीम से मेल नहीं खाता।",
       OIDC_NO_PASSWORD: "यह खाता सिंगल साइन-ऑन से साइन इन करता है, इसलिए इसमें पासवर्ड नहीं है।",
       PASSWORD_CHANGED: "आपका पासवर्ड बदल दिया गया है। फिर से साइन इन करें।",
-      READONLY_SETTING: "यह सेटिंग केवल पढ़ने के लिए है।",
+      READONLY_SETTING:
+        "यह सेटिंग सर्वर द्वारा प्रबंधित होती है, इसलिए इसे यहाँ बदला नहीं जा सकता। अगर इसे बदलना हो तो अपने सर्वर व्यवस्थापक से कहें।",
       SELF_DELETE: "आप अपना खुद का खाता नहीं हटा सकते।",
       SELF_DEMOTE: "आप अपनी खुद की एडमिनिस्ट्रेटर भूमिका नहीं हटा सकते।",
       SELF_LOCKOUT: "इस बदलाव से आप खुद लॉक आउट हो जाएँगे।",
       SETTING_DECRYPTION_FAILED: "यह सेटिंग पढ़ी नहीं जा सकी। इसे फिर से दर्ज करें।",
-      STAGED_DISCARD_FAILED: "स्टेज की गई फ़ाइल को छोड़ा नहीं जा सका।",
-      UNKNOWN_ROLE: "वह भूमिका मौजूद नहीं है।",
-      UNKNOWN_SETTING: "वह सेटिंग मौजूद नहीं है।",
-      UNKNOWN_TEAM: "वह टीम मौजूद नहीं है।",
+      STAGED_DISCARD_FAILED:
+        "स्टेज की गई फ़ाइल को छोड़ा नहीं जा सका। पेज रीफ़्रेश करें और फिर से कोशिश करें; अगर समस्या बनी रहे तो अपने सर्वर व्यवस्थापक से लॉग जाँचने के लिए कहें।",
+      UNKNOWN_ROLE: "वह भूमिका मौजूद नहीं है। सूची में से कोई भूमिका चुनें।",
+      UNKNOWN_SETTING: "वह सेटिंग मौजूद नहीं है। पेज रीफ़्रेश करें, फिर फिर से कोशिश करें।",
+      UNKNOWN_TEAM: "वह टीम मौजूद नहीं है। सूची में से कोई टीम चुनें।",
       USERNAME_RACE_EXHAUSTED: "वह उपयोगकर्ता नाम पहले से लिया जा चुका है। कोई दूसरा चुनें।",
-      USER_LIMIT_REACHED: "इस इंस्टेंस की उपयोगकर्ता सीमा पूरी हो चुकी है।",
+      USER_LIMIT_REACHED:
+        "इस इंस्टेंस की उपयोगकर्ता सीमा पूरी हो चुकी है। अपने सर्वर व्यवस्थापक से सीमा बढ़ाने के लिए कहें।",
       WEBHOOK_DECRYPTION_FAILED: "वेबहुक सीक्रेट पढ़ा नहीं जा सका। इसे फिर से दर्ज करें।",
-      FEATURE_NOT_INSTALLED: "यह सुविधा अभी इंस्टॉल नहीं है।",
-      FEATURE_NOT_LICENSED: "इस सुविधा के लिए लाइसेंस चाहिए।",
-      ESCALATION_DENIED: "आप अपनी पहुँच से ज़्यादा पहुँच नहीं दे सकते।",
-      LAST_ADMIN: "कम से कम एक व्यवस्थापक बचा रहना चाहिए।",
-      USER_DISABLED: "यह खाता अक्षम है।",
+      FEATURE_NOT_INSTALLED:
+        "यह सुविधा अभी इंस्टॉल नहीं है। इसे सेटिंग्स > AI सुविधाओं में इंस्टॉल करें, या अपने सर्वर व्यवस्थापक से इंस्टॉल करने के लिए कहें।",
+      FEATURE_NOT_LICENSED:
+        "इस सुविधा के लिए लाइसेंस चाहिए। अपने सर्वर व्यवस्थापक से लाइसेंस जोड़ने के लिए कहें, फिर फिर से कोशिश करें।",
+      ESCALATION_DENIED:
+        "आप अपनी पहुँच से ज़्यादा पहुँच नहीं दे सकते। यह बदलाव अपने लिए किसी व्यवस्थापक से करवाएँ।",
+      LAST_ADMIN:
+        "कम से कम एक व्यवस्थापक बचा रहना चाहिए। पहले किसी दूसरे उपयोगकर्ता को व्यवस्थापक बनाएँ, फिर फिर से कोशिश करें।",
+      USER_DISABLED: "यह खाता अक्षम है। अपने सर्वर व्यवस्थापक से खाता फिर से सक्षम करने के लिए कहें।",
       MFA_EXPIRED: "आपका सत्यापन समाप्त हो गया है। फिर से शुरू करें।",
-      ENGINE_UNAVAILABLE: "यह प्रोसेसिंग इंजन अभी उपलब्ध नहीं है।",
-      STORAGE_QUOTA_EXCEEDED: "स्टोरेज कोटा पार हो गया।",
-      TARGET_SIZE_EXCEEDED: "नतीजा लक्ष्य आकार तक नहीं पहुँच सकता।",
-      TOO_MANY_FRAMES: "इस फ़ाइल में प्रोसेस करने के लिए बहुत ज़्यादा फ़्रेम हैं।",
+      ENGINE_UNAVAILABLE:
+        "यह प्रोसेसिंग इंजन अभी उपलब्ध नहीं है। थोड़ी देर बाद फिर से कोशिश करें, या कोई दूसरा टूल चुनें।",
+      OCR_RUNTIME_UNAVAILABLE:
+        "OCR रनटाइम उपलब्ध नहीं है। सेटिंग्स > AI सुविधाओं में Accurate OCR पैक इंस्टॉल या अपडेट करें, फिर दोबारा प्रयास करें।",
+      STORAGE_QUOTA_EXCEEDED:
+        "आपका स्टोरेज स्थान खत्म हो गया है। कुछ सहेजी गई फ़ाइलें हटाएं, या किसी व्यवस्थापक से अपना कोटा बढ़ाने के लिए कहें।",
+      TARGET_SIZE_EXCEEDED: "नतीजा लक्ष्य आकार तक नहीं पहुँच सकता। बड़ा लक्ष्य आकार या कम गुणवत्ता चुनें।",
+      TOO_MANY_FRAMES:
+        "इस फ़ाइल में प्रोसेस करने के लिए बहुत ज़्यादा फ़्रेम हैं। कम फ़्रेम या छोटी एनिमेशन इस्तेमाल करें, फिर फिर से कोशिश करें।",
       FEATURE_INSTALL_BUSY:
         "इंस्टॉलेशन AI वातावरण को अपडेट कर रहा है और इसे अभी रोका नहीं जा सकता। यह जल्द ही पूरा हो जाएगा।",
       MULTI_FRAME_UNSUPPORTED:
         "यह टूल एक बार में एक ही इमेज एडिट करता है। पहले पेजों या फ़्रेमों को अलग-अलग इमेज में बाँटें।",
+      SVG_TOO_LARGE:
+        "यह SVG प्रोसेस करने के लिए बहुत बड़ा या जटिल है। SVG को सरल बनाएँ या छोटा SVG इस्तेमाल करें, फिर फिर से कोशिश करें।",
+      SVG_ENCODING_UNSUPPORTED:
+        "इस SVG को UTF-8 में एन्कोड किया होना चाहिए। इसे UTF-8 में सेव करें और दोबारा कोशिश करें।",
       CANCELED: "ऑपरेशन रद्द कर दिया गया।",
-      PAGE_OUT_OF_RANGE: "इस पेज रेंज में ऐसा पेज है जो इस PDF में नहीं है।",
+      PAGE_OUT_OF_RANGE:
+        "इस पेज रेंज में ऐसा पेज है जो इस PDF में नहीं है। पेज संख्या जाँचें और उसके भीतर की सीमा दर्ज करें।",
       INVALID_PAGE_RANGE: "यह पेज रेंज मान्य नहीं है। 1-3,5 जैसे पेज नंबर इस्तेमाल करें।",
       CANNOT_REMOVE_ALL_PAGES: "आप सभी पेज नहीं हटा सकते। कम से कम एक पेज रखें।",
       NESTING_TOO_DEEP: "यह फ़ाइल कन्वर्ट करने के लिए बहुत ज़्यादा नेस्टेड है।",
@@ -5848,6 +5968,8 @@ export const hi: TranslationKeys = {
       PDF_DAMAGED: "यह PDF खराब है। इसे PDF रिपेयर टूल से ठीक करें, फिर दोबारा कोशिश करें।",
       PDF_PASSWORD_PROTECTED:
         "यह PDF पासवर्ड से सुरक्षित है। इसे PDF अनलॉक टूल से अनलॉक करें, फिर दोबारा कोशिश करें।",
+      SVG_TOO_COMPLEX:
+        "इस SVG को रेंडर होने में बहुत समय लगता है। इसके फ़िल्टर या दोहराए गए आकार सरल करें और दोबारा कोशिश करें।",
       IMAGE_TOO_LARGE: "यह इमेज प्रोसेस करने के लिए बहुत बड़ी है। इसका आकार कम करें और दोबारा कोशिश करें।",
       RESULT_TOO_LARGE:
         "इन सेटिंग्स से बनने वाला नतीजा बहुत बड़ा होगा। छोटी इमेज या ऐसी सेटिंग्स इस्तेमाल करें जिनसे छोटा नतीजा बने।",
@@ -5856,13 +5978,13 @@ export const hi: TranslationKeys = {
         "यह इमेज पढ़ी नहीं जा सकी। फ़ाइल खराब हो सकती है या ऐसी एन्कोडिंग में हो सकती है जिसे यह टूल सपोर्ट नहीं करता।",
       INVALID_SETTINGS: "ये सेटिंग्स इस फ़ाइल के साथ काम नहीं करतीं। मान जाँचें और दोबारा कोशिश करें।",
       CHART_DATA_INVALID:
-        "चार्ट मेकर इस फ़ाइल से चार्ट डेटा नहीं पढ़ सका। ज़्यादा से ज़्यादा 100 पंक्तियों वाली CSV या JSON इस्तेमाल करें, हर पंक्ति में एक लेबल और शून्य या उससे बड़ी संख्या हो।",
+        "चार्ट मेकर इस फ़ाइल से चार्ट डेटा नहीं पढ़ सका। ऐसी CSV या JSON इस्तेमाल करें जिसमें हर पंक्ति में एक लेबल और शून्य या उससे बड़ी संख्या हो, और डेटा बहुत बड़ा होने पर कम पंक्तियाँ रखें।",
       NO_FACE_DETECTED: "कोई चेहरा नहीं मिला। अच्छी रोशनी में सामने से ली गई साफ़ फ़ोटो अपलोड करें।",
       TARGET_SIZE_UNREACHABLE: "यह फ़ाइल टारगेट साइज़ जितनी छोटी नहीं की जा सकती। बड़ा टारगेट आज़माएँ।",
       TOO_MANY_PAGES:
         "इस PDF में एक साथ प्रोसेस करने के लिए बहुत ज़्यादा पेज हैं। कम पेज चुनें और दोबारा कोशिश करें।",
       METADATA_DAMAGED:
-        "इस इमेज का मौजूदा मेटाडेटा खराब है, इसलिए इसे सुरक्षित रूप से एडिट नहीं किया जा सकता।",
+        "इस इमेज का मौजूदा मेटाडेटा खराब है, इसलिए इसे सुरक्षित रूप से एडिट नहीं किया जा सकता। पहले मेटाडेटा हटाएँ, फिर फिर से कोशिश करें।",
       REMOTE_RESOURCES_DISABLED:
         "यह फ़ाइल इंटरनेट से इमेज या स्टाइल लोड करती है, जिसकी इस सर्वर पर अनुमति नहीं है। उन्हें फ़ाइल में ही जोड़ें और दोबारा कोशिश करें।",
       TOO_MANY_PIXELS:
@@ -5872,7 +5994,8 @@ export const hi: TranslationKeys = {
       FONT_UNSUPPORTED:
         "इस फ़ॉन्ट को कन्वर्ट नहीं किया जा सका। यह खराब हो सकता है, बहुत बड़ा हो सकता है, फ़ॉन्ट कलेक्शन (.ttc) हो सकता है, या ऐसा वेरिएबल फ़ॉन्ट हो सकता है जिसे यह फ़ॉर्मैट सपोर्ट नहीं करता।",
     },
-    generic: "एक त्रुटि हुई",
+    generic:
+      "कुछ गड़बड़ हो गई। फिर से प्रयास करें, और अगर यह बार-बार हो तो अपने सर्वर व्यवस्थापक से लॉग जांचने के लिए कहें।",
     offline: "आप ऑफलाइन हैं",
     reconnecting: "सर्वर से पुनः कनेक्ट हो रहा है...",
     connected: "कनेक्टेड",
@@ -5883,6 +6006,8 @@ export const hi: TranslationKeys = {
     connectionError: "कनेक्शन त्रुटि",
     fileTooLarge:
       "यह फ़ाइल अपलोड करने के लिए बहुत बड़ी है। छोटी फ़ाइल आज़माएँ या अपने सर्वर एडमिन से अपलोड सीमा बढ़ाने के लिए कहें।",
+    fileTooLargeWithLimit:
+      "यह फ़ाइल {limit} की अपलोड सीमा से बड़ी है। छोटी फ़ाइल आज़माएँ या अपने सर्वर एडमिन से अपलोड सीमा बढ़ाने के लिए कहें।",
     featureNotInstalledForTool:
       '{tool} के लिए "{feature}" फीचर ज़रूरी है। इसे सेटिंग्स → AI फीचर्स में सक्रिय करें।',
     featureNotInstalled: '"{feature}" फीचर इंस्टॉल नहीं है। इसे सेटिंग्स → AI फीचर्स में सक्रिय करें।',
@@ -5930,6 +6055,12 @@ export const hi: TranslationKeys = {
     fileNotFoundInBatch: "बैच परिणामों में फ़ाइल नहीं मिली",
     noFilesSelected: "कोई फ़ाइल नहीं चुनी गई",
   },
+  commandPalette: {
+    placeholder: "टूल्स खोजें...",
+    empty: "कोई टूल नहीं मिला",
+    hint: "खोजने के लिए टूल या काम लिखें",
+  },
+
   sidebar: {
     sponsor: "हमारा समर्थन करें",
     tools: "टूल्स",
@@ -5944,6 +6075,10 @@ export const hi: TranslationKeys = {
   toolCard: {
     pin: "पिन करें",
     unpin: "अनपिन करें",
+    aiStatusNotInstalled: "AI फीचर इंस्टॉल नहीं है",
+    aiStatusQueued: "AI फीचर इंस्टॉलेशन के लिए कतार में है",
+    aiStatusInstalling: "AI फीचर इंस्टॉल हो रहा है",
+    needsAdmin: "एडमिन आवश्यक",
   },
   appLayout: {
     mobileNavTools: "टूल्स",
@@ -6030,8 +6165,14 @@ export const hi: TranslationKeys = {
     notInstalled: "इंस्टॉल नहीं है",
     queued: "इंस्टॉल के लिए कतार में",
     installing: "इंस्टॉल हो रहा है",
-    imageNOfTotal: "छवि {n} / {total}",
-    processingComplete: "छवि सफलतापूर्वक प्रोसेस हुई",
+    fileNOfTotal: "फ़ाइल {n} / {total}",
+    processingComplete: "प्रोसेसिंग पूरी हुई",
+    fileStatusCompleted: "पूर्ण",
+    fileStatusFailed: "विफल",
+    fileStatusProcessing: "प्रोसेस हो रहा है",
+    fileStatusWaiting: "प्रतीक्षारत",
+    batchRunComplete: "{total} में से {completed} पूर्ण।",
+    batchRunCompleteWithFailures: "{total} में से {completed} पूर्ण, {failed} विफल।",
     processingFailed: "प्रोसेसिंग विफल",
     settingsDialog: "सेटिंग्स",
     helpDialog: "सहायता",

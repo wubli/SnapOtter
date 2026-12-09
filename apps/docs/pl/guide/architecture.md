@@ -1,8 +1,8 @@
 ---
 description: "Struktura monorepozytorium, architektura aplikacji i pakietów, cykl życia żądania oraz zapotrzebowanie na zasoby w SnapOtter."
-i18n_source_hash: 9a22dc09e976
-i18n_provenance: human
-i18n_output_hash: def9eb02d8d4
+i18n_source_hash: dbd292a9ff03
+i18n_provenance: machine
+i18n_output_hash: 7e074b717481
 i18n_hash_version: 2
 ---
 
@@ -37,11 +37,11 @@ Ten pakiet nie ma zależności sieciowych i działa w całości w procesie.
 
 ### `@snapotter/ai` {#snapotter-ai}
 
-Warstwa pomostowa wywołująca środowiska wykonawcze natywne i Python ML. Większość narzędzi Python używa trwałego dispatcher, który wstępnie importuje duże biblioteki (PIL, NumPy, MediaPipe, rembg), więc kolejne wywołania pomijają obciążenie związane z importem. OCR jest izolowany od tego zmiennego środowiska współdzielonego: `fast` wywołuje natywny Tesseract, podczas gdy `balanced` i `best` używają dedykowanego, trwałego JSONL dispatcher przypiętego do aktywnej, niezmiennej generacji RapidOCR/ONNX. Każde żądanie zawiera generation lease. Aktywacja najpierw uruchamia smoke test na kandydacie, a następnie atomowo przełącza się na jego dispatcher. Poprzednie dispatcher drenuje, zanim zostanie wygenerowane, i zostanie usunięte.
+Warstwa pomostowa wywołująca środowiska wykonawcze natywne i Python ML. Większość narzędzi Python używa trwałego dispatcher, który wstępnie importuje duże biblioteki (PIL, NumPy, MediaPipe, rembg), więc kolejne wywołania pomijają obciążenie związane z importem. OCR jest izolowany od tego zmiennego środowiska współdzielonego: `fast` wywołuje natywny Tesseract, podczas gdy `balanced` i `best` używają dedykowanego, trwałego JSONL dispatcher przypiętego do aktywnej, niezmiennej generacji RapidOCR/ONNX. Każde żądanie utrzymuje generation lease. Aktywacja najpierw uruchamia smoke test na kandydacie, a następnie atomowo przełącza się na jego dispatcher. Poprzedni dispatcher kończy obsługę bieżących żądań, zanim jego generacja zostanie usunięta przez garbage collection.
 
 **Modele nie są wstępnie ładowane.** Każdy skrypt narzędzia ładuje swoje wagi modelu z dysku w momencie żądania i odrzuca je po zakończeniu żądania. Zobacz [Zapotrzebowanie na zasoby](#resource-footprint), aby poznać pełny profil pamięci.
 
-Obsługiwane operacje: usuwanie tła (rembg/BiRefNet), skalowanie (RealESRGAN), rozmycie twarzy (MediaPipe), ulepszanie twarzy (GFPGAN/CodeFormer), usuwanie obiektów (LaMa ONNX), OCR (Tesseract i RapidOCR z modelami PP-OCR ONNX), kolorowanie (DDColor), usuwanie szumu, efekt czerwonych oczu usuwanie, przywracanie zdjęć, generowanie zdjęć paszportowych, utrwalanie przezroczystości (matowanie BiRefNet HR) i zmiana rozmiaru z uwzględnieniem zawartości (Go Caire binary).
+Obsługiwane operacje: usuwanie tła (rembg/BiRefNet), skalowanie (RealESRGAN), rozmycie twarzy (MediaPipe), ulepszanie twarzy (GFPGAN/CodeFormer), usuwanie obiektów (LaMa ONNX), OCR (Tesseract i RapidOCR z modelami PP-OCR ONNX), kolorowanie (DDColor), usuwanie szumu, usuwanie efektu czerwonych oczu, przywracanie zdjęć, generowanie zdjęć paszportowych, utrwalanie przezroczystości (matowanie BiRefNet HR) i zmiana rozmiaru z uwzględnieniem zawartości (Go caire binary).
 
 Skrypty Python są dostępne w `packages/ai/python/`. Duże opcjonalne pakiety modeli są instalowane na żądanie w trwałym woluminie `/data/ai`. Dokładny OCR wykorzystuje podpisane artefakty specyficzne dla platformy; wbudowana warstwa Tesseract nie wymaga pobierania pakietu modeli.
 
@@ -88,7 +88,7 @@ Ta witryna VitePress. Wdrażana automatycznie do Cloudflare Pages przy wypchnię
 2. Frontend wysyła wieloczęściowe żądanie POST do `/api/v1/tools/:section/:toolId` z plikiem i ustawieniami.
 3. Trasa API waliduje dane wejściowe za pomocą Zod, a następnie rozdziela przetwarzanie.
 4. W przypadku standardowych narzędzi zadanie jest kolejkowane do odpowiedniej puli BullMQ (image, media lub docs w zależności od modalności). Proces roboczy BullMQ działający w procesie automatycznie orientuje obraz na podstawie metadanych EXIF, uruchamia funkcję przetwarzającą narzędzia i zwraca wynik.
-5. W przypadku większości narzędzi AI most TypeScript wysyła żądanie do trwałego Python dispatcher. Zamiast tego szybki OCR wywołuje Tesseract, a dokładny OCR uruchamia przypięty plik wykonywalny z aktywnej, niezmiennej generacji OCR. Żądany poziom OCR jest ustalany na wejściu i nigdy nie jest zmieniany w trybie cichym podczas wykonywania.
+5. W przypadku większości narzędzi AI most TypeScript wysyła żądanie do trwałego Python dispatcher. Zamiast tego szybki OCR wywołuje Tesseract, a dokładny OCR uruchamia przypięty plik wykonywalny z aktywnej, niezmiennej generacji OCR. Żądany poziom OCR jest ustalany na wejściu i nigdy nie jest po cichu zmieniany podczas wykonywania.
 6. Postęp zadania jest utrwalany w tabeli `jobs` w PostgreSQL, więc stan przetrwa ponowne uruchomienia kontenera. Aktualizacje w czasie rzeczywistym są dostarczane przez SSE pod adresem `/api/v1/jobs/:jobId/progress`.
 7. API zwraca `jobId` i `downloadUrl`. Użytkownik pobiera przetworzony plik z `/api/v1/download/:jobId/:filename`.
 
@@ -110,15 +110,16 @@ Proces Node.js/Fastify, PostgreSQL i Redis są uruchomione. Typowa pamięć RAM 
 |-----------|-------------|---------------------|
 | Serwer Fastify + Postgres + Redis | Uruchomienie kontenera | ~200-300 MB łącznie |
 | Procesy robocze BullMQ | Uruchomienie kontenera (w procesie) | Jeden proces roboczy na pulę (image, media, ai, docs, system) |
-| Dyspozytor Pythona | Pierwsze żądanie narzędzia AI | Interpreter Pythona + wstępnie zaimportowane biblioteki (PIL, NumPy, MediaPipe, rembg) - bez wag modeli |
-| Wagi modeli AI | W trakcie żądania konkretnego narzędzia | Ładowane z dysku, zwalniane po zakończeniu żądania |
+| Dyspozytor Pythona | Pierwsze żądanie narzędzia AI | Interpreter Pythona + wstępnie zaimportowane biblioteki (PIL, NumPy, MediaPipe, rembg), około 1,3 GB po rozgrzaniu. Kończy działanie po [`AI_SIDECAR_IDLE_TIMEOUT`](/pl/guide/configuration#env-ai-sidecar-idle-timeout) (600 s) bez żądań |
+| Środowisko dokładnego OCR | Pierwsze żądanie OCR w trybie `balanced` lub `best` | Około 0,7 GB po rozgrzaniu. Tak samo kończy działanie po bezczynności |
+| Wagi modeli AI | W trakcie żądania konkretnego narzędzia | Ładowane z dysku. Na hoście z GPU mogą pozostać w pamięci podręcznej między żądaniami (zobacz niżej) |
 
 ### Ładowanie modeli {#model-loading}
 
-Wszystkie pliki wag modeli (łącznie kilka GB) znajdują się na dysku w `/opt/models/` przez cały czas. Każdy skrypt narzędzia AI ładuje do pamięci tylko własne modele na czas trwania żądania, po czym je zwalnia. Niektóre skrypty jawnie wywołują `del model` i `torch.cuda.empty_cache()` po inferencji, aby zapewnić natychmiastowy zwrot pamięci.
+Pliki wag modeli znajdują się na dysku w `/data/ai/models` (`MODELS_PATH`). Każdy skrypt narzędzia AI ładuje do pamięci tylko własne modele.
 
-Między żądaniami nie ma pamięci podręcznej modeli. Uruchamianie tego samego narzędzia AI jedno po drugim ładuje model za każdym razem. Utrzymuje to pamięć w stanie spoczynku bliską zeru kosztem opóźnienia związanego z ładowaniem modelu przy każdym żądaniu AI.
+Na hoście z GPU załadowane modele pozostają w pamięci podręcznej sesji, więc kolejne uruchomienia tego samego narzędzia pomijają ponowne ładowanie. Pamięć podręczna domyślnie zajmuje do 40% pamięci GPU ([`AI_SESSION_CACHE_BYTES`](/pl/guide/configuration#env-ai-session-cache-bytes)) i usuwa model, który nie był używany przez [`AI_SESSION_IDLE_TIMEOUT`](/pl/guide/configuration#env-ai-session-idle-timeout) (600 s). Na hoście bez GPU domyślnie nie ma pamięci podręcznej, więc każde żądanie AI ładuje swój model, a potem go zwalnia. Gdy dyspozytor kończy działanie z powodu bezczynności, wszystkie modele z pamięci podręcznej znikają razem z nim.
 
 ### Zimny start pierwszego żądania AI {#first-ai-request-cold-start}
 
-Dyspozytor Pythona nie jest uruchomiony, gdy kontener startuje. Pierwsze żądanie AI wyzwala równolegle dwie rzeczy: dyspozytor zaczyna się rozgrzewać w tle, a samo żądanie awaryjnie korzysta z jednorazowego uruchomienia podprocesu Pythona. Gdy dyspozytor zasygnalizuje gotowość, wszystkie kolejne żądania AI używają go bezpośrednio i pomijają koszt uruchamiania podprocesu.
+Dyspozytor Pythona nie działa w chwili uruchomienia kontenera. Pierwsze żądanie AI uruchamia go i czeka, aż będzie gotowy, co zajmuje kilka sekund na zaimportowanie bibliotek. Kolejne żądania korzystają z działającego dyspozytora, dopóki nie będzie bezczynny przez `AI_SIDECAR_IDLE_TIMEOUT`; ustaw `0`, aby działał cały czas. Proces Pythona dla narzędzi dokumentów ma ten sam cykl życia.

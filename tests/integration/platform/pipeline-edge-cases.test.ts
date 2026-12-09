@@ -14,6 +14,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { db, schema } from "../../../apps/api/src/db/index.js";
 import * as objectStorage from "../../../apps/api/src/lib/object-storage.js";
 import { fixtures, readFixture } from "../../fixtures/index.js";
+import { hasWeasyprint } from "../../helpers/python-gate.js";
+import { expectOutcome } from "../../helpers/response-oracle.js";
 import { batchJobIdFor } from "../batch-alias.js";
 import {
   buildTestApp,
@@ -1224,7 +1226,7 @@ describe("Pipeline execute ingress preprocessing", () => {
     // 400 means the HEIC was decoded and validation reached unknown step 2;
     // 422 means this environment has no heif decoder binary. Both are the
     // route's real contract for this input.
-    expect([400, 422]).toContain(res.statusCode);
+    expectOutcome(res, [400, 422]);
     const json = JSON.parse(res.body);
     if (res.statusCode === 400) {
       expect(json.error).toMatch(/step 2/i);
@@ -1241,7 +1243,7 @@ describe("Pipeline execute ingress preprocessing", () => {
       ],
     });
 
-    expect([400, 422]).toContain(res.statusCode);
+    expectOutcome(res, [400, 422]);
     const json = JSON.parse(res.body);
     if (res.statusCode === 400) {
       expect(json.error).toMatch(/step 2/i);
@@ -1274,11 +1276,11 @@ describe("Pipeline OCR step ingress gating", () => {
       steps: [{ toolId: "ocr", settings: { quality: "best" } }],
     });
 
-    expect(res.statusCode).toBe(501);
     const json = JSON.parse(res.body);
-    // Hosts without a published runtime report NOT_INSTALLED; hosts the
-    // runtime does not target report INCOMPATIBLE. Both are 501 refusals.
+    // Hosts without a published runtime report NOT_INSTALLED (409); hosts the
+    // runtime does not target report INCOMPATIBLE (501).
     expect(["FEATURE_NOT_INSTALLED", "FEATURE_INCOMPATIBLE"]).toContain(json.code);
+    expect(res.statusCode).toBe(json.code === "FEATURE_NOT_INSTALLED" ? 409 : 501);
     expect(json.requestedQuality).toBe("best");
     expect(json.compatibilityReason).toBeDefined();
   });
@@ -1384,7 +1386,7 @@ describe("Pipeline AI step bundle gating", () => {
       ],
     });
 
-    expect(res.statusCode).toBe(501);
+    expect(res.statusCode).toBe(409);
     const json = JSON.parse(res.body);
     expect(json.code).toBe("FEATURE_NOT_INSTALLED");
     expect(json.feature).toBe("background-removal");
@@ -1397,7 +1399,7 @@ describe("Pipeline AI step bundle gating", () => {
       steps: [{ toolId: "remove-background", settings: {} }],
     });
 
-    expect(res.statusCode).toBe(501);
+    expect(res.statusCode).toBe(409);
     const json = JSON.parse(res.body);
     expect(json.code).toBe("FEATURE_NOT_INSTALLED");
     expect(json.feature).toBe("background-removal");
@@ -1680,4 +1682,35 @@ describe.skipIf(!gsAvailable())("Pipeline batch step notes", () => {
     // 1 KB is out of reach for both, and a note every file shares goes out once.
     expect(notes).toEqual({ [FILE_NOTES_ALL_FILES]: { targetMet: false, targetKb: 1 } });
   }, 180_000);
+});
+
+// #5704: a pipeline step carries the tool's own warnings, as an ordinary run
+// does (#5699), so a refused-resource notice reaches the single-file result.
+describe.skipIf(!hasWeasyprint)("Pipeline step notes: tool warnings (#5704)", () => {
+  it("carries an html-to-pdf refusal notice on the step", async () => {
+    const remote = "https://example.com/cover.png";
+    const page = Buffer.from(
+      `<!doctype html><html><body><img src="${remote}" alt="cover"></body></html>`,
+    );
+    const { body, contentType } = createMultipartPayload([
+      { name: "file", filename: "cover.html", contentType: "text/html", content: page },
+      {
+        name: "pipeline",
+        content: JSON.stringify({ steps: [{ toolId: "html-to-pdf", settings: {} }] }),
+      },
+    ]);
+
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/v1/pipeline/execute",
+      headers: { "content-type": contentType, authorization: `Bearer ${adminToken}` },
+      body,
+    });
+
+    expect(res.statusCode, res.body.slice(0, 300)).toBe(200);
+    const json = JSON.parse(res.body);
+    expect(json.stepsCompleted).toBe(1);
+    expect(json.steps[0].notes?.warnings).toHaveLength(1);
+    expect(json.steps[0].notes?.warnings[0]).toContain(remote);
+  }, 90_000);
 });

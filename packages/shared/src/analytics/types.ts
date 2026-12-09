@@ -1,5 +1,5 @@
 /** Fixed install-type enum; the only values that may become a Sentry or PostHog tag. */
-export const DEPLOY_MODES = ["embedded", "external", "native"] as const;
+export const DEPLOY_MODES = ["embedded", "external", "native", "desktop"] as const;
 export type DeployMode = (typeof DEPLOY_MODES)[number];
 
 export interface AnalyticsConfig {
@@ -26,9 +26,4 @@ export interface AnalyticsConfig {
    * Compose stack from the all-in-one container. Absent when analytics is off.
    */
   deployMode?: DeployMode;
-  /**
-   * True while a fresh install waits for its admin to answer the first-run
-   * analytics prompt. `enabled` is false and nothing is sent until then.
-   */
-  consentPending?: boolean;
 }

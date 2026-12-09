@@ -113,9 +113,9 @@ const PYTHON_SRC = globSync("packages/ai/python/**/*.py", {
   .join("\n");
 
 /**
- * Declared is not the same as wired. MAX_SPLIT_GRID sat in the schema and in the
- * docs for releases while the split tool used a hardcoded 100, so a reader could
- * set it and nothing happened.
+ * Declared is not the same as wired. MAX_SPLIT_GRID once sat in the schema and
+ * in the docs for releases while the split tool used a hardcoded 100, so a
+ * reader could set it and nothing happened.
  */
 function isRead(name: string): boolean {
   // doc-engine reads its binary overrides through resolveBin("QPDF_PATH", ...).
@@ -140,9 +140,18 @@ function documentedRows(): Row[] {
   const rows: Row[] = [];
   for (const doc of DOCS) {
     for (const line of readFileSync(path.join(ROOT, doc), "utf8").split("\n")) {
-      const match = line.match(/^\|\s*`([A-Z][A-Z0-9_]*)`\s*\|([^|]*)\|(.*)\|\s*$/);
+      // deployment.md links each name to its Configuration row (#5095); a
+      // parser that missed the link form would drop those rows unchecked.
+      const match = line.match(
+        /^\|\s*(?:\[`([A-Z][A-Z0-9_]*)`\]\([^)]*\)|`([A-Z][A-Z0-9_]*)`)\s*\|([^|]*)\|(.*)\|\s*$/,
+      );
       if (match) {
-        rows.push({ doc, name: match[1], defaultCell: match[2], description: match[3] });
+        rows.push({
+          doc,
+          name: match[1] ?? match[2],
+          defaultCell: match[3],
+          description: match[4],
+        });
       }
     }
   }
@@ -202,20 +211,12 @@ describe("guide env-var tables", () => {
   it.each(ROWS.filter((r) => SCHEMA.get(r.name)?.enum))(
     "$doc $name only offers values its enum accepts",
     ({ name, defaultCell, description }) => {
-      const declared = SCHEMA.get(name);
-      const members = declared?.enum ?? [];
+      const members = SCHEMA.get(name)?.enum ?? [];
       const shown = [...defaultCell.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
-      if (declared?.default === undefined && declared?.unresolvedDefault === undefined) {
-        // An optional enum (no .default) has no default to show, and its cell
-        // must say so rather than name a member (SNAPOTTER_ANALYTICS_DEFAULT, #4910).
-        expect(shown).toEqual([]);
-        expect(defaultCell.trim()).toBe("(unset)");
-      } else {
-        // A strict enum has exactly one default and it has to be spelled out;
-        // "-" or prose in this cell is how the SKIP_MUST_CHANGE_PASSWORD bug read.
-        expect(shown).toHaveLength(1);
-        expect(members).toContain(shown[0]);
-      }
+      // A strict enum has exactly one default and it has to be spelled out;
+      // "-" or prose in this cell is how the SKIP_MUST_CHANGE_PASSWORD bug read.
+      expect(shown).toHaveLength(1);
+      expect(members).toContain(shown[0]);
       expect(valueTokens(description).filter((t) => !members.includes(t))).toEqual([]);
     },
   );
@@ -324,7 +325,6 @@ const OFF_THE_REFERENCE_PAGES = new Map([
   ["INSTALL_MAX_MS", "AI bundle installer watchdog"],
   ["GDPR_EXPORT_TIMEOUT_MS", "internal deadline for the data export job"],
   ["SNAPOTTER_INSTANCE_ID", "for provisioning tools, set before first boot"],
-  ["MAX_SPLIT_GRID", "nothing reads it; see the isRead note above"],
 ]);
 
 describe("schema coverage", () => {

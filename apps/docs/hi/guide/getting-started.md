@@ -1,8 +1,8 @@
 ---
 description: "SnapOtter को Docker के साथ एक ही कमांड में इंस्टॉल करें, साइन इन करें और अपना पहला tool खोलें। इसमें GPU acceleration, छोटी मशीनें, Docker Compose और source से build शामिल हैं।"
-i18n_source_hash: c2aae540add0
+i18n_source_hash: ff805974340c
 i18n_provenance: machine
-i18n_output_hash: 8899ab6fa908
+i18n_output_hash: 82e7e24770f0
 i18n_hash_version: 2
 ---
 
@@ -24,7 +24,7 @@ docker run -d --name SnapOtter -p 1349:1349 -v SnapOtter-data:/data snapotter/sn
 
 अब कोई tool खोलें। Sidebar से एक चुनें, या सीधे [Resize](http://localhost:1349/image/resize) पर जाएँ, कोई image डालें और नतीजा डाउनलोड करें।
 
-बस, इंस्टॉल पूरा। यह एक container वह सब कुछ चलाता है जिसकी उसे ज़रूरत है: `DATABASE_URL` सेट न होने पर यह loopback interface पर अपना PostgreSQL और Redis शुरू करता है (embedded मोड) और सारा डेटा `SnapOtter-data` volume में रखता है। SnapOtter को आज़माने या homelab पर self-host करने का यह सबसे तेज़ तरीका है। Embedded मोड root के रूप में चलता है (डिफ़ॉल्ट) और `DATABASE_URL` सेट करते ही अपने आप बंद हो जाता है। Production के लिए [Docker Compose stack](#docker-compose) का उपयोग करें, जिसमें PostgreSQL और Redis अपने अलग containers में रहते हैं।
+बस, इंस्टॉल पूरा। यह एक container वह सब कुछ चलाता है जिसकी उसे ज़रूरत है: [`DATABASE_URL`](/hi/guide/configuration#env-database-url) सेट न होने पर यह loopback interface पर अपना PostgreSQL और Redis शुरू करता है (embedded मोड) और सारा डेटा `SnapOtter-data` volume में रखता है। SnapOtter को आज़माने या homelab पर self-host करने का यह सबसे तेज़ तरीका है। Embedded मोड root के रूप में चलता है (डिफ़ॉल्ट) और `DATABASE_URL` सेट करते ही अपने आप बंद हो जाता है। Production के लिए [Docker Compose stack](#docker-compose) का उपयोग करें, जिसमें PostgreSQL और Redis अपने अलग containers में रहते हैं।
 
 जॉब के नतीजे डेटा वॉल्यूम में नहीं रखे जाते, इसलिए कंटेनर बदलने पर (जैसे इमेज अपग्रेड के समय) वे गायब हो जाते हैं और उनके डाउनलोड लिंक काम करना बंद कर देते हैं। डिप्लॉयमेंट गाइड का [जॉब आउटपुट सुरक्षित रखना](/hi/guide/deployment#keeping-job-output) सेक्शन बताता है कि उन्हें कैसे सुरक्षित रखें।
 
@@ -33,7 +33,7 @@ Raspberry Pi, पुराने laptop, या छोटे VPS पर एक �
 :::
 
 ::: tip गुमनाम Product Analytics
-SnapOtter में डिफ़ॉल्ट रूप से गुमनाम product analytics शामिल हैं। इसे बंद करने के लिए **Settings → System → Privacy** खोलें और **Anonymous Product Analytics** बंद करें। यह पूरे instance के लिए तुरंत बंद हो जाता है।
+SnapOtter में गुमनाम product analytics डिफ़ॉल्ट रूप से शामिल हैं। इसे बंद करने के लिए **Settings → System → Privacy** खोलें और **Anonymous Product Analytics** बंद करें। यह पूरे instance के लिए तुरंत बंद हो जाता है।
 
 आप environment variable `SNAPOTTER_TELEMETRY=0` भी सेट कर सकते हैं (`false` और `off` भी काम करते हैं), जिससे बिना rebuild के instance की सारी telemetry बंद हो जाती है।
 
@@ -86,6 +86,8 @@ volumes:
 
 `docker run` कमांड की तरह, यह SnapOtter को आज़माने और छोटे इंस्टॉल के लिए है। [Configuration](/hi/guide/configuration) की हर सेटिंग `environment` के अंतर्गत जाती है।
 
+SELinux वाले Podman के लिए [Podman और SELinux](/hi/guide/deployment#podman-selinux) देखें।
+
 ### Docker Compose (production) {#docker-compose}
 
 इस पेज से संक्षिप्त Compose उदाहरण कॉपी करने के बजाय, हर release के साथ बनाए रखी और परखी गई production फ़ाइल का उपयोग करें:
@@ -93,7 +95,7 @@ volumes:
 ```bash
 install -d -m 700 snapotter && cd snapotter
 curl --proto '=https' --tlsv1.2 -fsSLo docker-compose.yml \
-  https://raw.githubusercontent.com/snapotter-hq/SnapOtter/v2.3.0/docker/docker-compose.yml
+  https://raw.githubusercontent.com/snapotter-hq/SnapOtter/v2.4.0/docker/docker-compose.yml
 
 # Keep generated service credentials out of shell history and world-readable files.
 umask 077
@@ -108,7 +110,7 @@ docker compose -f docker-compose.yml up -d --no-build
 
 [http://localhost:1349](http://localhost:1349) खोलें और `admin` / `admin` से साइन इन करें।
 
-Canonical [`docker/docker-compose.yml`](https://github.com/snapotter-hq/SnapOtter/blob/v2.3.0/docker/docker-compose.yml) में चारों runtime volumes, health checks, resource limits, टिकाऊ Redis कॉन्फ़िगरेशन, pinned database/cache images, और मौजूदा container hardening शामिल हैं। पहले login के तुरंत बाद डिफ़ॉल्ट admin पासवर्ड बदलें। दोहराई जा सकने वाली deployment के लिए `latest` को फ़ॉलो करने के बजाय SnapOtter application image को उस release tag या digest पर pin करें जिसे आपने सत्यापित किया है।
+Canonical [`docker/docker-compose.yml`](https://github.com/snapotter-hq/SnapOtter/blob/v2.4.0/docker/docker-compose.yml) में चारों runtime volumes, health checks, resource limits, टिकाऊ Redis कॉन्फ़िगरेशन, pinned database/cache images, और मौजूदा container hardening शामिल हैं। पहले login के तुरंत बाद डिफ़ॉल्ट admin पासवर्ड बदलें। दोहराई जा सकने वाली deployment के लिए `latest` को फ़ॉलो करने के बजाय SnapOtter application image को उस release tag या digest पर pin करें जिसे आपने सत्यापित किया है।
 
 सभी environment variables के लिए [Configuration](/hi/guide/configuration) और secrets, network policy तथा backup संबंधी मार्गदर्शन के लिए [Security & Hardening](/hi/guide/security) देखें।
 
@@ -141,11 +143,11 @@ pnpm dev
 
 | Modality | संख्या | उदाहरण Tools |
 |----------|-------|---------------|
-| **Image** | 112 | Resize, Crop, Compress, Convert, Remove Background, Upscale, OCR, Watermark, Collage, Colorize, GIF Tools, format presets |
+| **Image** | 114 | Resize, Crop, Compress, Convert, Remove Background, Upscale, OCR, Watermark, Collage, Colorize, GIF Tools, format presets |
 | **Video** | 63 | Trim, Crop, Compress, Convert, Merge, Extract Audio, Auto Subtitles, Video to GIF, Resize, Stabilize, format presets |
 | **Audio** | 57 | Trim, Merge, Convert, Normalize, Noise Reduction, Transcribe, Pitch Shift, Fade, Ringtone Maker, format presets |
 | **PDF / Document** | 37 | Merge, Split, Compress, OCR, Watermark, Redact, Word to PDF, Excel to PDF, Rotate, Protect, Repair |
-| **Files** | 25 | CSV to JSON, JSON to XML, Merge CSVs, Split CSV, Create ZIP, Extract ZIP, Chart Maker, YAML/JSON |
+| **Files** | 32 | CSV to JSON, JSON to XML, Merge CSVs, Split CSV, Create ZIP, Extract ZIP, Chart Maker, YAML/JSON, Convert Font, Proportion Calculator, Base64, format presets |
 
 ### Pipelines {#pipelines}
 
@@ -156,13 +158,13 @@ Tools को बहु-चरणीय workflows में जोड़ें �
 3. एक फ़ाइल पर चलाएँ, या पूरे batch पर एक साथ।
 4. बाद में दोबारा उपयोग के लिए pipeline सेव करें।
 
-Pipelines में डिफ़ॉल्ट रूप से 20 steps की अनुमति है। सीमा हटाने के लिए `MAX_PIPELINE_STEPS=0` सेट करें।
+Pipelines में डिफ़ॉल्ट रूप से 20 steps की अनुमति है। सीमा हटाने के लिए [`MAX_PIPELINE_STEPS=0`](/hi/guide/configuration#env-max-pipeline-steps) सेट करें।
 
 ### File Library {#file-library}
 
 आपकी प्रोसेस की गई हर फ़ाइल आपकी **Files** library में सेव की जा सकती है। SnapOtter पूरा version history रखता है, ताकि आप मूल upload से अंतिम output तक हर प्रोसेसिंग step का पता लगा सकें।
 
-सेव करना स्पष्ट रूप से करना होता है: library में सेव किए गए परिणाम आपके हटाने तक रखे जाते हैं, जबकि प्रोसेस करके बिना सेव छोड़े गए परिणाम 72 घंटे बाद अपने आप साफ़ हो जाते हैं (`FILE_MAX_AGE_HOURS` से कॉन्फ़िगर किया जा सकता है)।
+सेव करना स्पष्ट रूप से करना होता है: library में सेव किए गए परिणाम आपके हटाने तक रखे जाते हैं, जबकि प्रोसेस करके बिना सेव छोड़े गए परिणाम 72 घंटे बाद अपने आप साफ़ हो जाते हैं ([`FILE_MAX_AGE_HOURS`](/hi/guide/configuration#env-file-max-age-hours) से कॉन्फ़िगर किया जा सकता है)।
 
 ### REST API और API Keys {#rest-api-api-keys}
 
@@ -186,7 +188,15 @@ Role-based access control के साथ कई उपयोगकर्ता
 
 उपयोगकर्ताओं को समूहित करने के लिए **Settings → Teams** में teams बनाएँ।
 
-`AUTH_ENABLED=true` सेट करें (या बिना login के अकेले/निजी उपयोग के लिए `false`)।
+[`AUTH_ENABLED=true`](/hi/guide/configuration#env-auth-enabled) सेट करें (या बिना login के अकेले/निजी उपयोग के लिए `false`)।
+
+### भाषाएँ {#languages}
+
+इंटरफ़ेस 21 भाषाओं में उपलब्ध है, जिसमें अरबी के लिए दाएँ से बाएँ लिखने का समर्थन भी शामिल है। प्रत्येक उपयोगकर्ता सेटिंग्स में, फ़ुटर के ग्लोब चयनकर्ता से, या लॉगिन पेज से भाषा चुनता है। व्यवस्थापक सेटिंग्स → सिस्टम में इंस्टेंस-व्यापी डिफ़ॉल्ट सेट करते हैं। अनुवाद गाइड में सभी समर्थित भाषाओं की सूची दी गई है।
+
+### प्लेटफ़ॉर्म {#platforms}
+
+ऐप इमेज x86-64 और arm64 पर मूल रूप से चलती है: Intel और AMD सर्वर, Apple Silicon वाले Mac, और 64-बिट ARM होस्ट। 32-बिट ARM (armv7) समर्थित नहीं है। मशीन चुनने से पहले डिप्लॉयमेंट गाइड में हार्डवेयर आवश्यकताएँ देखें।
 
 ## इसे अपने फ़ोन से उपयोग करें {#use-it-from-your-phone}
 

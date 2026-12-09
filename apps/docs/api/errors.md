@@ -71,7 +71,11 @@ The first-run admin account is `admin` with the password `admin` unless `DEFAULT
 
 A job that fails reports its reason on the job itself, not in the HTTP error. Read `error.code` and `error.message` from `GET /api/v1/jobs/{jobId}`. See [Progress Tracking](/api/rest#progress-tracking).
 
-A failed job keeps `error.code` only when the failure is an input error or a server fault. Other failures carry the message alone.
+A failed job keeps its `error.code` and `error.httpStatus` when the worker authored the failure: a tool input error (400), a vanished input (`INPUT_MISSING`, 410), a processing timeout (`PROCESSING_TIMEOUT`, 422), a rejected stored name (`INVALID_STORED_NAME`, 400), or a server fault (5xx). A route that waits on the job answers with that status and code too. Other failures carry the message alone, and the route answers `422 Processing failed`.
+
+::: info Upgrade note
+Before this change, a worker that failed on a 4xx error kept only its message, so `INPUT_MISSING`, `PROCESSING_TIMEOUT`, and `INVALID_STORED_NAME` all came back as `422 Processing failed` with no `code`. Branch on `code` rather than the status: the authored status now comes through, and with it the code.
+:::
 
 | `code` | Meaning | What to do |
 |--------|---------|------------|
@@ -118,7 +122,7 @@ SAML failures do not set a `code`. A failed assertion redirects to the login pag
 
 ## SCIM {#scim-codes}
 
-SCIM routes answer with the RFC 7644 error envelope (`schemas`, `detail`, `status`, and sometimes `scimType`). They do not set `code`. Branch on the HTTP status.
+SCIM routes answer with the RFC 7644 error envelope (`schemas`, `detail`, `status`, and sometimes `scimType`). Most failures do not set `code`; a licence refusal adds `ENTERPRISE_REQUIRED`. Branch on the HTTP status, and on `code` when one is present.
 
 ## Teams, roles, and users {#team-role-codes}
 
@@ -140,7 +144,7 @@ Tools, batch runs, and pipelines that need an optional AI bundle use these codes
 
 | `code` | Status | Meaning | What to do |
 |--------|--------|---------|------------|
-| `FEATURE_NOT_INSTALLED` | 501, or 400 from Smart Crop's face mode | The tool, or one step of a pipeline or batch, needs a bundle that is not installed. The body includes `feature` (the bundle ID) and `featureName`. | Install the bundle in Settings, then retry. |
+| `FEATURE_NOT_INSTALLED` | 409, or 400 from Smart Crop's face mode | The tool, or one step of a pipeline or batch, needs a bundle that is not installed. The body includes `feature` (the bundle ID) and `featureName`. | Install the bundle in Settings, then retry. |
 | `FEATURE_CPU_UNSUPPORTED` | 409 | An install or offline import was refused because the bundle's x86-64 libraries need AVX and this server's CPU doesn't have it. Nothing was downloaded or installed. The body includes `feature` (the bundle ID) and `reason` (`cpu-no-avx`). `GET /api/v1/features` reports the same bundle with `compatibility: "incompatible"` and `compatibilityReason: "cpu-no-avx"`. | Run SnapOtter on a CPU with AVX, or on arm64. Other bundles still install. |
 | `FEATURE_INSTALL_BUSY` | 409 | A cancel was refused because the installer is writing the shared AI environment, and stopping it there would break every installed AI tool. | Wait for the install to finish, then uninstall the bundle if you don't want it. |
 | `FEATURE_INCOMPATIBLE` | 501, or 400 when Fast OCR gets a language it can't read | The installed feature cannot do the requested quality or language. | Change the setting, or install a bundle that supports it. |
@@ -161,7 +165,9 @@ Tools, batch runs, and pipelines that need an optional AI bundle use these codes
 | `TOO_MANY_PIXELS` | 400 | The animation's canvas times its frame count is over the server's limit: 268,402,689 pixels (16383 x 16383) for Remove GIF Background, or the GIF workload cap for other animated tools. | Send fewer frames or a smaller animation. |
 | `MULTI_FRAME_UNSUPPORTED` | 400 | An AI image tool got a multi-page TIFF or an animated GIF or WebP, and the output format would keep every frame. These tools run their model on one image at a time. | Split the file into separate images. Where the tool has an output format setting, a still format such as PNG processes the first frame only. |
 | `IMAGE_TOO_LARGE` | 400 | The image has more pixels than the decoder accepts. | Send a smaller image. |
+| `SVG_TOO_COMPLEX` | 400 | The SVG didn't finish rasterizing within `JOB_TIMEOUT_FAST_S`. Filters on shapes that `<use>` repeats are the usual cause, since each copy repaints the filter. | Simplify the filters or repeated shapes, or ask an administrator to raise the limit. |
 | `RESULT_TOO_LARGE` | 400 | The settings would produce an image larger than the encoder or pixel limit allows. | Use a smaller image or settings that make a smaller result. |
+| `PROCESSING_TIMEOUT` | 422 | Content-aware resize ran past the engine's time limit for this image. | Try a smaller image or a larger target size. |
 | `DOCUMENT_UNREADABLE` | 400 | LibreOffice or pandoc couldn't open the document. It may be damaged, password-protected, or not the format its extension says. | Check the file opens in an office app, then send it again. |
 | `PDF_DAMAGED` | 400 | The PDF engine found broken document structure. | Run the file through Repair PDF, then retry. |
 | `PDF_PASSWORD_PROTECTED` | 400 | The PDF is encrypted and this tool can't open it. | Unlock it with Unlock PDF first. |
@@ -175,9 +181,10 @@ Tools, batch runs, and pipelines that need an optional AI bundle use these codes
 | `NESTING_TOO_DEEP` | 400 | The JSON or XML is nested more than 100 levels deep. | Flatten the document, then convert it. |
 | `IMAGE_UNDECODABLE` | 400 | The image can't be decoded, or its dimensions can't be read. The file may be damaged or use an encoding the decoder doesn't support. | Re-export the image from another app, or convert it to PNG or JPEG first. |
 | `INVALID_SETTINGS` | 400 | A setting is out of range or doesn't fit this file: a crop outside the image, a resize of zero, a GIF frame the animation doesn't have, a passport spec that doesn't exist. The `error` text names the setting. | Fix the setting named in `error`, then retry. |
-| `CHART_DATA_INVALID` | 400 | Chart Maker couldn't read chart data from the file: the CSV or JSON doesn't parse, has no numeric column, has more than 100 rows, or has a negative value. The `error` text says which. | Send CSV or JSON with up to 100 rows, each a label and a number of zero or more. |
+| `CHART_DATA_INVALID` | 400 | Chart Maker couldn't read chart data from the file: the CSV or JSON doesn't parse, has no numeric column, has more rows than the server's data point cap, or has a negative value. The `error` text says which. | Send CSV or JSON with rows under the cap, each a label and a number of zero or more. |
 | `NO_FACE_DETECTED` | 400 | Passport Photo found no face in the image. | Send a clear, front-facing photo with good lighting. |
 | `TARGET_SIZE_UNREACHABLE` | 400 | Compression, or a passport photo's size limit, can't get the file under the requested size, even after scaling it down. | Ask for a larger target size, or crop the image first. |
+| `TARGET_SIZE_EXCEEDED` | 400 | Target-size compression returned a file larger than the requested target. | Ask for a larger target size, or crop the image first. |
 | `TOO_MANY_PAGES` | 400 | OCR was asked for more pages than it processes in one job. | Select fewer pages with the page range. |
 | `OCR_OUTPUT_TOO_LARGE` | 500 | OCR on a multi-page TIFF read more than 1,000,000 bytes of text across its pages, which is more than one result can store. | Split the TIFF into smaller files and run OCR on each. |
 | `METADATA_DAMAGED` | 400 | Edit Metadata found the image's existing EXIF data damaged, so it can't rewrite it safely. | Strip the metadata with Remove Image Metadata first, then edit. |
@@ -210,6 +217,7 @@ For `VALIDATION_ERROR` on a setting, `details` holds the schema issues.
 | `code` | Status | Meaning | What to do |
 |--------|--------|---------|------------|
 | `FEATURE_NOT_LICENSED` | 403 | The setting or policy needs an enterprise license, such as SSO enforcement or the MFA policy. | Use a licensed instance, or leave the setting off. |
+| `ENTERPRISE_REQUIRED` | 403 | The endpoint needs an enterprise licence feature this instance is not licensed for. The `error` message names the feature. | Turn on the feature on a licensed instance, or use an endpoint your licence covers. |
 | `IP_NOT_ALLOWED` | 403 | The request's IP address is not in the allowlist. | Connect from an allowed network. |
 | `INVALID_CIDR` | 400 | An allowlist entry is not a valid CIDR. The message lists the bad entries. | Fix the entries and save again. |
 | `SELF_LOCKOUT` | 400 | Saving the allowlist would block the caller's current IP. | Add your current IP to the list first. |
@@ -231,6 +239,5 @@ These codes exist in the server source for logs, telemetry, or Fastify's own err
 | `ERR_OUT_OF_RANGE` | Thrown by the object storage reader for an invalid byte range. |
 | `ETIMEDOUT` | Set on the timeout error for a GDPR export. The export fails, and it can be requested again. |
 | `FST_REQ_FILE_TOO_LARGE` | Fastify's code for an upload over the limit. Clients get a 413 with `PAYLOAD_TOO_LARGE`, or the route's own 413 message. |
-| `TARGET_SIZE_EXCEEDED` | Thrown when a target-size compression misses its target. The error has no status or code, so clients get a generic failure. |
 | `OCR_CACHE_PERMISSIONS` | Reported to error tracking as an operational fault when the AI data volume leaves the OCR runtime cache world-writable. The install job fails with a message that names the storage problem. |
 | `OCR_RUNTIME_UNREACHABLE` | Reported to error tracking as an operational fault when the server never reached huggingface.co to download the OCR runtime. The install job fails with a message about network access, `HTTPS_PROXY`, `HF_ENDPOINT`, and offline import. |

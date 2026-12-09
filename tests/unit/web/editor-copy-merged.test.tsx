@@ -49,13 +49,16 @@ vi.mock("@/lib/utils", async (importOriginal) => {
 import { de } from "@snapotter/shared/i18n/de.js";
 import { en } from "@snapotter/shared/i18n/en.js";
 import { EditorMenuBar } from "@/components/editor/editor-menu-bar";
-import { I18nProvider } from "@/contexts/i18n-context";
+import { I18nProvider, localeLoaders } from "@/contexts/i18n-context";
 import { useEditorShortcuts } from "@/hooks/use-editor-shortcuts";
 import { hotkeysModIsMeta } from "@/lib/platform";
 import { useEditorStore } from "@/stores/editor-store";
 // sonner only resolves under apps/web, so reach the copy the app imports; a
 // bare-specifier import or vi.mock from here would get a different instance.
-import { Toaster } from "../../../apps/web/node_modules/sonner/dist/index.mjs";
+import {
+  toast as sonnerToast,
+  Toaster,
+} from "../../../apps/web/node_modules/sonner/dist/index.mjs";
 
 const COPY_FAILED = en.editor.ui.exportDialog.copyFailed;
 const INITIAL_STATE = useEditorStore.getState();
@@ -143,12 +146,18 @@ async function settle() {
 beforeEach(() => {
   storage.clear();
   storage.set("snapotter-locale", "en");
+  // The real de chunk import can outlast findBy's 1 s budget on a slow host (#5202).
+  vi.spyOn(localeLoaders, "de").mockResolvedValue({ de });
   useEditorStore.setState(INITIAL_STATE, true);
   stageHolder.current = null;
   copyImage.mockReset();
 });
 
 afterEach(() => {
+  // sonner 2.0.8 replays every still-active toast to a newly mounted Toaster,
+  // and the toast queue is module-level. Dismiss between tests so a toast from
+  // one test can't show up in the next one and trip the single-element queries.
+  sonnerToast.dismiss();
   cleanup();
   Object.assign(navigator, { clipboard: originalClipboard });
   if (originalClipboardItem === undefined) {

@@ -405,7 +405,7 @@ describe("QR Generate", () => {
     expect(result.processedSize).toBeGreaterThan(0);
   });
 
-  it("handles very long text (approaching max 2000 chars)", async () => {
+  it("handles very long text (2000 characters)", async () => {
     const longText = "A".repeat(2000);
     const res = await app.inject({
       method: "POST",
@@ -425,8 +425,25 @@ describe("QR Generate", () => {
     expect(result.processedSize).toBeGreaterThan(0);
   });
 
-  it("rejects text exceeding max length (2001 chars)", async () => {
-    const tooLong = "A".repeat(2001);
+  it("accepts text past the old 2000-character cap", async () => {
+    const longer = "A".repeat(2001);
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/v1/tools/image/qr-generate",
+      headers: {
+        authorization: `Bearer ${adminToken}`,
+        "content-type": "application/json",
+      },
+      payload: {
+        text: longer,
+      },
+    });
+
+    expect(res.statusCode).toBe(200);
+  });
+
+  it("rejects text above the Version 40 capacity (7090 chars)", async () => {
+    const tooLong = "1".repeat(7090);
     const res = await app.inject({
       method: "POST",
       url: "/api/v1/tools/image/qr-generate",
@@ -440,6 +457,27 @@ describe("QR Generate", () => {
     });
 
     expect(res.statusCode).toBe(400);
+  });
+
+  it("returns 400 naming the level H byte limit when text overflows it (#4402)", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/v1/tools/image/qr-generate",
+      headers: {
+        authorization: `Bearer ${adminToken}`,
+        "content-type": "application/json",
+      },
+      payload: {
+        text: "a".repeat(1274),
+        errorCorrection: "H",
+      },
+    });
+
+    expect(res.statusCode).toBe(400);
+    const body = JSON.parse(res.body);
+    expect(body.error).toBe("Invalid settings");
+    expect(body.details).toContain("1274 bytes");
+    expect(body.details).toContain("at most 1273 bytes");
   });
 
   it("generates QR code at large size (2000)", async () => {
