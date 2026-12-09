@@ -7,6 +7,7 @@ import {
   getDeploymentDisabledTools,
   getOpenAiImageTools,
   isCloudOcrAvailable,
+  isCloudOcrDefault,
 } from "../lib/ai-tool-policy.js";
 import { isEnterpriseFeatureEnabled } from "../lib/enterprise-feature.js";
 import { getSettingStrict } from "../lib/settings-helpers.js";
@@ -87,6 +88,7 @@ export async function configRoutes(app: FastifyInstance): Promise<void> {
     aiProvider: env.AI_PROVIDER,
     deploymentDisabledTools: getDeploymentDisabledTools(),
     cloudOcrAvailable: isCloudOcrAvailable(),
+    cloudOcrDefault: isCloudOcrDefault(),
     openAiImageTools: getOpenAiImageTools(),
   }));
 

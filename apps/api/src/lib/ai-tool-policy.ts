@@ -72,7 +72,12 @@ export function isOpenAiImageTool(toolId: string): boolean {
 export function isCloudOcrAvailable(): boolean {
   if (env.AI_PROVIDER !== "openai") return false;
   const config = getAiProviderConfig();
-  return config.cloudOcrEnabled && resolveSelectedAiKey(config) !== null;
+  return config.cloudOcr !== "off" && resolveSelectedAiKey(config) !== null;
+}
+
+/** True when an OCR request that names no quality should use Cloud OCR. */
+export function isCloudOcrDefault(): boolean {
+  return isCloudOcrAvailable() && getAiProviderConfig().cloudOcr === "default";
 }
 
 /** Image tools the remote image editor serves right now; the UI marks them as generative. */

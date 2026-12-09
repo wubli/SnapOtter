@@ -16,6 +16,7 @@ import {
   getDeploymentDisabledTools,
   getOpenAiImageTools,
   isCloudOcrAvailable,
+  isCloudOcrDefault,
 } from "../lib/ai-tool-policy.js";
 import { auditFromRequest } from "../lib/audit.js";
 import { decryptSettingWithRotation, encrypt } from "../lib/encryption.js";
@@ -122,6 +123,7 @@ export async function settingsRoutes(app: FastifyInstance): Promise<void> {
         aiProvider: env.AI_PROVIDER,
         deploymentDisabledTools: getDeploymentDisabledTools(),
         cloudOcrAvailable: isCloudOcrAvailable(),
+        cloudOcrDefault: isCloudOcrDefault(),
         openAiImageTools: getOpenAiImageTools(),
       });
     }

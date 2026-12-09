@@ -49,6 +49,9 @@ const imageToolSet = new Set<string>(OPENAI_IMAGE_TOOL_CANDIDATES);
 
 export const AI_IMAGE_QUALITIES = ["low", "medium", "high"] as const;
 
+/** Cloud OCR: off, offered as an extra OCR quality, or used when a request names none. */
+export const AI_CLOUD_OCR_MODES = ["off", "optional", "default"] as const;
+
 export const AI_SETTING_KEYS = {
   baseUrl: "aiBaseUrl",
   keyName: "aiKeyName",
@@ -56,7 +59,7 @@ export const AI_SETTING_KEYS = {
   visionModel: "aiVisionModel",
   imageModel: "aiImageModel",
   imageQuality: "aiImageQuality",
-  cloudOcrEnabled: "aiCloudOcrEnabled",
+  cloudOcr: "aiCloudOcr",
   imageTools: "aiImageTools",
 } as const;
 
@@ -68,7 +71,7 @@ export interface AiProviderConfig {
   visionModel: string;
   imageModel: string;
   imageQuality: (typeof AI_IMAGE_QUALITIES)[number];
-  cloudOcrEnabled: boolean;
+  cloudOcr: (typeof AI_CLOUD_OCR_MODES)[number];
   imageTools: OpenAiImageToolId[];
 }
 
@@ -79,7 +82,7 @@ export const AI_CONFIG_DEFAULTS: AiProviderConfig = {
   visionModel: "gpt-6.2-sol",
   imageModel: "gpt-image-2.6-sunburst",
   imageQuality: "medium",
-  cloudOcrEnabled: false,
+  cloudOcr: "off",
   imageTools: [],
 };
 
@@ -122,7 +125,7 @@ export const aiConfigUpdateSchema = z
     visionModel: modelId,
     imageModel: modelId,
     imageQuality: z.enum(AI_IMAGE_QUALITIES),
-    cloudOcrEnabled: z.boolean(),
+    cloudOcr: z.enum(AI_CLOUD_OCR_MODES),
     imageTools: z
       .array(z.string())
       .max(OPENAI_IMAGE_TOOL_CANDIDATES.length)
@@ -152,7 +155,11 @@ function parseStored(rows: Map<string, string>): AiProviderConfig {
         ? (raw as AiProviderConfig["imageQuality"])
         : undefined,
     ),
-    cloudOcrEnabled: read("cloudOcrEnabled", (raw) => raw === "true"),
+    cloudOcr: read("cloudOcr", (raw) =>
+      (AI_CLOUD_OCR_MODES as readonly string[]).includes(raw)
+        ? (raw as AiProviderConfig["cloudOcr"])
+        : undefined,
+    ),
     imageTools: read("imageTools", (raw) => {
       try {
         const value: unknown = JSON.parse(raw);
@@ -210,7 +217,7 @@ export async function saveAiProviderConfig(next: AiProviderConfig): Promise<AiPr
   await upsertSetting(AI_SETTING_KEYS.visionModel, next.visionModel);
   await upsertSetting(AI_SETTING_KEYS.imageModel, next.imageModel);
   await upsertSetting(AI_SETTING_KEYS.imageQuality, next.imageQuality);
-  await upsertSetting(AI_SETTING_KEYS.cloudOcrEnabled, String(next.cloudOcrEnabled));
+  await upsertSetting(AI_SETTING_KEYS.cloudOcr, next.cloudOcr);
   await upsertSetting(AI_SETTING_KEYS.imageTools, JSON.stringify(next.imageTools));
   return loadAiProviderConfig();
 }
