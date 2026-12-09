@@ -56,6 +56,28 @@ resolve_file_env COOKIE_SECRET
 resolve_file_env SNAPOTTER_LICENSE_KEY
 resolve_file_env OPENAI_API_KEY
 
+# Named AI provider keys: every file in AI_KEYS_DIR whose name is lowercase
+# letters, digits and dashes becomes a key an admin can select by that name.
+# Read here, as root, because the mounted files are usually root-only.
+if [ -n "${AI_KEYS_DIR:-}" ] && [ -d "$AI_KEYS_DIR" ]; then
+  SNAPOTTER_AI_KEY_NAMES=""
+  for key_file in "$AI_KEYS_DIR"/*; do
+    [ -f "$key_file" ] && [ -r "$key_file" ] || continue
+    key_name="$(basename "$key_file")"
+    case "$key_name" in
+      *[!a-z0-9-]* | -* | "") echo "WARNING: Ignoring AI key file with an invalid name: $key_name" >&2; continue ;;
+    esac
+    [ "${#key_name}" -le 32 ] || { echo "WARNING: Ignoring AI key file with a name over 32 characters" >&2; continue; }
+    key_value="$(tr -d '\r\n' < "$key_file")"
+    [ -n "$key_value" ] || { echo "WARNING: Ignoring empty AI key file: $key_name" >&2; continue; }
+    key_var="SNAPOTTER_AI_KEY_$(printf '%s' "$key_name" | tr 'a-z-' 'A-Z_')"
+    export "$key_var"="$key_value"
+    SNAPOTTER_AI_KEY_NAMES="${SNAPOTTER_AI_KEY_NAMES:+$SNAPOTTER_AI_KEY_NAMES,}$key_name"
+  done
+  export SNAPOTTER_AI_KEY_NAMES
+  unset key_file key_name key_value key_var
+fi
+
 # Apply auth defaults at runtime so they are never baked into image layers.
 # Users can override any of these via -e flags at docker run time.
 export AUTH_ENABLED="${AUTH_ENABLED:-true}"

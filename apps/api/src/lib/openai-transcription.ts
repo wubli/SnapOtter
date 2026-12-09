@@ -6,12 +6,17 @@ import { runFfmpeg } from "@snapotter/media-engine";
 import { z } from "zod";
 import type { ToolProcessCtx } from "../routes/tool-factory.js";
 import {
+  AiProviderError,
+  aiProviderFetch,
+  getAiProviderConfig,
+  resolveSelectedAiKey,
+} from "./ai-provider-config.js";
+import {
   findTranscriptionClips,
   makeTranscriptionWav,
   transcriptionSampleRate,
 } from "./transcription-pcm.js";
 
-const endpoint = "https://api.openai.com/v1/audio/transcriptions";
 const uploadLimitBytes = 25_000_000;
 const requestTimeoutMs = 5 * 60_000;
 const chunkDurationS = 600;
@@ -25,33 +30,31 @@ async function transcribeChunk(
   file: Blob,
   filename: string,
   language: string,
-  apiKey: string,
+  model: string,
   jobSignal: AbortSignal,
 ) {
   const form = new FormData();
   form.set("file", file, filename);
-  form.set("model", "gpt-transcribe");
+  form.set("model", model);
   form.set("response_format", "json");
   if (language !== "auto") form.set("languages[]", language);
   if (file.size > uploadLimitBytes) {
     throw new Error("Prepared audio exceeds the OpenAI transcription upload limit");
   }
 
-  const timeout = AbortSignal.timeout(requestTimeoutMs);
-  const signal = AbortSignal.any([jobSignal, timeout]);
   let response: Response;
   try {
-    response = await fetch(endpoint, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}` },
+    response = await aiProviderFetch("audio/transcriptions", {
       body: form,
-      signal,
-      redirect: "error",
+      signal: jobSignal,
+      timeoutMs: requestTimeoutMs,
     });
-  } catch {
+  } catch (err) {
     jobSignal.throwIfAborted();
     throw new Error(
-      timeout.aborted ? "OpenAI transcription timed out" : "Could not reach OpenAI transcription",
+      err instanceof AiProviderError && /timed out/.test(err.message)
+        ? "OpenAI transcription timed out"
+        : "Could not reach OpenAI transcription",
     );
   }
 
@@ -65,11 +68,7 @@ async function transcribeChunk(
     body = await response.json();
   } catch {
     jobSignal.throwIfAborted();
-    throw new Error(
-      timeout.aborted
-        ? "OpenAI transcription timed out"
-        : "OpenAI returned an invalid transcription response",
-    );
+    throw new Error("OpenAI returned an invalid transcription response");
   }
   const result = responseSchema.safeParse(body);
   if (!result.success) {
@@ -86,8 +85,9 @@ export async function transcribeWithOpenAi(
   if (process.env.AI_PROVIDER !== "openai") {
     throw new Error("OpenAI transcription is disabled");
   }
-  const apiKey = process.env.OPENAI_API_KEY?.trim() ?? "";
-  if (!apiKey) throw new Error("OpenAI transcription is missing its API key");
+  const config = getAiProviderConfig();
+  if (!resolveSelectedAiKey(config)) throw new Error("OpenAI transcription is missing its API key");
+  const model = config.transcriptionModel;
   ctx.signal.throwIfAborted();
 
   const chunkDir = join(ctx.scratchDir, "openai-audio");
@@ -178,7 +178,7 @@ export async function transcribeWithOpenAi(
   }
 
   async function transcribe(file: Blob, filename: string): Promise<string> {
-    const result = await transcribeChunk(file, filename, language, apiKey, ctx.signal);
+    const result = await transcribeChunk(file, filename, language, model, ctx.signal);
     const text = result.text.trim();
     if (text) {
       transcripts.push(text);

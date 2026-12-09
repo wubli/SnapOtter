@@ -100,6 +100,7 @@ import { toolAccessMiddleware } from "./plugins/tool-access.js";
 import { skipUnmatchedRequestBodies } from "./plugins/unmatched-body.js";
 import { registerUpload } from "./plugins/upload.js";
 import { adminOpsRoutes } from "./routes/admin-ops.js";
+import { aiProviderRoutes } from "./routes/ai-provider.js";
 import { analyticsRoutes } from "./routes/analytics.js";
 import { apiKeyRoutes } from "./routes/api-keys.js";
 import { auditLogRoutes } from "./routes/audit-log.js";
@@ -556,6 +557,9 @@ await apiKeyRoutes(app);
 
 // Settings routes
 await settingsRoutes(app);
+
+// Remote AI provider endpoint, key choice and models (admin only)
+await aiProviderRoutes(app);
 
 // Analytics config and consent routes
 await analyticsRoutes(app);

@@ -1,8 +1,13 @@
 import { TOOLS } from "@snapotter/shared";
 import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
+import { env } from "../../config.js";
 import { db, schema } from "../../db/index.js";
-import { deploymentDisabledTools } from "../../lib/ai-tool-policy.js";
+import { startAiProviderConfig } from "../../lib/ai-provider-config.js";
+import {
+  isDeploymentToolDisabled,
+  resolveStaticallyDisabledTools,
+} from "../../lib/ai-tool-policy.js";
 import { logger } from "../../lib/logger.js";
 import { registerColorAdjustments } from "./adjust-colors.js";
 import { registerAiCanvasExpand } from "./ai-canvas-expand.js";
@@ -180,6 +185,7 @@ import { registerXmlToCsv } from "./xml-to-csv.js";
 import { registerYamlJson } from "./yaml-json.js";
 
 const DISABLED_TOOLS_KEY = "disabledTools";
+const TOOL_ROUTE_PATTERN = /^\/api\/v1\/tools\/[^/]+\/([^/]+)/;
 
 function parseDisabledTools(raw: string): string[] {
   let parsed: unknown;
@@ -212,6 +218,21 @@ function parseDisabledTools(raw: string): string[] {
  * (when `enableExperimentalTools` is off) are skipped at startup.
  */
 export async function registerToolRoutes(app: FastifyInstance): Promise<void> {
+  // Remote-provider tools an admin can switch at runtime stay registered; this
+  // gate answers 404 for the ones that are off right now, before any upload is read.
+  if (env.AI_PROVIDER === "openai") {
+    await startAiProviderConfig();
+    app.addHook("onRequest", async (request, reply) => {
+      const match = TOOL_ROUTE_PATTERN.exec(request.routeOptions.url ?? "");
+      if (match && isDeploymentToolDisabled(match[1])) {
+        return reply.status(404).send({
+          error: "This tool is unavailable in this deployment",
+          code: "TOOL_UNAVAILABLE",
+        });
+      }
+    });
+  }
+
   // Register non-tool utility endpoints (not subject to disable/experimental skip logic)
   await registerPopularTools(app);
 
@@ -235,7 +256,7 @@ export async function registerToolRoutes(app: FastifyInstance): Promise<void> {
 
   // Build skip set
   const skipTools = new Set([
-    ...deploymentDisabledTools,
+    ...resolveStaticallyDisabledTools(env.AI_PROVIDER),
     ...disabledTools,
     ...(enableExperimental ? [] : experimentalToolIds),
   ]);

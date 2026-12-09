@@ -3,7 +3,11 @@ import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { env } from "../config.js";
 import { db, schema } from "../db/index.js";
-import { deploymentDisabledTools } from "../lib/ai-tool-policy.js";
+import {
+  getDeploymentDisabledTools,
+  getOpenAiImageTools,
+  isCloudOcrAvailable,
+} from "../lib/ai-tool-policy.js";
 import { isEnterpriseFeatureEnabled } from "../lib/enterprise-feature.js";
 import { getSettingStrict } from "../lib/settings-helpers.js";
 import { verifyPassword } from "../plugins/auth.js";
@@ -81,7 +85,9 @@ export async function configRoutes(app: FastifyInstance): Promise<void> {
 
   app.get("/api/v1/config/ai", async () => ({
     aiProvider: env.AI_PROVIDER,
-    deploymentDisabledTools,
+    deploymentDisabledTools: getDeploymentDisabledTools(),
+    cloudOcrAvailable: isCloudOcrAvailable(),
+    openAiImageTools: getOpenAiImageTools(),
   }));
 
   // Public, non-sensitive: the dropzone shows the per-file cap before an
