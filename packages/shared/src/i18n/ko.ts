@@ -5629,7 +5629,7 @@ export const ko: TranslationKeys = {
       apiKeyLabel: "API 키",
       apiKeyDescription:
         "API 키는 앱 외부의 시크릿으로 마운트됩니다. 여기에는 키 이름만 표시됩니다.",
-      apiKeyDefault: "기본값 (첫 번째 마운트된 키)",
+      apiKeyDefault: "기본값 (openai, 없으면 첫 번째 마운트된 키)",
       noKeysWarning:
         "이 서버에 마운트된 API 키가 없습니다. 원격 AI 요청을 활성화하려면 키 시크릿을 마운트하세요.",
       modelsHeading: "모델",

@@ -5721,7 +5721,7 @@ export const tr: TranslationKeys = {
       apiKeyLabel: "API Anahtarı",
       apiKeyDescription:
         "API anahtarları uygulamanın dışında gizli veri olarak bağlanır. Burada yalnızca anahtar adları gösterilir.",
-      apiKeyDefault: "Varsayılan (ilk bağlı anahtar)",
+      apiKeyDefault: "Varsayılan (openai, yoksa ilk bağlı anahtar)",
       noKeysWarning:
         "Bu sunucuda bağlı API anahtarı yok. Uzak YZ isteklerini etkinleştirmek için bir anahtar gizli verisi bağlayın.",
       modelsHeading: "Modeller",

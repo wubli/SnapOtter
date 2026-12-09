@@ -5747,7 +5747,7 @@ export const fr: TranslationKeys = {
       apiKeyLabel: "Clé API",
       apiKeyDescription:
         "Les clés API sont montées en tant que secrets hors de l'application. Seuls leurs noms sont affichés ici.",
-      apiKeyDefault: "Par défaut (première clé montée)",
+      apiKeyDefault: "Par défaut (openai, sinon la première clé montée)",
       noKeysWarning:
         "Aucune clé API n'est montée sur ce serveur. Montez un secret de clé pour activer les requêtes IA distantes.",
       modelsHeading: "Modèles",

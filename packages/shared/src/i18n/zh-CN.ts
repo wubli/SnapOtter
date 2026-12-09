@@ -5345,7 +5345,7 @@ export const zhCN: TranslationKeys = {
       baseUrlPlaceholder: "https://api.openai.com/v1",
       apiKeyLabel: "API 密钥",
       apiKeyDescription: "API 密钥作为外部机密挂载到应用之外，此处仅显示密钥名称。",
-      apiKeyDefault: "默认（首个已挂载密钥）",
+      apiKeyDefault: "默认（openai，否则为首个已挂载密钥）",
       noKeysWarning: "此服务器未挂载任何 API 密钥。请挂载密钥机密以启用远程 AI 请求。",
       modelsHeading: "模型",
       refreshModels: "刷新模型",

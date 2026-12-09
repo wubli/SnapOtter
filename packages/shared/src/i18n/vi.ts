@@ -5700,7 +5700,7 @@ export const vi: TranslationKeys = {
       apiKeyLabel: "Khóa API",
       apiKeyDescription:
         "Khóa API được gắn dưới dạng bí mật bên ngoài ứng dụng. Chỉ tên khóa được hiển thị tại đây.",
-      apiKeyDefault: "Mặc định (khóa đầu tiên được gắn)",
+      apiKeyDefault: "Mặc định (openai, nếu không có thì khóa đầu tiên được gắn)",
       noKeysWarning:
         "Chưa có khóa API nào được gắn trên máy chủ này. Hãy gắn bí mật khóa để bật các yêu cầu AI từ xa.",
       modelsHeading: "Mô hình",

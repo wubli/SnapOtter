@@ -5714,7 +5714,7 @@ export const id: TranslationKeys = {
       apiKeyLabel: "Kunci API",
       apiKeyDescription:
         "Kunci API dipasang sebagai rahasia di luar aplikasi. Hanya nama kunci yang ditampilkan di sini.",
-      apiKeyDefault: "Default (kunci pertama yang dipasang)",
+      apiKeyDefault: "Default (openai, jika tidak ada, kunci pertama yang dipasang)",
       noKeysWarning:
         "Tidak ada kunci API yang dipasang di server ini. Pasang rahasia kunci untuk mengaktifkan permintaan AI jarak jauh.",
       modelsHeading: "Model",

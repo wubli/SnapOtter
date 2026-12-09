@@ -5661,7 +5661,7 @@ export const ja: TranslationKeys = {
       apiKeyLabel: "APIキー",
       apiKeyDescription:
         "APIキーはアプリ外のシークレットとしてマウントされます。ここにはキー名のみが表示されます。",
-      apiKeyDefault: "デフォルト（最初にマウントされたキー）",
+      apiKeyDefault: "デフォルト（openai、なければ最初にマウントされたキー）",
       noKeysWarning:
         "このサーバーにAPIキーがマウントされていません。リモートAIリクエストを有効にするにはキーシークレットをマウントしてください。",
       modelsHeading: "モデル",

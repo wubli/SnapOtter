@@ -5728,7 +5728,7 @@ export const pl: TranslationKeys = {
       apiKeyLabel: "Klucz API",
       apiKeyDescription:
         "Klucze API są montowane jako sekrety poza aplikacją. Tutaj wyświetlane są tylko nazwy kluczy.",
-      apiKeyDefault: "Domyślny (pierwszy zamontowany klucz)",
+      apiKeyDefault: "Domyślny (openai, a jeśli go brak, pierwszy zamontowany klucz)",
       noKeysWarning:
         "Na tym serwerze nie zamontowano żadnych kluczy API. Zamontuj sekret klucza, aby włączyć zdalne żądania AI.",
       modelsHeading: "Modele",

@@ -5664,7 +5664,7 @@ export const ar: TranslationKeys = {
       baseUrlPlaceholder: "https://api.openai.com/v1",
       apiKeyLabel: "مفتاح API",
       apiKeyDescription: "يتم تحميل مفاتيح API كأسرار خارج التطبيق. تُعرض أسماء المفاتيح فقط هنا.",
-      apiKeyDefault: "الافتراضي (أول مفتاح محمّل)",
+      apiKeyDefault: "الافتراضي (openai، وإلا أول مفتاح محمّل)",
       noKeysWarning:
         "لا توجد مفاتيح API محمّلة على هذا الخادم. قم بتحميل سر مفتاح لتمكين طلبات الذكاء الاصطناعي البعيدة.",
       modelsHeading: "النماذج",

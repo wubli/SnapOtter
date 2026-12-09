@@ -5619,7 +5619,7 @@ export const th: TranslationKeys = {
       baseUrlPlaceholder: "https://api.openai.com/v1",
       apiKeyLabel: "คีย์ API",
       apiKeyDescription: "คีย์ API ถูกเมานต์เป็นความลับภายนอกแอป แสดงเฉพาะชื่อคีย์ที่นี่เท่านั้น",
-      apiKeyDefault: "ค่าเริ่มต้น (คีย์แรกที่เมานต์)",
+      apiKeyDefault: "ค่าเริ่มต้น (openai หรือคีย์แรกที่เมานต์หากไม่มี)",
       noKeysWarning: "ไม่มีคีย์ API ที่เมานต์ไว้บนเซิร์ฟเวอร์นี้ กรุณาเมานต์ความลับของคีย์เพื่อเปิดใช้งานคำขอ AI ระยะไกล",
       modelsHeading: "โมเดล",
       refreshModels: "รีเฟรชโมเดล",

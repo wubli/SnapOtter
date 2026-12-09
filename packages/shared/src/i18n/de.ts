@@ -5757,7 +5757,7 @@ export const de: TranslationKeys = {
       apiKeyLabel: "API-Schlüssel",
       apiKeyDescription:
         "API-Schlüssel werden außerhalb der App als Secrets eingebunden. Hier werden nur Schlüsselnamen angezeigt.",
-      apiKeyDefault: "Standard (erster eingebundener Schlüssel)",
+      apiKeyDefault: "Standard (openai, sonst erster eingebundener Schlüssel)",
       noKeysWarning:
         "Auf diesem Server sind keine API-Schlüssel eingebunden. Binden Sie ein Schlüssel-Secret ein, um externe KI-Anfragen zu aktivieren.",
       modelsHeading: "Modelle",

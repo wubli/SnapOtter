@@ -5726,7 +5726,7 @@ export const ptBR: TranslationKeys = {
       apiKeyLabel: "Chave de API",
       apiKeyDescription:
         "As chaves de API são montadas como segredos fora do aplicativo. Apenas os nomes das chaves são exibidos aqui.",
-      apiKeyDefault: "Padrão (primeira chave montada)",
+      apiKeyDefault: "Padrão (openai ou, se não houver, a primeira chave montada)",
       noKeysWarning:
         "Nenhuma chave de API está montada neste servidor. Monte um segredo de chave para habilitar solicitações remotas de IA.",
       modelsHeading: "Modelos",

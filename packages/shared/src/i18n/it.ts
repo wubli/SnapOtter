@@ -5736,7 +5736,7 @@ export const it: TranslationKeys = {
       apiKeyLabel: "Chiave API",
       apiKeyDescription:
         "Le chiavi API sono montate come segreti esterni all'app. Qui vengono mostrati solo i nomi delle chiavi.",
-      apiKeyDefault: "Predefinita (prima chiave montata)",
+      apiKeyDefault: "Predefinita (openai, altrimenti la prima chiave montata)",
       noKeysWarning:
         "Nessuna chiave API è montata su questo server. Monta un segreto di chiave per abilitare le richieste IA remote.",
       modelsHeading: "Modelli",

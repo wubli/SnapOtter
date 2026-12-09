@@ -5709,7 +5709,7 @@ export const sv: TranslationKeys = {
       apiKeyLabel: "API-nyckel",
       apiKeyDescription:
         "API-nycklar monteras som hemligheter utanför appen. Endast nyckelnamn visas här.",
-      apiKeyDefault: "Standard (första monterade nyckeln)",
+      apiKeyDefault: "Standard (openai, annars den första monterade nyckeln)",
       noKeysWarning:
         "Inga API-nycklar är monterade på denna server. Montera en nyckelhemlighet för att aktivera externa AI-anrop.",
       modelsHeading: "Modeller",

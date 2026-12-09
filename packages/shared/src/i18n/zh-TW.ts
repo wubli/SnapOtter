@@ -5346,7 +5346,7 @@ export const zhTW: TranslationKeys = {
       baseUrlPlaceholder: "https://api.openai.com/v1",
       apiKeyLabel: "API 金鑰",
       apiKeyDescription: "API 金鑰於應用程式外部以密鑰掛載，此處僅顯示金鑰名稱。",
-      apiKeyDefault: "預設（第一個已掛載金鑰）",
+      apiKeyDefault: "預設（openai，否則為第一個已掛載金鑰）",
       noKeysWarning: "此伺服器尚未掛載任何 API 金鑰。請掛載金鑰密鑰以啟用遠端 AI 請求。",
       modelsHeading: "模型",
       refreshModels: "重新整理模型",

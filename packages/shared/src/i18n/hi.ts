@@ -5444,7 +5444,7 @@ export const hi: TranslationKeys = {
       apiKeyLabel: "API कुंजी",
       apiKeyDescription:
         "API कुंजियाँ ऐप के बाहर सीक्रेट के रूप में माउंट की जाती हैं। यहाँ केवल कुंजी के नाम दिखाए जाते हैं।",
-      apiKeyDefault: "डिफ़ॉल्ट (पहली माउंट की गई कुंजी)",
+      apiKeyDefault: "डिफ़ॉल्ट (openai, अन्यथा पहली माउंट की गई कुंजी)",
       noKeysWarning:
         "इस सर्वर पर कोई API कुंजी माउंट नहीं है। रिमोट AI अनुरोध सक्षम करने के लिए कुंजी सीक्रेट माउंट करें।",
       modelsHeading: "मॉडल",

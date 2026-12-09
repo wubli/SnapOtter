@@ -5619,7 +5619,7 @@ export const en = {
       apiKeyLabel: "API Key",
       apiKeyDescription:
         "API keys are mounted as secrets outside the app. Only key names are shown here.",
-      apiKeyDefault: "Default (first mounted key)",
+      apiKeyDefault: "Default (openai, else the first mounted key)",
       noKeysWarning:
         "No API keys are mounted on this server. Mount a key secret to enable remote AI requests.",
       modelsHeading: "Models",

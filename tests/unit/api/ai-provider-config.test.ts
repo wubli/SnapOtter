@@ -101,6 +101,13 @@ describe("mounted keys", () => {
       key: "first",
     });
     expect(resolveSelectedAiKey(AI_CONFIG_DEFAULTS, {})).toBeNull();
+    expect(
+      resolveSelectedAiKey(AI_CONFIG_DEFAULTS, {
+        SNAPOTTER_AI_KEY_NAMES: "alt-eu",
+        SNAPOTTER_AI_KEY_ALT_EU: "alt",
+        OPENAI_API_KEY: "legacy",
+      }),
+    ).toEqual({ name: "openai", key: "legacy" });
   });
 });
 

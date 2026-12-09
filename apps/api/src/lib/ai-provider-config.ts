@@ -65,7 +65,7 @@ export const AI_SETTING_KEYS = {
 
 export interface AiProviderConfig {
   baseUrl: string;
-  /** Name of the mounted key to send; empty selects the first available key. */
+  /** Name of the mounted key to send; empty selects "openai", else the first available key. */
   keyName: string;
   transcriptionModel: string;
   visionModel: string;
@@ -263,7 +263,9 @@ export function resolveSelectedAiKey(
   source?: NodeJS.ProcessEnv,
 ): { name: string; key: string } | null {
   const available = listAiKeyNames(source);
-  const name = config.keyName && available.includes(config.keyName) ? config.keyName : available[0];
+  // Without a choice, prefer the long-standing OpenAI key over alphabetical order.
+  const fallback = available.includes("openai") ? "openai" : available[0];
+  const name = config.keyName && available.includes(config.keyName) ? config.keyName : fallback;
   if (!name) return null;
   const key = readKey(name, source);
   return key ? { name, key } : null;

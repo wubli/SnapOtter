@@ -5736,7 +5736,7 @@ export const nl: TranslationKeys = {
       apiKeyLabel: "API-sleutel",
       apiKeyDescription:
         "API-sleutels worden buiten de app als geheimen gekoppeld. Hier worden alleen sleutelnamen weergegeven.",
-      apiKeyDefault: "Standaard (eerste gekoppelde sleutel)",
+      apiKeyDefault: "Standaard (openai, anders de eerste gekoppelde sleutel)",
       noKeysWarning:
         "Er zijn geen API-sleutels op deze server gekoppeld. Koppel een sleutelgeheim om externe AI-verzoeken in te schakelen.",
       modelsHeading: "Modellen",
