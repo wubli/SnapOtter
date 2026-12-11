@@ -6455,6 +6455,8 @@ export const ja: TranslationKeys = {
     resetFailed:
       "リセットできませんでした。もう一度お試しください。それでも失敗する場合は、サーバー管理者にログの確認を依頼してください。",
     codes: {
+      AI_PROVIDER_UNSUPPORTED_IMAGE_EDIT:
+        "画像リクエスト形式が必要なマスクや透明度を保持できません。画像は送信されていません。 対応する画像エディターを使用するか、透明度が不要なら不透明な画像を送信してください。",
       AUDIO_DURATION_UNKNOWN:
         "音声の長さを読み取れないため、目標サイズを計算できません。ビットレートモードを使用してください。",
       AUDIO_TARGET_FORMAT_UNSUPPORTED:

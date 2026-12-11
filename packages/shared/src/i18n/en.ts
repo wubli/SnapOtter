@@ -6418,6 +6418,8 @@ export const en = {
     resetFailed:
       "Couldn't reset. Try again, and ask your server admin to check the logs if it keeps failing.",
     codes: {
+      AI_PROVIDER_UNSUPPORTED_IMAGE_EDIT:
+        "The image request format cannot preserve the required mask or transparency. The image was not sent. Use a compatible image editor or, if transparency is not needed, submit an opaque image.",
       ANALYSIS_EXPIRED: "This analysis has expired. Start again.",
       AUDIO_DURATION_UNKNOWN:
         "The audio's length couldn't be read, so a target size can't be computed. Use bitrate mode instead.",

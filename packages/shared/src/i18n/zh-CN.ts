@@ -6102,6 +6102,8 @@ export const zhCN: TranslationKeys = {
     cancelInstallFailed: "无法取消安装",
     resetFailed: "重置失败。请重试；如果一直失败，请联系服务器管理员检查日志。",
     codes: {
+      AI_PROVIDER_UNSUPPORTED_IMAGE_EDIT:
+        "图像请求格式无法保留所需的蒙版或透明度。图像未发送。 使用兼容的图像编辑器；如果不需要透明度，请提交不透明的图像。",
       AUDIO_DURATION_UNKNOWN: "无法读取音频时长，因此无法计算目标大小。请改用比特率模式。",
       AUDIO_TARGET_FORMAT_UNSUPPORTED:
         "目标大小仅适用于 MP3 和 M4A 输出。请选择其中一种，或切换到比特率模式。",

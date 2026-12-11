@@ -6574,6 +6574,8 @@ export const pl: TranslationKeys = {
     resetFailed:
       "Nie udało się zresetować. Spróbuj ponownie, a jeśli nadal się nie udaje, poproś administratora serwera o sprawdzenie logów.",
     codes: {
+      AI_PROVIDER_UNSUPPORTED_IMAGE_EDIT:
+        "Format żądania nie zachowuje wymaganej maski lub przezroczystości. Obrazu nie wysłano. Użyj zgodnego edytora lub wyślij nieprzezroczysty obraz, jeśli przezroczystość nie jest potrzebna.",
       AUDIO_DURATION_UNKNOWN:
         "Nie udało się odczytać długości audio, więc nie można obliczyć rozmiaru docelowego. Użyj trybu przepływności.",
       AUDIO_TARGET_FORMAT_UNSUPPORTED:

@@ -9417,7 +9417,7 @@ paths:
       description: |-
         Проверка того, включена ли аутентификация на этом экземпляре и какие способы входа должна предлагать страница входа. Публичный эндпоинт, используемый фронтендом для определения потока входа.
 
-        `authEnabled`, `aiProvider` и `ssoEnforced` присутствуют всегда. Значение `aiProvider` — `"local"` или `"openai"` в зависимости от `AI_PROVIDER`. Ключи OIDC (`oidcEnabled`, `oidcProviderName`, `oidcLoginUrl`) появляются только при включённом OIDC, а `oidcProviderName` равно null, если имя провайдера не задано. Ключи SAML (`samlEnabled`, `samlProviderName`, `samlLoginUrl`) появляются только при включённом и лицензированном SAML. `defaultCredentialsActive` появляется только при включённой аутентификации. `ssoEnforced` равно false, если экземпляр не лицензирован для принудительного SSO.
+        `authEnabled`, `aiProvider` и `ssoEnforced` присутствуют всегда. Поле `aiProvider` принимает значение `"local"` или `"openai"` в зависимости от `AI_PROVIDER`. Ключи OIDC (`oidcEnabled`, `oidcProviderName`, `oidcLoginUrl`) появляются только при включённом OIDC, а `oidcProviderName` равно null, если имя провайдера не задано. Ключи SAML (`samlEnabled`, `samlProviderName`, `samlLoginUrl`) появляются только при включённом и лицензированном SAML. `defaultCredentialsActive` появляется только при включённой аутентификации. `ssoEnforced` равно false, если экземпляр не лицензирован для принудительного SSO.
       security: []
       responses:
         '200':
@@ -31874,7 +31874,7 @@ x-i18n:
     paths./api/v1/config/auth.get.description:
       sourceHash: ae60c4e9f0be
       provenance: machine
-      outputHash: 8812a4d83d56
+      outputHash: 9aa6bbf5ce8e
     paths./api/v1/jobs/{jobId}.get.summary:
       sourceHash: ea2c3f05a19a
       provenance: machine

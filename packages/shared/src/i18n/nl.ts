@@ -6539,6 +6539,8 @@ export const nl: TranslationKeys = {
     resetFailed:
       "Resetten is niet gelukt. Probeer het opnieuw en vraag je serverbeheerder de logs te controleren als het blijft mislukken.",
     codes: {
+      AI_PROVIDER_UNSUPPORTED_IMAGE_EDIT:
+        "Het verzoekformaat behoudt het vereiste masker of de transparantie niet. De afbeelding is niet verzonden. Gebruik een geschikte afbeeldingseditor of stuur een ondoorzichtige afbeelding als transparantie niet nodig is.",
       AUDIO_DURATION_UNKNOWN:
         "De lengte van de audio kon niet worden gelezen, dus een doelgrootte kan niet worden berekend. Gebruik de bitratemodus.",
       AUDIO_TARGET_FORMAT_UNSUPPORTED:

@@ -6502,6 +6502,8 @@ export const sv: TranslationKeys = {
     resetFailed:
       "Det gick inte att återställa. Försök igen och be serveradministratören kontrollera loggarna om det fortsätter att misslyckas.",
     codes: {
+      AI_PROVIDER_UNSUPPORTED_IMAGE_EDIT:
+        "Begärandeformatet kan inte bevara den mask eller transparens som krävs. Bilden skickades inte. Använd en kompatibel bildredigerare eller skicka en ogenomskinlig bild om transparens inte behövs.",
       AUDIO_DURATION_UNKNOWN:
         "Ljudets längd kunde inte läsas, så en målstorlek kan inte beräknas. Använd bithastighetsläget.",
       AUDIO_TARGET_FORMAT_UNSUPPORTED:

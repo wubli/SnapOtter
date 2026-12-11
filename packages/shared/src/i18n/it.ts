@@ -6534,6 +6534,8 @@ export const it: TranslationKeys = {
     resetFailed:
       "Impossibile reimpostare. Riprova e chiedi al tuo amministratore del server di controllare i log se il problema persiste.",
     codes: {
+      AI_PROVIDER_UNSUPPORTED_IMAGE_EDIT:
+        "Il formato della richiesta non può conservare la maschera o la trasparenza necessaria. L’immagine non è stata inviata. Usa un editor compatibile oppure invia un’immagine opaca se non serve la trasparenza.",
       AUDIO_DURATION_UNKNOWN:
         "Non è stato possibile leggere la durata dell'audio, quindi non si può calcolare una dimensione target. Usa la modalità bitrate.",
       AUDIO_TARGET_FORMAT_UNSUPPORTED:

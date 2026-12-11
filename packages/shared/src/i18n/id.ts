@@ -6510,6 +6510,8 @@ export const id: TranslationKeys = {
     resetFailed:
       "Tidak dapat mengatur ulang. Coba lagi, dan minta admin server memeriksa log jika terus gagal.",
     codes: {
+      AI_PROVIDER_UNSUPPORTED_IMAGE_EDIT:
+        "Format permintaan gambar tidak dapat mempertahankan mask atau transparansi yang diperlukan. Gambar tidak dikirim. Gunakan editor gambar yang kompatibel atau kirim gambar opak jika transparansi tidak diperlukan.",
       AUDIO_DURATION_UNKNOWN:
         "Durasi audio tidak dapat dibaca, jadi ukuran target tidak bisa dihitung. Gunakan mode bitrate.",
       AUDIO_TARGET_FORMAT_UNSUPPORTED:

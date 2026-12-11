@@ -6524,6 +6524,8 @@ export const es: TranslationKeys = {
     resetFailed:
       "No se pudo restablecer. Inténtalo de nuevo y pide a tu administrador del servidor que revise los registros si sigue fallando.",
     codes: {
+      AI_PROVIDER_UNSUPPORTED_IMAGE_EDIT:
+        "El formato de solicitud no puede conservar la máscara o transparencia requerida. La imagen no se envió. Use un editor compatible o envíe una imagen opaca si no necesita transparencia.",
       AUDIO_DURATION_UNKNOWN:
         "No se pudo leer la duración del audio, así que no se puede calcular un tamaño objetivo. Usa el modo de tasa de bits.",
       AUDIO_TARGET_FORMAT_UNSUPPORTED:

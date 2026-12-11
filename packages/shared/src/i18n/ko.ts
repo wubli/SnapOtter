@@ -6413,6 +6413,8 @@ export const ko: TranslationKeys = {
     resetFailed:
       "초기화하지 못했습니다. 다시 시도하고, 계속 실패하면 서버 관리자에게 로그 확인을 요청하세요.",
     codes: {
+      AI_PROVIDER_UNSUPPORTED_IMAGE_EDIT:
+        "이미지 요청 형식이 필요한 마스크 또는 투명도를 유지할 수 없습니다. 이미지는 전송되지 않았습니다. 호환되는 이미지 편집기를 사용하거나 투명도가 필요 없으면 불투명한 이미지를 제출하세요.",
       AUDIO_DURATION_UNKNOWN:
         "오디오 길이를 읽을 수 없어 목표 크기를 계산할 수 없습니다. 비트레이트 모드를 사용하세요.",
       AUDIO_TARGET_FORMAT_UNSUPPORTED:

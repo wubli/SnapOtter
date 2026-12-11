@@ -6105,6 +6105,8 @@ export const zhTW: TranslationKeys = {
     cancelInstallFailed: "無法取消安裝",
     resetFailed: "重設失敗。請再試一次；如果一直失敗，請聯絡伺服器管理員檢查日誌。",
     codes: {
+      AI_PROVIDER_UNSUPPORTED_IMAGE_EDIT:
+        "影像請求格式無法保留必要的遮罩或透明度。影像未傳送。 使用相容的影像編輯器；若不需要透明度，請提交不透明的影像。",
       AUDIO_DURATION_UNKNOWN: "無法讀取音訊長度，因此無法計算目標大小。請改用位元率模式。",
       AUDIO_TARGET_FORMAT_UNSUPPORTED:
         "目標大小僅適用於 MP3 和 M4A 輸出。請選擇其中一種，或切換到位元率模式。",

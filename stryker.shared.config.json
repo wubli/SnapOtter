@@ -38,6 +38,7 @@
     "/data",
     "/docs",
     "/.local-wiki",
+    "/.slim/deepwork",
     "/.worktrees",
     ".tmp",
     "/.claude",

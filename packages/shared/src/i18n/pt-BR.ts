@@ -6526,6 +6526,8 @@ export const ptBR: TranslationKeys = {
     resetFailed:
       "Não foi possível redefinir. Tente novamente e peça ao administrador do servidor para verificar os logs se continuar falhando.",
     codes: {
+      AI_PROVIDER_UNSUPPORTED_IMAGE_EDIT:
+        "O formato da solicitação não preserva a máscara ou transparência necessária. A imagem não foi enviada. Use um editor compatível ou envie uma imagem opaca se a transparência não for necessária.",
       AUDIO_DURATION_UNKNOWN:
         "Não foi possível ler a duração do áudio, então um tamanho alvo não pode ser calculado. Use o modo de taxa de bits.",
       AUDIO_TARGET_FORMAT_UNSUPPORTED:

@@ -6028,9 +6028,9 @@ export const de: TranslationKeys = {
     aiProvider: {
       openRouterPreset: "OpenRouter-Images-Vorlage verwenden",
       sharedEndpointHint:
-        "Die Basis-URL gilt auch für OCR und Transkription. Prüfe, ob der Anbieter deren Modelle und Endpunkte unterstützt.",
+        "Die Basis-URL gilt auch für OCR und Transkription. Prüfen Sie, ob der Anbieter deren Modelle und Endpunkte unterstützt.",
       keyRequired:
-        "Wähle vor dem Laden der Modelle oder dem Speichern einen eingebundenen Schlüssel für diesen Anbieter.",
+        "Wählen Sie vor dem Laden der Modelle oder dem Speichern einen eingebundenen Schlüssel für diesen Anbieter.",
       selectKey: "Schlüssel auswählen",
       imageFormat: "Format der Bildanfrage",
       jsonLimits:
@@ -6064,7 +6064,7 @@ export const de: TranslationKeys = {
         "Modelle konnten nicht vom Anbieter abgerufen werden. Der Endpunkt unterstützt möglicherweise keine Modellliste; Modell-IDs können weiterhin manuell eingegeben werden.",
       customModelOption: "Benutzerdefinierte Modell-ID",
       transcriptionCatalogHint:
-        "Gib eine ID aus der Liste der Transkriptionsmodelle von OpenRouter ein.",
+        "Geben Sie eine ID aus der Liste der Transkriptionsmodelle von OpenRouter ein.",
       transcriptionModelLabel: "Transkriptionsmodell",
       visionModelLabel: "Vision-Modell (Cloud-OCR)",
       imageModelLabel: "Bildmodell",
@@ -6567,6 +6567,8 @@ export const de: TranslationKeys = {
     resetFailed:
       "Das Zurücksetzen ist fehlgeschlagen. Versuchen Sie es erneut und bitten Sie Ihren Server-Administrator, die Logs zu prüfen, falls es weiterhin fehlschlägt.",
     codes: {
+      AI_PROVIDER_UNSUPPORTED_IMAGE_EDIT:
+        "Das Bildanfrageformat kann die erforderliche Maske oder Transparenz nicht erhalten. Das Bild wurde nicht gesendet. Verwenden Sie einen kompatiblen Bildeditor oder reichen Sie ein deckendes Bild ein, wenn Transparenz nicht erforderlich ist.",
       AUDIO_DURATION_UNKNOWN:
         "Die Länge des Audios konnte nicht gelesen werden, daher lässt sich keine Zielgröße berechnen. Verwenden Sie stattdessen den Bitraten-Modus.",
       AUDIO_TARGET_FORMAT_UNSUPPORTED:

@@ -301,8 +301,10 @@ const NOT_FORWARDED: Record<string, string> = {
  * non-empty default would switch tracing on for every deployment.
  */
 const OUTSIDE_SCHEMA_DEFAULTS = new Map<string, string>([
+  ["AI_KEYS_DIR", ""], // Entrypoint only reads named keys when a directory is set.
   ["AI_SIDECAR_IDLE_TIMEOUT", "600"],
   ["ANALYTICS_ENABLED", ""],
+  ["OPENAI_API_KEY_FILE", ""], // Entrypoint only resolves a secret when a file is set.
   ["OTEL_EXPORTER_OTLP_ENDPOINT", ""],
   ["OTEL_EXPORTER_OTLP_HEADERS", ""],
   ["OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf"],
@@ -349,9 +351,13 @@ describe("published Compose files forward every documented runtime variable", ()
     expect(documented.length).toBeGreaterThanOrEqual(90);
     expect(documented).toEqual(
       expect.arrayContaining([
+        "AI_KEYS_DIR",
+        "AI_PROVIDER",
         "BASE_PATH",
         "MAX_PDF_PAGES",
         "MAX_UPLOAD_SIZE_MB",
+        "OPENAI_API_KEY",
+        "OPENAI_API_KEY_FILE",
         "OTEL_EXPORTER_OTLP_ENDPOINT",
         "SNAPOTTER_TELEMETRY",
         "SYNC_WAIT_MS",

@@ -21,6 +21,18 @@ services:
     volumes:
       - SnapOtter-data:/data           # AI models, user files
       - SnapOtter-workspace:/tmp/workspace  # Temp processing (auto-cleaned)
+      # Optional named keys: uncomment this read-only bind, point source at
+      # your existing host directory, and set AI_KEYS_DIR=/run/ai-keys in .env.
+      # - type: bind
+      #   source: ./secrets/ai-keys
+      #   target: /run/ai-keys
+      #   read_only: true
+      #   bind:
+      #     create_host_path: false
+    # Optional: uncomment with the matching top-level secret definition and set
+    # OPENAI_API_KEY_FILE=/run/secrets/openai_api_key in .env.
+    # secrets:
+    #   - openai_api_key
     environment:
       - BASE_PATH=${BASE_PATH:-}
       # Login seeding and the auth toggle, from your shell or Compose `.env`.
@@ -43,6 +55,10 @@ services:
       - MAX_OCR_INPUT_PIXELS=${MAX_OCR_INPUT_PIXELS:-40000000}
       - MAX_OCR_PDF_PAGES=${MAX_OCR_PDF_PAGES:-50}
       - MAX_AI_JOBS_PER_USER=${MAX_AI_JOBS_PER_USER:-5}
+      - AI_PROVIDER=${AI_PROVIDER:-local}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - OPENAI_API_KEY_FILE=${OPENAI_API_KEY_FILE:-}
+      - AI_KEYS_DIR=${AI_KEYS_DIR:-}  # Container path, not a host directory
       - SUBPROCESS_MEMORY_LIMIT_MB=${SUBPROCESS_MEMORY_LIMIT_MB:-0}
       - GIF_BG_MAX_FRAMES=${GIF_BG_MAX_FRAMES:-150}
       - BATCH_RATE_LIMIT_PER_MIN=${BATCH_RATE_LIMIT_PER_MIN:-20}
@@ -300,6 +316,8 @@ services:
 #     file: ./secrets/snapotter_password.txt
 #   oidc_secret:
 #     file: ./secrets/oidc_secret.txt
+#   openai_api_key:
+#     file: ./secrets/openai_api_key.txt
 
 volumes:
   SnapOtter-data:

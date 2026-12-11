@@ -6520,6 +6520,8 @@ export const tr: TranslationKeys = {
     resetFailed:
       "Sıfırlanamadı. Tekrar deneyin; sorun sürerse sunucu yöneticinizden günlükleri kontrol etmesini isteyin.",
     codes: {
+      AI_PROVIDER_UNSUPPORTED_IMAGE_EDIT:
+        "İstek biçimi gerekli maskeyi veya saydamlığı koruyamıyor. Görüntü gönderilmedi. Uyumlu bir görüntü düzenleyici kullanın veya saydamlık gerekmiyorsa opak bir görüntü gönderin.",
       AUDIO_DURATION_UNKNOWN:
         "Sesin süresi okunamadı, bu yüzden hedef boyut hesaplanamıyor. Bit hızı modunu kullanın.",
       AUDIO_TARGET_FORMAT_UNSUPPORTED:

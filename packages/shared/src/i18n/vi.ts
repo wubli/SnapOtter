@@ -6484,6 +6484,8 @@ export const vi: TranslationKeys = {
     resetFailed:
       "Không thể đặt lại. Hãy thử lại, và nếu vẫn thất bại, hãy nhờ quản trị viên máy chủ kiểm tra nhật ký.",
     codes: {
+      AI_PROVIDER_UNSUPPORTED_IMAGE_EDIT:
+        "Định dạng yêu cầu không giữ được mặt nạ hoặc độ trong suốt cần thiết. Ảnh chưa được gửi. Dùng trình sửa ảnh tương thích hoặc gửi ảnh không trong suốt nếu không cần độ trong suốt.",
       AUDIO_DURATION_UNKNOWN:
         "Không đọc được độ dài âm thanh nên không thể tính kích thước mục tiêu. Hãy dùng chế độ tốc độ bit.",
       AUDIO_TARGET_FORMAT_UNSUPPORTED:

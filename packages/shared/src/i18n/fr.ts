@@ -6556,6 +6556,8 @@ export const fr: TranslationKeys = {
     resetFailed:
       "Impossible de réinitialiser. Réessayez et demandez à votre administrateur du serveur de consulter les journaux si le problème persiste.",
     codes: {
+      AI_PROVIDER_UNSUPPORTED_IMAGE_EDIT:
+        "Le format de requête ne permet pas de conserver le masque ou la transparence requis. L’image n’a pas été envoyée. Utilisez un éditeur compatible ou envoyez une image opaque si la transparence n’est pas nécessaire.",
       AUDIO_DURATION_UNKNOWN:
         "La durée de l’audio n’a pas pu être lue, donc une taille cible ne peut pas être calculée. Utilisez le mode débit.",
       AUDIO_TARGET_FORMAT_UNSUPPORTED:
