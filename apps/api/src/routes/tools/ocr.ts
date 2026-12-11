@@ -37,6 +37,7 @@ import {
   ocrUploadErrorStatus,
   resolveOcrEncodedInputLimit,
 } from "../../lib/ocr-limits.js";
+import { ocrQueueUnavailable } from "../../lib/ocr-queue.js";
 import { extractTiffPages, tiffPageCount } from "../../lib/ocr-tiff-pages.js";
 import {
   type CloudOcrResult,
@@ -370,10 +371,7 @@ export function registerOcr(app: FastifyInstance) {
           throw err;
         }
         request.log.error({ err, toolId, jobId }, "Failed to enqueue OCR");
-        return reply.status(503).send({
-          error: "Failed to queue OCR",
-          details: stripInternalPaths(err instanceof Error ? err.message : String(err)),
-        });
+        throw ocrQueueUnavailable("OCR", err);
       }
 
       if (await disconnect.armCancelAfterEnqueue(jobId, request.log)) {

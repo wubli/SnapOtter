@@ -3,7 +3,13 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { transcribeAudio } from "@snapotter/ai";
 import { runFfmpeg } from "@snapotter/media-engine";
-import { getBundleForTool, TOOL_BUNDLE_MAP } from "@snapotter/shared";
+import {
+  DEFAULT_WHISPER_MODEL,
+  getBundleForTool,
+  TOOL_BUNDLE_MAP,
+  WHISPER_MODEL_SIZES,
+  type WhisperModelSize,
+} from "@snapotter/shared";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { registerAiJobHandler } from "../../jobs/ai-handlers.js";
@@ -36,6 +42,7 @@ const settingsSchema = z.object({
   language: z
     .enum(["auto", "en", "de", "fr", "es", "zh", "ja", "ko", "id", "th", "vi"])
     .default("auto"),
+  model: z.enum(WHISPER_MODEL_SIZES).default(DEFAULT_WHISPER_MODEL),
   outputFormat: z.enum(["txt", "srt", "vtt"]).default("txt"),
 });
 
@@ -69,7 +76,7 @@ registerAiJobHandler("transcribe-audio", async (input, data, ctx) => {
           },
           ctx,
         )
-      : await transcribeLocally(audioPath, settings.language, ctx);
+      : await transcribeLocally(audioPath, settings.language, settings.model, ctx);
 
   // Adapt bridge segments to the api-side TranscriptSegment shape (identical structure).
   const segments: TranscriptSegment[] = result.segments.map((seg) => ({
@@ -103,7 +110,12 @@ registerAiJobHandler("transcribe-audio", async (input, data, ctx) => {
   };
 });
 
-async function transcribeLocally(audioPath: string, language: string, ctx: ToolProcessCtx) {
+async function transcribeLocally(
+  audioPath: string,
+  language: string,
+  model: WhisperModelSize,
+  ctx: ToolProcessCtx,
+) {
   // faster-whisper decodes with PyAV, which rejects files the ffmpeg CLI plays
   // fine (a zero-length Vorbis packet, #4980), so whisper only ever sees a
   // 16 kHz mono WAV that ffmpeg wrote. It sits outside audioDir so an upload
@@ -118,7 +130,7 @@ async function transcribeLocally(audioPath: string, language: string, ctx: ToolP
 
   return transcribeAudio(
     wavPath,
-    { language, signal: ctx.signal, toolId: "transcribe-audio" },
+    { language, model, signal: ctx.signal, toolId: "transcribe-audio" },
     (percent, stage) => ctx.report(percent, stage),
   );
 }

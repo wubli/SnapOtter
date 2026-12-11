@@ -38,6 +38,7 @@ import {
   Shield,
   Sparkles,
   Trash2,
+  TriangleAlert,
   UserPlus,
   Users,
   UsersRound,
@@ -2016,7 +2017,7 @@ export function AdminSecuritySettings({ onDirtyChange, saveHandlerRef }: DraftSe
 /* ────────────────────── People ────────────────────── */
 
 export function PeopleSection() {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const later = useTimeouts();
   const isMobile = useMobile();
   const [users, setUsers] = useState<UserEntry[]>([]);
@@ -2428,12 +2429,10 @@ export function PeopleSection() {
       {!loadFailed && (
         <p className="text-sm text-muted-foreground">
           {maxUsers > 0
-            ? `${users.length} / ${maxUsers} ${plural(maxUsers, format(t.settings.people.userCount, { count: "" }), format(t.settings.people.userCountPlural, { count: "" })).trim()}`
-            : plural(
-                users.length,
-                format(t.settings.people.userCount, { count: users.length }),
-                format(t.settings.people.userCountPlural, { count: users.length }),
-              )}
+            ? `${users.length} / ${maxUsers} ${format(plural(maxUsers, t.settings.people.userCount, locale), { count: "" }).trim()}`
+            : format(plural(users.length, t.settings.people.userCount, locale), {
+                count: users.length,
+              })}
         </p>
       )}
 
@@ -2902,6 +2901,16 @@ export function PeopleSection() {
                           {t.auth.methodOidc}
                         </span>
                       )}
+                      {u.authProvider === "saml" && u.hasLocalPassword !== false && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
+                          {t.auth.methodSamlLocal}
+                        </span>
+                      )}
+                      {u.authProvider === "saml" && u.hasLocalPassword === false && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
+                          {t.auth.methodSaml}
+                        </span>
+                      )}
                     </div>
                     {u.googleWakeApproved && (
                       <p className="truncate text-xs text-muted-foreground">{u.email}</p>
@@ -2949,6 +2958,16 @@ export function PeopleSection() {
                           </span>
                         )}
                       </>
+                    )}
+                    {u.authProvider === "saml" && u.hasLocalPassword !== false && (
+                      <span className="ms-1.5 text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
+                        {t.auth.methodSamlLocal}
+                      </span>
+                    )}
+                    {u.authProvider === "saml" && u.hasLocalPassword === false && (
+                      <span className="ms-1.5 text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
+                        {t.auth.methodSaml}
+                      </span>
                     )}
                   </div>
 
@@ -3409,7 +3428,7 @@ export function ApiKeysSection() {
 /* ────────────────────── Teams ────────────────────── */
 
 export function TeamsSection() {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const { hasPermission } = useAuth();
   const canManageTeams = hasPermission("teams:manage");
   const later = useTimeouts();
@@ -3431,14 +3450,23 @@ export function TeamsSection() {
   );
   const [loadFailed, setLoadFailed] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
+  const [orphanedMembers, setOrphanedMembers] = useState<{
+    count: number;
+    usernames: string[];
+  }>({ count: 0, usernames: [] });
 
   const loadTeams = useCallback(async () => {
     try {
-      const data = await apiGet<{ teams: TeamEntry[] }>("/v1/teams");
+      const data = await apiGet<{
+        teams: TeamEntry[];
+        orphanedMembers?: { count: number; usernames: string[] };
+      }>("/v1/teams");
       setTeams(data.teams);
+      setOrphanedMembers(data.orphanedMembers ?? { count: 0, usernames: [] });
       setLoadFailed(false);
     } catch {
       setTeams([]);
+      setOrphanedMembers({ count: 0, usernames: [] });
       setLoadFailed(true);
     } finally {
       setLoading(false);
@@ -3615,6 +3643,28 @@ export function TeamsSection() {
         <p className="text-sm text-muted-foreground mt-1">{t.settings.teams.description}</p>
       </div>
 
+      {orphanedMembers.count > 0 && (
+        <div
+          role="alert"
+          data-testid="orphaned-team-warning"
+          className="flex items-start gap-2 px-4 py-3 rounded-lg border border-amber-500/30 bg-amber-500/10 text-sm text-amber-700 dark:text-amber-400"
+        >
+          <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <div className="space-y-1">
+            <p>
+              {format(t.settings.teams.orphanedMembersWarning, { count: orphanedMembers.count })}
+            </p>
+            {orphanedMembers.usernames.length > 0 && (
+              <p className="text-xs">
+                {format(t.settings.teams.orphanedMembersAffected, {
+                  usernames: orphanedMembers.usernames.join(", "),
+                })}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
       {actionMsg && (
         <div
           role={actionMsg.type === "error" ? "alert" : "status"}
@@ -3777,14 +3827,9 @@ export function TeamsSection() {
                       </span>
                       {isMobile && (
                         <span className="text-xs text-muted-foreground">
-                          {format(
-                            plural(
-                              tm.memberCount,
-                              t.settings.people.memberCount,
-                              t.settings.people.memberCountPlural,
-                            ),
-                            { count: tm.memberCount },
-                          )}
+                          {format(plural(tm.memberCount, t.settings.people.memberCount, locale), {
+                            count: tm.memberCount,
+                          })}
                         </span>
                       )}
                     </div>
@@ -3961,7 +4006,7 @@ const PERMISSION_GROUPS = [
 ] as const;
 
 export function RolesSection() {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const { hasPermission } = useAuth();
   const canManageRoles = hasPermission("security:manage");
   const later = useTimeouts();
@@ -4365,11 +4410,9 @@ export function RolesSection() {
                     </span>
                   )}
                   <span className="inline-block px-2 py-0.5 rounded-full bg-primary/10 text-xs font-medium text-primary-ink">
-                    {plural(
-                      role.userCount,
-                      format(t.settings.people.userCount, { count: role.userCount }),
-                      format(t.settings.people.userCountPlural, { count: role.userCount }),
-                    )}
+                    {format(plural(role.userCount, t.settings.people.userCount, locale), {
+                      count: role.userCount,
+                    })}
                   </span>
                 </div>
                 {!role.isBuiltin && canManageRoles && (
@@ -4705,7 +4748,7 @@ function sameToolSelection(a: readonly string[], b: readonly string[]): boolean 
 }
 
 export function ToolsSection({ onDirtyChange, saveHandlerRef }: DraftSectionProps = {}) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const [disabledTools, setDisabledTools] = useState<string[]>([]);
   const deploymentDisabledTools = useSettingsStore((s) => s.deploymentDisabledTools);
   // The last selection the server confirmed, so re-enabling a tool is clean.
@@ -4923,11 +4966,9 @@ export function ToolsSection({ onDirtyChange, saveHandlerRef }: DraftSectionProp
           {t.settings.tools.saveButton}
         </button>
         <span className="text-xs text-muted-foreground">
-          {plural(
-            disabledTools.length,
-            format(t.settings.tools.disabledCountOne, { count: disabledTools.length }),
-            format(t.settings.tools.disabledCountOther, { count: disabledTools.length }),
-          )}
+          {format(plural(disabledTools.length, t.settings.tools.disabledCount, locale), {
+            count: disabledTools.length,
+          })}
         </span>
       </div>
     </div>

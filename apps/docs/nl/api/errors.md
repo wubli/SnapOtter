@@ -1,9 +1,9 @@
 ---
 title: "Foutcodes"
 description: "De structuur van de foutbody, de stabiele codes en wat u bij elke code kunt doen."
-i18n_source_hash: fc63c2358d4c
+i18n_source_hash: f6040e3fd3b7
 i18n_provenance: machine
-i18n_output_hash: e1a626cae64e
+i18n_output_hash: 663aa656993c
 i18n_hash_version: 2
 ---
 
@@ -151,10 +151,24 @@ Tools, batchruns en pipelines die een optionele AI-bundel nodig hebben, gebruike
 | `FEATURE_NOT_INSTALLED` | 409, of 400 vanuit de gezichtsmodus van Smart Crop | De tool, of een stap van een pipeline of batch, heeft een bundel nodig die niet is geïnstalleerd. De body bevat `feature` (de bundel-ID) en `featureName`. | Installeer de bundel in Instellingen en probeer het opnieuw. |
 | `FEATURE_CPU_UNSUPPORTED` | 409 | Een installatie of offline import is geweigerd omdat de x86-64-bibliotheken van de bundel AVX nodig hebben en de CPU van deze server dat niet heeft. Er is niets gedownload of geïnstalleerd. De body bevat `feature` (de bundel-ID) en `reason` (`cpu-no-avx`). `GET /api/v1/features` meldt dezelfde bundel met `compatibility: "incompatible"` en `compatibilityReason: "cpu-no-avx"`. | Draai SnapOtter op een CPU met AVX, of op arm64. Andere bundels worden nog steeds geïnstalleerd. |
 | `FEATURE_INSTALL_BUSY` | 409 | Een annulering is geweigerd omdat het installatieprogramma de gedeelde AI-omgeving beschrijft en stoppen op dat moment elke geïnstalleerde AI-tool zou breken. | Wacht tot de installatie klaar is en verwijder de bundel daarna als je hem niet wilt. |
+| `install-lock-perms` | 503 | Het vergrendelingsbestand van de AI-installatie op het datavolume is eigendom van een andere gebruiker en is voor iedereen toegankelijk, dus de installer neemt de vergrendeling niet over. | Een beheerder corrigeert het eigendom van het datavolume zodat `PUID` en `PGID` overeenkomen met de app-gebruiker, of verwijdert `<data>/ai/install.flock`, en probeert het daarna opnieuw. |
 | `FEATURE_INCOMPATIBLE` | 501, of 400 wanneer Fast OCR een taal krijgt die hij niet kan lezen | De geïnstalleerde functie kan de gevraagde kwaliteit of taal niet aan. | Wijzig de instelling, of installeer een bundel die dit ondersteunt. |
+| `TOOL_UNAVAILABLE` | 404 | Deze installatie kan een eerder ingeplande tooltaak niet uitvoeren. | Gebruik een ondersteunde tool. |
 | `ENGINE_UNAVAILABLE` | 503 | Een vereiste engine kon niet starten, of een OCR-runtime is verwijderd nadat het verzoek was gevalideerd. | Probeer het opnieuw nadat een beheerder de functie heeft hersteld of opnieuw geïnstalleerd. |
 | `BROWSER_NOT_AVAILABLE` | 503 | Chromium is niet geïnstalleerd, dus HTML naar afbeelding kan niet draaien. | Vraag een beheerder de browser te installeren. |
 | `BROWSER_CRASHED` | 503 | De screenshotbrowser is tijdens het renderen gecrasht. | Probeer het verzoek opnieuw. |
+| `AI_PROVIDER_NOT_REMOTE` | 409 | AI-providerinstellingen voor beheerders zijn alleen beschikbaar bij `AI_PROVIDER=openai`. | Gebruik `AI_PROVIDER=openai` of sla de instellingen van de externe provider over. |
+| `AI_PROVIDER_ERROR` | 502 | De externe AI-provider gaf een fout bij het opvragen van modellen. | Controleer de basis-URL, API-sleutel en uitgaande netwerktoegang en probeer het opnieuw. |
+| `AI_PROVIDER_UNREACHABLE` | 500 | De externe AI-beeldprovider was onbereikbaar of het verzoek verliep. | Probeer het later opnieuw of controleer de provider-URL en uitgaande netwerktoegang. |
+| `AI_PROVIDER_INVALID_RESPONSE` | 500 | De externe AI-beeldprovider gaf een ongeldig of onverwacht antwoord. | Controleer of het gekozen verzoekformaat, endpointpad en beeldmodel bij elkaar passen. |
+| `AI_PROVIDER_UNSUPPORTED_IMAGE_EDIT` | Taak mislukt | Het verzoekformaat behoudt het vereiste masker of de transparantie niet. De afbeelding is niet verzonden. | Gebruik een geschikte afbeeldingseditor of stuur een ondoorzichtige afbeelding als transparantie niet nodig is. |
+| `UNSUPPORTED_OPENAI_IMAGE_TOOL` | 500 | De OpenAI-beeldadapter kreeg een niet-ondersteunde tool-ID. | Meld het probleem met `requestId` en de tool-ID. |
+| `CLOUD_OCR_UNAVAILABLE` | 503 | Cloud OCR staat uit of er is geen API-sleutel ingesteld. | Kies Fast OCR of vraag een beheerder Cloud OCR aan te zetten en een sleutel in te stellen onder Instellingen > AI-provider. |
+| `CLOUD_OCR_TIMEOUT` | 504 | Het Cloud OCR-verzoek verliep vóór het antwoord van de provider. | Probeer het opnieuw, met minder pagina’s of met Fast OCR. |
+| `CLOUD_OCR_UNREACHABLE` | 502 | De server kon de Cloud OCR-provider niet bereiken. | Probeer het later opnieuw of vraag een beheerder de URL en uitgaande netwerktoegang te controleren. |
+| `CLOUD_OCR_FAILED` | 502 | De Cloud OCR-provider kon het verzoek niet verwerken. | Probeer het later opnieuw of controleer het ingestelde model en de API-sleutel. |
+| `CLOUD_OCR_INVALID_RESPONSE` | 502 | Het antwoord van de Cloud OCR-provider kon niet worden verwerkt. | Probeer het later opnieuw of controleer of het ingestelde model chataanvullingen met beeldinvoer ondersteunt. |
+| `CLOUD_OCR_INCOMPLETE` | 502 | De Cloud OCR-provider gaf een afgekapt of onvolledig resultaat. | Probeer het opnieuw of splits de invoer in kleinere pagina’s. |
 
 ## Tools {#tool-codes}
 
@@ -170,12 +184,16 @@ Tools, batchruns en pipelines die een optionele AI-bundel nodig hebben, gebruike
 | `IMAGE_TOO_LARGE` | 400 | De afbeelding heeft meer pixels dan de decoder accepteert. | Stuur een kleinere afbeelding. |
 | `SVG_TOO_COMPLEX` | 400 | De SVG is niet binnen `JOB_TIMEOUT_FAST_S` klaar met rasteriseren. Filters op vormen die `<use>` herhaalt zijn de gebruikelijke oorzaak, omdat elke kopie het filter opnieuw tekent. | Vereenvoudig de filters of herhaalde vormen, of vraag een beheerder de limiet te verhogen. |
 | `RESULT_TOO_LARGE` | 400 | De instellingen zouden een afbeelding opleveren die groter is dan de encoder- of pixellimiet toestaat. | Gebruik een kleinere afbeelding of instellingen die een kleiner resultaat geven. |
+| `DPI_UNSUPPORTED_FORMAT` | 400 | Afbeeldings-DPI instellen ontving een WebP-, GIF-, AVIF- of JXL-bestand, en die containers kunnen geen afdrukresolutie opslaan. | Converteer de afbeelding eerst naar PNG, JPEG of TIFF en stel daarna de DPI in. |
 | `PROCESSING_TIMEOUT` | 422 | Content-aware resize overschreed de tijdslimiet van de engine voor deze afbeelding. | Probeer een kleinere afbeelding of een groter doelformaat. |
 | `DOCUMENT_UNREADABLE` | 400 | LibreOffice of pandoc kon het document niet openen. Het kan beschadigd zijn, met een wachtwoord beveiligd zijn, of niet het formaat hebben dat de extensie aangeeft. | Controleer of het bestand in een office-app opent en stuur het daarna opnieuw. |
 | `PDF_DAMAGED` | 400 | De pdf-engine vond een kapotte documentstructuur. | Haal het bestand door Repair PDF en probeer het opnieuw. |
 | `PDF_PASSWORD_PROTECTED` | 400 | De pdf is versleuteld en deze tool kan hem niet openen. | Ontgrendel hem eerst met Unlock PDF. |
 | `NO_AUDIO_TRACK` | 400 | Het bestand heeft geen audiostream die een audiotool kan gebruiken. | Stuur een bestand met audio. |
 | `MEDIA_UNDECODABLE` | 400 | ffmpeg kon de audio of video niet lezen: er zijn geen pakketten, geen codecparameters, geen `moov`-atom of gegevens die het niet kan parseren. | Controleer of het bestand in een mediaspeler afspeelt, of exporteer het opnieuw, en probeer het daarna opnieuw. |
+| `AUDIO_DURATION_UNKNOWN` | 400 | De duur van de audio kon niet worden gelezen, dus een doeldossiergrootte kan niet worden gepland. | Gebruik in plaats daarvan de bitratemodus, of exporteer het bestand opnieuw en probeer het nog eens. |
+| `AUDIO_TARGET_FORMAT_UNSUPPORTED` | 400 | Er is een doelgrootte gevraagd voor een uitvoerformaat waarvan de bestandsgrootte niet zijn bitrate volgt: Vorbis is hier VBR, en FLAC en WAV zijn verliesloos. | Kies MP3- of M4A-uitvoer, of schakel over naar de bitratemodus. |
+| `AUDIO_TARGET_UNREACHABLE` | 400 | Het doel is kleiner dan de audio kan bereiken bij de laagste ondersteunde bitrate. | Kies een groter doel, of knip de clip eerst bij. |
 | `ENCODED_TEXT_INVALID` | 400 | Base64 Encode / Decode kreeg invoer die geen Base64 is. Witruimte wordt genegeerd en zowel het standaardalfabet als het URL-veilige alfabet wordt geaccepteerd. | Controleer de tekst op verdwaalde tekens of een afgekapt einde. |
 | `DECODED_DATA_NOT_TEXT` | 400 | De Base64 is geldig, maar decodeert naar binaire gegevens en niet naar UTF-8-tekst. | Decodeer het met een tool die een bestand opslaat in plaats van tekst te tonen. |
 | `PAGE_OUT_OF_RANGE` | 400 | Het paginabereik noemt een pagina die de pdf niet heeft. | Controleer het aantal pagina's en stuur een bereik binnen dat aantal. |
@@ -189,8 +207,10 @@ Tools, batchruns en pipelines die een optionele AI-bundel nodig hebben, gebruike
 | `TARGET_SIZE_UNREACHABLE` | 400 | Compressie, of de groottelimiet van een pasfoto, kan het bestand niet onder de gevraagde grootte krijgen, zelfs niet na verkleining. | Vraag een grotere doelgrootte, of snijd de afbeelding eerst bij. |
 | `TOO_MANY_PAGES` | 400 | OCR kreeg het verzoek om meer pagina's te verwerken dan in één taak mogelijk is. | Selecteer minder pagina's met het paginabereik. |
 | `OCR_OUTPUT_TOO_LARGE` | 500 | OCR op een TIFF met meerdere pagina's las meer dan 1.000.000 bytes tekst over de pagina's heen, wat meer is dan één resultaat kan opslaan. | Splits de TIFF in kleinere bestanden en voer OCR op elk uit. |
+| `OCR_QUEUE_FAILED` | 503 | De server kon de OCR-taak niet in de wachtrij plaatsen, meestal omdat Redis of de wachtrijdienst onbereikbaar is. | Probeer het zo opnieuw. Blijft het misgaan, controleer dan of Redis draait en bereikbaar is. |
 | `METADATA_DAMAGED` | 400 | Edit Metadata vond de bestaande EXIF-gegevens van de afbeelding beschadigd, dus ze kunnen niet veilig worden herschreven. | Verwijder de metadata eerst met Remove Image Metadata en bewerk daarna. |
 | `REMOTE_RESOURCES_DISABLED` | 400 | HTML of Markdown naar pdf vond een verwijzing naar een afbeelding, stylesheet of lettertype op het netwerk, die de server niet ophaalt. | Sluit de bron in het bestand in (bijvoorbeeld als `data:`-URI) en probeer het opnieuw. |
+| `CONTENT_POLICY_REJECTED` | 400 | De beeldprovider weigerde de bewerking op grond van het inhoudsbeleid. | Pas de afbeelding of prompt aan het beleid aan en probeer het opnieuw. |
 
 ## Bestanden {#file-codes}
 
@@ -199,9 +219,28 @@ Tools, batchruns en pipelines die een optionele AI-bundel nodig hebben, gebruike
 | `STORAGE_QUOTA_EXCEEDED` | 413 | Opslaan in Bestanden zou het opslagquotum van de gebruiker overschrijden. | Verwijder bestanden, of vraag een beheerder om meer ruimte. |
 | `INVALID_STORED_NAME` | 400 | De server heeft een opgeslagen bestandsnaam afgewezen. | Upload het bestand opnieuw. |
 
+## Opslag {#storage-codes}
+
+Een tool- of uploadroute antwoordt 503 wanneer de server de upload of het resultaat niet kan opslaan. `code` noemt de opslagconditie. Een 503 kan ook `ENGINE_UNAVAILABLE` bevatten, vermeld onder [Functies en AI-bundels](#feature-codes).
+
+| `code` | Status | Betekenis | Wat te doen |
+|--------|--------|---------|------------|
+| `workspace-cap` | 503 | Opgeslagen uploads en resultaten hebben `MAX_WORKSPACE_SIZE_GB` bereikt. Ze tellen mee voor de limiet tot ze na `FILE_MAX_AGE_HOURS` verlopen, dus een job afronden geeft de ruimte niet terug. | Verwijder opgeslagen bestanden, of vraag een beheerder om `MAX_WORKSPACE_SIZE_GB` te verhogen. De waarde `0` heft de limiet op. |
+| `disk-free-floor` | 503 | De schijf van de server heeft minder vrije ruimte dan de ondergrens, dus weigert hij nieuwe schrijfacties voordat hij ze probeert. | Maak ruimte vrij op het opslagvolume van de server en probeer het opnieuw. |
+| `storage-full` | 503 | De lokale schrijfactie mislukte omdat de opslag meldde dat deze vol is: `ENOSPC` of `EDQUOT`. | Maak ruimte vrij op het opslagvolume van de server en probeer het opnieuw. |
+| `storage-not-writable` | 503 | De lokale schrijfactie mislukte omdat de opslag alleen-lezen is of de server er niet mag schrijven: `EROFS`, `EACCES` of `EPERM`. | Vraag een beheerder om de mount of de rechten van het volume te herstellen en probeer het opnieuw. |
+| `storage-write-failed` | 503 | Een andere lokale schrijfactie mislukte, bijvoorbeeld door een time-out of een fout die geen van de bovenstaande condities is. | Probeer het opnieuw. Als het blijft mislukken, controleert een beheerder het opslagvolume. |
+| `storage-unavailable` | 503 | De opslagdienst is niet bereikbaar. Het lokale bestandssysteem gaf een I/O-fout, of het S3-eindpunt antwoordde niet. | Probeer het na een korte pauze opnieuw. Als het blijft mislukken, controleert een beheerder het S3-eindpunt en de inloggegevens. |
+
 ## Pipelines en batch {#pipeline-codes}
 
 Pipeline- en batchverzoeken geven de bovenstaande functiecodes terug voor elke stap die een bundel nodig heeft. Een taak-ID die al in gebruik is, geeft `CONFLICT` terug met status 409. Stuur een nieuwe taak-ID.
+
+Een batch die klaar is maar bij het verpakken een van zijn verwerkte bestanden niet vindt, laat de finalize-taak mislukken, en er wordt geen ZIP gemaakt.
+
+| `code` | Status | Betekenis | Wat te doen |
+|--------|--------|---------|------------|
+| `batch-output-missing` | 500 | Een verwerkt bestand was verdwenen voordat de batch werd verpakt, meestal omdat het is verwijderd terwijl de batch nog liep. | Voer de batch opnieuw uit. |
 
 ## Instellingen {#settings-codes}
 

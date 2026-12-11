@@ -1,8 +1,8 @@
 ---
 description: "جميع متغيرات البيئة في SnapOtter مع قيمها الافتراضية. اضبط المصادقة والتخزين ونماذج الذكاء الاصطناعي والتحليلات وغيرها."
-i18n_source_hash: 0e2d19103f7b
+i18n_source_hash: c5e535b934b0
 i18n_provenance: machine
-i18n_output_hash: ed49dff09322
+i18n_output_hash: 7e9c6bcfc8f4
 i18n_hash_version: 2
 ---
 
@@ -175,6 +175,8 @@ i18n_hash_version: 2
 | `PDFCPU_PATH` | (فارغ) | مسار `pdfcpu` الذي تستخدمه بعض أدوات PDF. |
 | `GS_PATH` | (فارغ) | مسار `gs` الخاص بـ Ghostscript، الذي تستخدمه أدوات PDF وOCR لملفات PDF. |
 | `PANDOC_PATH` | (فارغ) | مسار `pandoc`، المستخدم في تحويلات المستندات. |
+| `TESSERACT_PATH` | (فارغ) | مسار `tesseract`، الذي تستخدمه أدوات OCR وOCR لملفات PDF. |
+| `CAIRE_PATH` | (فارغ) | مسار `caire`، المستخدم في تغيير الحجم الواعي بالمحتوى. |
 | `SNAPOTTER_FONT_FILE` | (فارغ) | ملف الخط للنص المرسوم على الفيديو (دمج الترجمة النصية، العلامة المائية للفيديو). تعني القيمة الفارغة استخدام أول خط تعثر عليه الصورة. |
 | `SNAPOTTER_FONT_FAMILY` | (فارغ) | اسم عائلة `SNAPOTTER_FONT_FILE`. تعني القيمة الفارغة `Sans`. |
 | `SNAPOTTER_HW_ACCEL` | (فارغ) | عائلة مرمّز الفيديو العتادي، `nvenc` أو `vaapi`. تعني القيمة الفارغة الترميز البرمجي. |

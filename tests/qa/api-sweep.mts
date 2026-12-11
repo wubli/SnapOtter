@@ -20,6 +20,13 @@
  *   QA_BASE_URL=http://localhost:13492 QA_PASSWORD=... \
  *     ./apps/api/node_modules/.bin/tsx tests/qa/api-sweep.mts <mode> [--tools a,b] [--limit N]
  *
+ * The sweep logs in through /api/auth/login, so the stack must run with auth
+ * enabled. The stock tests/qa/docker-compose.qa.yml sets AUTH_ENABLED=false and
+ * answers that route with 403; add an override that sets AUTH_ENABLED=true,
+ * DEFAULT_PASSWORD, and SKIP_MUST_CHANGE_PASSWORD=true (the seeded admin is
+ * otherwise blocked with MUST_CHANGE_PASSWORD on every API route). Pass the
+ * same value to QA_PASSWORD.
+ *
  * The tool catalog, modalities, accepted inputs, execution hints, multi-input
  * arity and settings axes all come from tests/qa/tool-contract.json, which is
  * regenerated from live code by tests/qa/extract-tool-contract.mts. Nothing in
@@ -33,8 +40,9 @@ import { apiToolPath } from "../../packages/shared/src/constants.js";
 import { pairwise } from "../helpers/pairwise.js";
 import type { PictAxis } from "../helpers/zod-pict.js";
 import { login, QaClient, type SubmitOutcome } from "./lib/container.js";
+import { differentialHash, judgeDifferential } from "./lib/differential.js";
 import { fixturesFor, resolveFixture } from "./lib/fixture-index.js";
-import { differentialGate, gateFor } from "./lib/gates.js";
+import { engineUnavailableFor, gateFor } from "./lib/gates.js";
 import { JSON_BODY_TOOL_BODIES } from "./lib/json-body-tools.js";
 import { SECONDARY_INPUTS, SECONDARY_ONLY } from "./lib/multi-input.js";
 import {
@@ -417,6 +425,11 @@ async function classify(
     // rather than at ingress is a valid contract as long as the job reaches a
     // clean terminal failure, so judge the job, not the acknowledgement.
     if (outcome.async) {
+      // A job that died because the host lacks the engine never judged the
+      // input at all, so it can neither prove nor disprove the refusal. Report
+      // the host gap instead of counting it as a rejection (#5827).
+      const engine = engineUnavailableFor(outcome);
+      if (engine) return engine;
       if (outcome.asyncOutcome === "failed") {
         return {
           verdict: "expected-reject",
@@ -448,6 +461,11 @@ async function classify(
       };
     }
     if (outcome.asyncOutcome === "failed") {
+      // A missing engine (caire, ffmpeg, an uninstalled module) is a property
+      // of this host, not a product failure. The job names it in its SSE error
+      // frame, so read that before the generic async-failed verdict (#5827).
+      const engine = engineUnavailableFor(outcome);
+      if (engine) return engine;
       return {
         verdict: "fail",
         oracle: "async-completion",
@@ -880,7 +898,6 @@ async function laneSettings(tools: ToolContract[]): Promise<void> {
       jobs.push(async () => {
         const outcomes: SubmitOutcome[] = [];
         const hashes: string[] = [];
-        const statuses: Array<number | null> = [];
         for (const value of values) {
           const outcome = await client.submit({
             path: apiToolPath(tool.id),
@@ -890,49 +907,30 @@ async function laneSettings(tools: ToolContract[]): Promise<void> {
             timeoutMs: timeoutFor(tool),
           });
           outcomes.push(outcome);
-          statuses.push(outcome.httpStatus);
           if (outcome.bytes) {
             const facts = await inspectOutput(
               outcome.bytes,
               outcome.outputFilename ?? "output.bin",
               outcome.outputContentType ?? "",
             );
-            hashes.push(facts.decodeError ? `undecodable:${facts.decodeError}` : facts.sha256);
+            hashes.push(
+              differentialHash(
+                outcome,
+                facts.decodeError ? `undecodable:${facts.decodeError}` : facts.sha256,
+              ),
+            );
           } else {
-            hashes.push(`no-bytes:${outcome.httpStatus}:${(outcome.bodyText ?? "").slice(0, 80)}`);
+            hashes.push(differentialHash(outcome));
           }
         }
 
-        const bothSucceeded = statuses.every((s) => s !== null && s < 300);
-        // A value that needs an AI bundle answers 501 while the other answers
-        // 202, so "every status is gated" never holds for these pairs. Any
-        // gated run paired with successful runs is blocked, not divergent.
-        const gate = differentialGate(outcomes);
-        const observable = hashes[0] !== hashes[1];
-        const undecodable = hashes.some((h) => h.startsWith("undecodable:"));
-
-        let verdict: Verdict;
-        let detail: string;
-        if (gate) {
-          verdict = "blocked";
-          detail = `${gate.detail} for ${axis.key}`;
-        } else if (undecodable) {
-          verdict = "fail";
-          detail = `undecodable output for ${axis.key}: ${hashes.find((h) => h.startsWith("undecodable:"))}`;
-        } else if (!bothSucceeded) {
-          verdict = statuses.some((s) => s !== null && s >= 500) ? "fail" : "expected-reject";
-          detail = `statuses ${statuses.join("/")} for ${axis.key}=${JSON.stringify(values)}`;
-        } else if (observable) {
-          verdict = "pass";
-          detail = `${axis.key} changed the output across ${JSON.stringify(values)}`;
-        } else {
-          // Byte-identical output can mean the setting does nothing, or that it
-          // does nothing under this base configuration (fit is inert when only
-          // width is given; withoutEnlargement is inert when downscaling).
-          // Reported for triage rather than asserted as a defect.
-          verdict = "inert";
-          detail = `${axis.key} produced byte identical output across ${JSON.stringify(values)} under base ${JSON.stringify(base)}`;
-        }
+        const judgement = judgeDifferential({
+          outcomes,
+          hashes,
+          axisKey: axis.key,
+          values,
+          base,
+        });
 
         record({
           mode: "settings",
@@ -940,11 +938,11 @@ async function laneSettings(tools: ToolContract[]): Promise<void> {
           caseId: `differential:${axis.key}`,
           format: ext,
           settings: { [axis.key]: values },
-          httpStatus: statuses[0],
-          async: false,
-          verdict,
-          oracle: "differential",
-          detail,
+          httpStatus: outcomes[0]?.httpStatus ?? null,
+          async: outcomes.some((outcome) => outcome.async),
+          verdict: judgement.verdict,
+          oracle: judgement.oracle,
+          detail: judgement.detail,
           durationMs: 0,
         });
       });

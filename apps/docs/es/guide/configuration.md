@@ -1,8 +1,8 @@
 ---
 description: "Todas las variables de entorno de SnapOtter con sus valores predeterminados. Configura autenticación, almacenamiento, modelos de IA, analítica y más."
-i18n_source_hash: 0e2d19103f7b
+i18n_source_hash: c5e535b934b0
 i18n_provenance: machine
-i18n_output_hash: 07a59929af41
+i18n_output_hash: f1e711be81ca
 i18n_hash_version: 2
 ---
 
@@ -175,6 +175,8 @@ SnapOtter busca cada binario de procesamiento en `$PATH` dentro del contenedor, 
 | `PDFCPU_PATH` | (vacío) | Ruta a `pdfcpu`, usado por algunas herramientas de PDF. |
 | `GS_PATH` | (vacío) | Ruta a `gs` de Ghostscript, usado por las herramientas de PDF y el OCR de PDF. |
 | `PANDOC_PATH` | (vacío) | Ruta a `pandoc`, usado en las conversiones de documentos. |
+| `TESSERACT_PATH` | (vacío) | Ruta a `tesseract`, usado por las herramientas de OCR y el OCR de PDF. |
+| `CAIRE_PATH` | (vacío) | Ruta a `caire`, usado en el redimensionado según el contenido. |
 | `SNAPOTTER_FONT_FILE` | (vacío) | Archivo de fuente para el texto dibujado sobre el vídeo (incrustar subtítulos, marca de agua de vídeo). Vacío usa la primera fuente que encuentra la imagen. |
 | `SNAPOTTER_FONT_FAMILY` | (vacío) | Nombre de familia de `SNAPOTTER_FONT_FILE`. Vacío significa `Sans`. |
 | `SNAPOTTER_HW_ACCEL` | (vacío) | Familia de codificador de vídeo por hardware, `nvenc` o `vaapi`. Vacío codifica por software. |
