@@ -931,6 +931,14 @@ export const PRINT_LAYOUTS: PrintLayout[] = [
 
 export const APP_VERSION = "2.4.0";
 
+/** These edits always need a mask or guaranteed alpha, not just a reference image. */
+export const REFERENCE_IMAGE_UNSUPPORTED_TOOLS: ReadonlySet<string> = new Set([
+  "erase-object",
+  "ai-canvas-expand",
+  "remove-background",
+  "transparency-fixer",
+]);
+
 /**
  * Tool IDs that require the Python sidecar (AI/ML tools).
  * Used by the frontend for progress/timeout behavior.

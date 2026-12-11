@@ -19,7 +19,6 @@ import { z } from "zod";
 import { env } from "../config.js";
 import { db, schema } from "../db/index.js";
 import { logger } from "./logger.js";
-import { upsertSetting } from "./settings-helpers.js";
 
 export const DEFAULT_AI_BASE_URL = "https://api.openai.com/v1";
 
@@ -48,6 +47,8 @@ export type OpenAiImageToolId = (typeof OPENAI_IMAGE_TOOL_CANDIDATES)[number];
 const imageToolSet = new Set<string>(OPENAI_IMAGE_TOOL_CANDIDATES);
 
 export const AI_IMAGE_QUALITIES = ["low", "medium", "high"] as const;
+export const AI_IMAGE_FORMATS = ["openai-multipart", "openrouter-json"] as const;
+export type AiImageFormat = (typeof AI_IMAGE_FORMATS)[number];
 
 /** Cloud OCR: off, offered as an extra OCR quality, or used when a request names none. */
 export const AI_CLOUD_OCR_MODES = ["off", "optional", "default"] as const;
@@ -58,6 +59,12 @@ export const AI_SETTING_KEYS = {
   transcriptionModel: "aiTranscriptionModel",
   visionModel: "aiVisionModel",
   imageModel: "aiImageModel",
+  imagePath: "aiImagePath",
+  imageModelsPath: "aiImageModelsPath",
+  modelsPath: "aiModelsPath",
+  visionPath: "aiVisionPath",
+  transcriptionPath: "aiTranscriptionPath",
+  imageFormat: "aiImageFormat",
   imageQuality: "aiImageQuality",
   cloudOcr: "aiCloudOcr",
   imageTools: "aiImageTools",
@@ -65,11 +72,17 @@ export const AI_SETTING_KEYS = {
 
 export interface AiProviderConfig {
   baseUrl: string;
-  /** Name of the mounted key to send; empty selects "openai", else the first available key. */
+  /** Mounted key name; automatic selection is only available for multipart. */
   keyName: string;
   transcriptionModel: string;
   visionModel: string;
   imageModel: string;
+  imagePath: string;
+  imageModelsPath: string;
+  modelsPath: string;
+  visionPath: string;
+  transcriptionPath: string;
+  imageFormat: AiImageFormat;
   imageQuality: (typeof AI_IMAGE_QUALITIES)[number];
   cloudOcr: (typeof AI_CLOUD_OCR_MODES)[number];
   imageTools: OpenAiImageToolId[];
@@ -81,6 +94,12 @@ export const AI_CONFIG_DEFAULTS: AiProviderConfig = {
   transcriptionModel: "gpt-transcribe",
   visionModel: "gpt-6.2-sol",
   imageModel: "gpt-image-2.6-sunburst",
+  imagePath: "/images/edits",
+  imageModelsPath: "/models",
+  modelsPath: "/models",
+  visionPath: "/responses",
+  transcriptionPath: "/audio/transcriptions",
+  imageFormat: "openai-multipart",
   imageQuality: "medium",
   cloudOcr: "off",
   imageTools: [],
@@ -98,11 +117,34 @@ export function normalizeAiBaseUrl(raw: string): string | null {
     return null;
   }
   if (url.protocol !== "https:") return null;
-  if (url.username || url.password || url.search || url.hash) return null;
-  return url.toString().replace(/\/+$/, "");
+  const serialized = url.toString();
+  if (url.username || url.password || /[?#]/.test(serialized)) return null;
+  return serialized.replace(/\/+$/, "");
 }
 
 const modelId = z.string().trim().regex(MODEL_ID_PATTERN, "Use a model ID such as gpt-transcribe");
+
+/** A path appended beneath the base URL, never a URL, query, or traversal. */
+function normalizeAiProviderPath(raw: string): string | undefined {
+  const path = raw.startsWith("/") ? raw : `/${raw}`;
+  if (path.length > 500) return undefined;
+  const segments = path.slice(1).split("/");
+  return segments.every(
+    (part) => part && !/[^A-Za-z0-9._~-]/.test(part) && part !== "." && part !== "..",
+  )
+    ? path
+    : undefined;
+}
+
+export const aiProviderPathSchema = z.string().transform((value, ctx) => {
+  const path = normalizeAiProviderPath(value.trim());
+  if (path !== undefined) return path;
+  ctx.addIssue({
+    code: z.ZodIssueCode.custom,
+    message: "Use a path beneath the base URL, such as /models",
+  });
+  return z.NEVER;
+});
 
 export const aiConfigUpdateSchema = z
   .object({
@@ -124,6 +166,12 @@ export const aiConfigUpdateSchema = z
     transcriptionModel: modelId,
     visionModel: modelId,
     imageModel: modelId,
+    imagePath: aiProviderPathSchema.optional(),
+    imageModelsPath: aiProviderPathSchema.optional(),
+    modelsPath: aiProviderPathSchema.optional(),
+    visionPath: aiProviderPathSchema.optional(),
+    transcriptionPath: aiProviderPathSchema.optional(),
+    imageFormat: z.enum(AI_IMAGE_FORMATS).optional(),
     imageQuality: z.enum(AI_IMAGE_QUALITIES),
     cloudOcr: z.enum(AI_CLOUD_OCR_MODES),
     imageTools: z
@@ -150,6 +198,12 @@ function parseStored(rows: Map<string, string>): AiProviderConfig {
     transcriptionModel: read("transcriptionModel", model),
     visionModel: read("visionModel", model),
     imageModel: read("imageModel", model),
+    imagePath: read("imagePath", normalizeAiProviderPath),
+    imageModelsPath: read("imageModelsPath", normalizeAiProviderPath),
+    modelsPath: read("modelsPath", normalizeAiProviderPath),
+    visionPath: read("visionPath", normalizeAiProviderPath),
+    transcriptionPath: read("transcriptionPath", normalizeAiProviderPath),
+    imageFormat: read("imageFormat", (raw) => z.enum(AI_IMAGE_FORMATS).safeParse(raw).data),
     imageQuality: read("imageQuality", (raw) =>
       (AI_IMAGE_QUALITIES as readonly string[]).includes(raw)
         ? (raw as AiProviderConfig["imageQuality"])
@@ -211,14 +265,20 @@ export async function startAiProviderConfig(): Promise<void> {
 }
 
 export async function saveAiProviderConfig(next: AiProviderConfig): Promise<AiProviderConfig> {
-  await upsertSetting(AI_SETTING_KEYS.baseUrl, next.baseUrl);
-  await upsertSetting(AI_SETTING_KEYS.keyName, next.keyName);
-  await upsertSetting(AI_SETTING_KEYS.transcriptionModel, next.transcriptionModel);
-  await upsertSetting(AI_SETTING_KEYS.visionModel, next.visionModel);
-  await upsertSetting(AI_SETTING_KEYS.imageModel, next.imageModel);
-  await upsertSetting(AI_SETTING_KEYS.imageQuality, next.imageQuality);
-  await upsertSetting(AI_SETTING_KEYS.cloudOcr, next.cloudOcr);
-  await upsertSetting(AI_SETTING_KEYS.imageTools, JSON.stringify(next.imageTools));
+  const updatedAt = new Date();
+  const keys = Object.keys(AI_SETTING_KEYS).sort() as (keyof AiProviderConfig)[];
+  // A refresh on another replica must never pair a new endpoint with an old key.
+  await db.transaction(async (tx) => {
+    for (const field of keys) {
+      const key = AI_SETTING_KEYS[field];
+      const setting = next[field];
+      const value = typeof setting === "string" ? setting : JSON.stringify(setting);
+      await tx.insert(schema.settings).values({ key, value, updatedAt }).onConflictDoUpdate({
+        target: schema.settings.key,
+        set: { value, updatedAt },
+      });
+    }
+  });
   return loadAiProviderConfig();
 }
 
@@ -263,6 +323,7 @@ export function resolveSelectedAiKey(
   source?: NodeJS.ProcessEnv,
 ): { name: string; key: string } | null {
   const available = listAiKeyNames(source);
+  if (config.imageFormat === "openrouter-json" && !available.includes(config.keyName)) return null;
   // Without a choice, prefer the long-standing OpenAI key over alphabetical order.
   const fallback = available.includes("openai") ? "openai" : available[0];
   const name = config.keyName && available.includes(config.keyName) ? config.keyName : fallback;
@@ -287,9 +348,21 @@ export class AiProviderError extends Error {
   }
 }
 
-function selectedEndpoint(): { baseUrl: string; key: string } | null {
-  const key = resolveSelectedAiKey(snapshot);
-  return key ? { baseUrl: snapshot.baseUrl, key: key.key } : null;
+function selectedEndpoint(config: AiProviderConfig): { baseUrl: string; key: string } | null {
+  const key = resolveSelectedAiKey(config);
+  return key ? { baseUrl: config.baseUrl, key: key.key } : null;
+}
+
+/** Pin settings and credentials together before a job prepares or uploads any inputs. */
+export function captureAiProvider() {
+  const config = snapshot;
+  const endpoint = selectedEndpoint(config);
+  return {
+    config,
+    hasKey: endpoint !== null,
+    fetch: (path: string, init: Parameters<typeof aiProviderFetch>[1]) =>
+      aiProviderFetch(path, init, endpoint),
+  };
 }
 
 /**
@@ -305,10 +378,13 @@ export async function aiProviderFetch(
     signal?: AbortSignal;
     timeoutMs: number;
   },
-  override?: { baseUrl: string; key: string },
+  override?: { baseUrl: string; key: string } | null,
 ): Promise<Response> {
-  const selected = override ?? selectedEndpoint();
+  // An explicitly absent pinned endpoint must never try the latest settings.
+  const selected = override === undefined ? selectedEndpoint(snapshot) : override;
   if (!selected) throw new AiProviderError("No AI provider API key is mounted");
+  const endpointPath = normalizeAiProviderPath(path);
+  if (!endpointPath) throw new AiProviderError("Invalid AI provider endpoint path");
 
   const timeout = AbortSignal.timeout(init.timeoutMs);
   const signal = init.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
@@ -319,7 +395,7 @@ export async function aiProviderFetch(
     body = JSON.stringify(init.json);
   }
   try {
-    return await fetch(`${selected.baseUrl}/${path.replace(/^\/+/, "")}`, {
+    return await fetch(`${selected.baseUrl}${endpointPath}`, {
       method: init.method ?? (body === undefined ? "GET" : "POST"),
       headers,
       body,
@@ -334,19 +410,54 @@ export async function aiProviderFetch(
   }
 }
 
-/** Model IDs the endpoint lists, sorted. Providers without GET /models answer an error. */
-export async function listProviderModels(override?: {
-  baseUrl: string;
-  key: string;
-}): Promise<string[]> {
-  const response = await aiProviderFetch("models", { timeoutMs: 15_000 }, override);
+const openRouterArchitectureSchema = z.object({
+  input_modalities: z.array(z.string()),
+  output_modalities: z.array(z.string()),
+});
+const openRouterReferenceSchema = z.object({
+  input_references: z.object({ min: z.number(), max: z.number() }),
+  output_format: z.object({ type: z.literal("enum"), values: z.array(z.string()) }).optional(),
+});
+const SAFE_IMAGE_OUTPUT_FORMATS = new Set(["png", "jpg", "jpeg", "webp"]);
+
+/** Sorted model IDs, narrowed to image-to-image models for OpenRouter image editing. */
+export async function listProviderModels(
+  override?: { baseUrl: string; key: string },
+  { path = snapshot.modelsPath, imageFormat }: { path?: string; imageFormat?: AiImageFormat } = {},
+): Promise<string[]> {
+  const response = await aiProviderFetch(path, { timeoutMs: 15_000 }, override);
   if (!response.ok) {
     await response.body?.cancel();
     throw new AiProviderError(`The AI provider answered HTTP ${response.status}`, response.status);
   }
   const parsed = z
-    .object({ data: z.array(z.object({ id: z.string() })) })
+    .object({
+      data: z.array(
+        z.object({
+          id: z.string(),
+          architecture: z.unknown().optional(),
+          supported_parameters: z.unknown().optional(),
+        }),
+      ),
+    })
     .safeParse(await response.json().catch(() => null));
   if (!parsed.success) throw new AiProviderError("The AI provider returned an invalid model list");
-  return [...new Set(parsed.data.data.map((m) => m.id))].sort();
+  const models = parsed.data.data.filter(({ architecture, supported_parameters }) => {
+    if (imageFormat !== "openrouter-json") return true;
+    const result = openRouterArchitectureSchema.safeParse(architecture);
+    const references = openRouterReferenceSchema.safeParse(supported_parameters);
+    return (
+      result.success &&
+      result.data.input_modalities.includes("image") &&
+      result.data.output_modalities.includes("image") &&
+      references.success &&
+      references.data.input_references.min <= 1 &&
+      references.data.input_references.max >= 1 &&
+      (references.data.output_format === undefined ||
+        references.data.output_format.values.some((format) =>
+          SAFE_IMAGE_OUTPUT_FORMATS.has(format),
+        ))
+    );
+  });
+  return [...new Set(models.map((m) => m.id))].sort();
 }

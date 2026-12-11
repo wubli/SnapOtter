@@ -1,4 +1,4 @@
-import { PYTHON_SIDECAR_TOOLS } from "@snapotter/shared";
+import { PYTHON_SIDECAR_TOOLS, REFERENCE_IMAGE_UNSUPPORTED_TOOLS } from "@snapotter/shared";
 import { env } from "../config.js";
 import {
   type AiProviderConfig,
@@ -19,9 +19,13 @@ export function resolveDeploymentDisabledTools(
   provider: "local" | "openai",
   hasKey: boolean,
   enabledImageTools: readonly string[] = [],
+  imageFormat: AiProviderConfig["imageFormat"] = "openai-multipart",
 ): string[] {
   if (provider !== "openai") return [];
   const enabled = new Set(hasKey ? enabledImageTools : []);
+  if (imageFormat === "openrouter-json") {
+    for (const id of REFERENCE_IMAGE_UNSUPPORTED_TOOLS) enabled.delete(id);
+  }
   const disabled = PYTHON_SIDECAR_TOOLS.filter(
     (id) => !OPENAI_AUDIO_TOOLS.has(id) && !NATIVE_TOOLS.has(id) && !enabled.has(id),
   );
@@ -44,6 +48,7 @@ function currentDisabled(config: AiProviderConfig = getAiProviderConfig()): stri
     env.AI_PROVIDER,
     resolveSelectedAiKey(config) !== null,
     config.imageTools,
+    config.imageFormat,
   );
 }
 

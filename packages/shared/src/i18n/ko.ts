@@ -5619,6 +5619,23 @@ export const ko: TranslationKeys = {
       auditRetentionDaysDesc: "감사 로그 항목 보관 기간입니다. 0 = 영구 보관. 기본값: 영구 보관.",
     },
     aiProvider: {
+      openRouterPreset: "OpenRouter Images 사전 설정 적용",
+      sharedEndpointHint:
+        "기본 URL은 OCR과 음성 전사에도 적용됩니다. 공급자가 해당 모델과 엔드포인트를 지원하는지 확인하세요.",
+      keyRequired: "모델 목록을 불러오거나 저장하기 전에 이 공급자용으로 마운트된 키를 선택하세요.",
+      selectKey: "키 선택",
+      imageFormat: "이미지 요청 형식",
+      jsonLimits:
+        "OpenRouter JSON에서는 마스크 편집과 투명한 결과물이 필요한 도구를 사용할 수 없습니다.",
+      jsonQuality: "OpenRouter JSON은 이 품질 설정을 사용하지 않습니다.",
+      endpoints: "엔드포인트 경로",
+      imagePath: "이미지 편집",
+      imageModelsPath: "이미지 모델 목록",
+      modelsPath: "일반 모델 목록",
+      visionPath: "시각 인식(OCR)",
+      transcriptionPath: "음성 전사",
+      imageModels: "이미지 모델",
+      refreshImageModels: "이미지 모델 새로 고침",
       heading: "AI 공급자",
       description:
         "원격 OpenAI 호환 엔드포인트, API 키, 모델, Cloud OCR 및 생성형 이미지 도구를 구성합니다.",
@@ -5638,6 +5655,7 @@ export const ko: TranslationKeys = {
       modelsLoadFailed:
         "공급자에서 모델 목록을 가져올 수 없습니다. 엔드포인트가 모델 목록 조회를 지원하지 않을 수 있으며, 모델 ID를 직접 입력할 수 있습니다.",
       customModelOption: "사용자 지정 모델 ID",
+      transcriptionCatalogHint: "OpenRouter 음성 전사 모델 목록의 ID를 입력하세요.",
       transcriptionModelLabel: "음성 인식 모델",
       visionModelLabel: "비전 모델 (Cloud OCR)",
       imageModelLabel: "이미지 모델",
@@ -5706,7 +5724,7 @@ export const ko: TranslationKeys = {
       heading: "정보",
       appName: "SnapOtter",
       appDescription:
-        "200+개의 도구를 갖춘 오픈 소스 파일 툴킷입니다. 이미지, 동영상, 오디오, PDF, 문서 워크플로를 클라우드에 데이터를 보내지 않고 내 서버에서 변환, 압축, 편집, 전사, OCR, 자동화할 수 있습니다.",
+        "200+개의 도구를 갖춘 오픈 소스 파일 툴킷입니다. 이미지, 동영상, 오디오, PDF, 문서 워크플로를 내 서버에서 변환, 압축, 편집, 전사, OCR, 자동화할 수 있습니다.",
       versionLabel: "버전:",
       linksHeading: "링크",
       githubLink: "GitHub 저장소",
@@ -5780,6 +5798,8 @@ export const ko: TranslationKeys = {
     passwordManagedByProvider: "비밀번호는 ID 제공자에서 관리됩니다.",
     enterUsername: "사용자명 입력",
     enterPassword: "비밀번호 입력",
+    remoteProcessingNotice:
+      "음성 전사 시 오디오가 설정된 AI 공급자로 전송됩니다. 기능이 활성화된 경우 AI 이미지 편집은 이미지를, 클라우드 OCR은 이미지 또는 PDF 페이지를 같은 공급자로 전송합니다.",
     heroTitle: "당신의 파일은, 당신의 것입니다.",
     heroSubtitle: "필요한 모든 도구가 여기에.",
     rotatingPhrases: [
@@ -6533,7 +6553,7 @@ export const ko: TranslationKeys = {
   },
   privacyPolicy: {
     openAiTranscription:
-      "오디오 받아쓰기 및 자동 자막 기능은 텍스트 변환을 위해 오디오를 OpenAI로 전송합니다.",
+      "오디오 받아쓰기 및 자동 자막 기능은 텍스트 변환을 위해 오디오를 설정된 AI 공급자로 전송합니다.",
     openAiCloudOcr:
       "Cloud OCR은 텍스트 인식을 위해 이미지와 PDF 페이지를 설정된 AI 공급자로 전송합니다.",
     openAiImageTools:

@@ -5338,6 +5338,21 @@ export const zhTW: TranslationKeys = {
       auditRetentionDaysDesc: "稽核記錄項目的保留時間。0 = 永久保留。預設：永久保留。",
     },
     aiProvider: {
+      openRouterPreset: "套用 OpenRouter Images 預設",
+      sharedEndpointHint: "基底 URL 也用於 OCR 與音訊轉錄。請確認供應商支援對應的模型與端點。",
+      keyRequired: "請先選取為此供應商掛載的金鑰，再取得模型清單或儲存設定。",
+      selectKey: "選取金鑰",
+      imageFormat: "影像請求格式",
+      jsonLimits: "OpenRouter JSON 不支援遮罩編輯，也不支援需要透明輸出的工具。",
+      jsonQuality: "OpenRouter JSON 不使用這項品質設定。",
+      endpoints: "端點路徑",
+      imagePath: "影像編輯",
+      imageModelsPath: "影像模型清單",
+      modelsPath: "一般模型清單",
+      visionPath: "視覺辨識（OCR）",
+      transcriptionPath: "音訊轉錄",
+      imageModels: "影像模型",
+      refreshImageModels: "重新整理影像模型",
       heading: "AI 供應商",
       description: "設定遠端 OpenAI 相容端點、API 金鑰、模型、雲端 OCR 與生成式圖片工具。",
       loadFailed: "無法載入 AI 供應商設定。",
@@ -5354,6 +5369,7 @@ export const zhTW: TranslationKeys = {
       modelsLoadFailed:
         "無法從供應商取得模型清單。該端點可能不支援列出模型，您仍可手動輸入模型 ID。",
       customModelOption: "自訂模型 ID",
+      transcriptionCatalogHint: "請輸入 OpenRouter 轉錄模型清單中的 ID。",
       transcriptionModelLabel: "語音轉錄模型",
       visionModelLabel: "視覺模型（雲端 OCR）",
       imageModelLabel: "圖片模型",
@@ -5422,7 +5438,7 @@ export const zhTW: TranslationKeys = {
       heading: "關於",
       appName: "SnapOtter",
       appDescription:
-        "開源檔案工具箱，內含200+個工具。在你自己的伺服器上轉檔、壓縮、編輯、轉錄、OCR，並自動化影像、影片、音訊、PDF 和文件工作流程，無需將資料傳送到雲端。",
+        "開源檔案工具箱，內含200+個工具。在你自己的伺服器上轉檔、壓縮、編輯、轉錄、OCR，並自動化影像、影片、音訊、PDF 和文件工作流程。",
       versionLabel: "版本：",
       linksHeading: "連結",
       githubLink: "GitHub儲存庫",
@@ -5494,6 +5510,8 @@ export const zhTW: TranslationKeys = {
     passwordManagedByProvider: "密碼由您的身分提供者管理。",
     enterUsername: "輸入使用者名稱",
     enterPassword: "輸入密碼",
+    remoteProcessingNotice:
+      "轉錄時，音訊會傳送給已設定的 AI 供應商。如果啟用了 AI 影像編輯或雲端 OCR，影像編輯會向該供應商傳送圖片，雲端 OCR 則會傳送圖片或 PDF 頁面。",
     heroTitle: "你的檔案，由你掌控。",
     heroSubtitle: "你需要的每一個工具。",
     rotatingPhrases: [
@@ -6200,7 +6218,7 @@ export const zhTW: TranslationKeys = {
     },
   },
   privacyPolicy: {
-    openAiTranscription: "音訊轉錄和自動字幕工具會將音訊傳送至 OpenAI 進行轉錄。",
+    openAiTranscription: "音訊轉錄和自動字幕工具會將音訊傳送至已設定的 AI 供應商進行轉錄。",
     openAiCloudOcr: "雲端 OCR 會將圖片與 PDF 頁面傳送至已設定的 AI 供應商進行文字辨識。",
     openAiImageTools: "已啟用的生成式 AI 圖片工具會將圖片傳送至已設定的 AI 供應商進行編輯。",
     lastUpdated: "最後更新：2026 年 6 月 24 日",

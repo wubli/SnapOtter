@@ -2,6 +2,11 @@ name: Publish Convert image
 
 on:
   workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Full reviewed main commit to publish
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -12,9 +17,15 @@ concurrency:
 
 jobs:
   publish:
+    if: github.repository == 'wubli/SnapOtter' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
+      - name: Confirm reviewed revision
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: test "$GITHUB_SHA" = "$EXPECTED_SHA"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

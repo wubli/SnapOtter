@@ -11,7 +11,7 @@ import { pixelLimitImageError, SafeError, ToolInputError } from "@snapotter/shar
 import sharp from "sharp";
 import { z } from "zod";
 import { isPixelSafetyError } from "../modality/image-input.js";
-import { AiProviderError, aiProviderFetch, getAiProviderConfig } from "./ai-provider-config.js";
+import { AiProviderError, captureAiProvider } from "./ai-provider-config.js";
 import { asDecoderOutOfMemory, DecoderOutOfMemoryError } from "./format-decoders.js";
 import { UNDECODABLE_IMAGE_MESSAGE } from "./image-error.js";
 
@@ -113,11 +113,19 @@ export async function recognizeImageText(
   png: Buffer,
   opts: { language?: string; signal: AbortSignal },
 ): Promise<string> {
+  return recognizeImageTextWithProvider(png, opts, captureAiProvider());
+}
+
+async function recognizeImageTextWithProvider(
+  png: Buffer,
+  opts: { language?: string; signal: AbortSignal },
+  provider: ReturnType<typeof captureAiProvider>,
+): Promise<string> {
   opts.signal.throwIfAborted();
   const prepared = await prepareCloudOcrPng(png);
   opts.signal.throwIfAborted();
 
-  const model = getAiProviderConfig().visionModel;
+  const { visionModel: model, visionPath } = provider.config;
   const payload = {
     model,
     store: false,
@@ -140,7 +148,7 @@ export async function recognizeImageText(
 
   let response: Response;
   try {
-    response = await aiProviderFetch("responses", {
+    response = await provider.fetch(visionPath, {
       json: payload,
       signal: opts.signal,
       timeoutMs: REQUEST_TIMEOUT_MS,
@@ -230,9 +238,10 @@ export async function extractCloudImageText(
   opts: { language?: string; signal: AbortSignal },
   onProgress?: (percent: number, stage?: string) => void,
 ): Promise<CloudOcrResult> {
-  const modelVersion = getAiProviderConfig().visionModel;
+  const provider = captureAiProvider();
+  const modelVersion = provider.config.visionModel;
   onProgress?.(10, "Running Cloud OCR");
-  const text = await recognizeImageText(buffer, opts);
+  const text = await recognizeImageTextWithProvider(buffer, opts, provider);
   onProgress?.(100, "Cloud OCR complete");
   return {
     text,
@@ -292,7 +301,8 @@ export async function extractCloudTiffPages(
     report: (percent: number, stage?: string) => void;
   },
 ): Promise<CloudOcrResult> {
-  const modelVersion = getAiProviderConfig().visionModel;
+  const provider = captureAiProvider();
+  const modelVersion = provider.config.visionModel;
   const pagesToRead = Math.min(pageCount, MAX_PDF_OCR_PAGES);
   const share = 90 / pagesToRead;
   const pageTexts: string[] = [];
@@ -304,10 +314,11 @@ export async function extractCloudTiffPages(
     const pageStart = 10 + share * page;
     ctx.report(pageStart, `Running Cloud OCR (page ${page + 1} of ${pagesToRead})`);
     const pageBuffer = await renderTiffPageForCloud(buffer, page, opts);
-    const recognized = await recognizeImageText(pageBuffer, {
-      language: opts.language,
-      signal: opts.signal,
-    });
+    const recognized = await recognizeImageTextWithProvider(
+      pageBuffer,
+      { language: opts.language, signal: opts.signal },
+      provider,
+    );
     const pageText = `${pageTexts.length === 0 ? "" : "\n\n"}--- Page ${page + 1} ---\n\n${recognized.trim()}`;
     outputBytes += Buffer.byteLength(pageText, "utf8");
     if (outputBytes > MAX_OCR_OUTPUT_BYTES) {
@@ -357,7 +368,8 @@ export async function extractCloudPdfText(
   },
   onProgress?: (percent: number, stage?: string) => void,
 ): Promise<CloudPdfOcrResult> {
-  const modelVersion = getAiProviderConfig().visionModel;
+  const provider = captureAiProvider();
+  const modelVersion = provider.config.visionModel;
   const prepared = await preparePdfOcrPages(inputPath, dirname(inputPath), {
     pages: opts.pages ?? "all",
     maxPages: opts.maxPages,
@@ -380,10 +392,11 @@ export async function extractCloudPdfText(
       const pagePng = await readFile(path);
       await rm(path, { force: true }).catch(() => {});
 
-      const text = await recognizeImageText(pagePng, {
-        language: opts.language,
-        signal: opts.signal,
-      });
+      const text = await recognizeImageTextWithProvider(
+        pagePng,
+        { language: opts.language, signal: opts.signal },
+        provider,
+      );
 
       const separator = pageTexts.length === 0 ? "" : "\n\n";
       const pageText = `--- Page ${page} ---\n\n${text.trim()}`;

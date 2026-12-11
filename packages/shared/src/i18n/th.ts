@@ -5610,6 +5610,22 @@ export const th: TranslationKeys = {
       auditRetentionDaysDesc: "ระยะเวลาเก็บรักษารายการบันทึกตรวจสอบ 0 = เก็บตลอด ค่าเริ่มต้น: เก็บตลอด",
     },
     aiProvider: {
+      openRouterPreset: "ใช้ค่าที่ตั้งไว้สำหรับ OpenRouter Images",
+      sharedEndpointHint:
+        "URL หลักใช้กับ OCR และการถอดเสียงด้วย โปรดตรวจสอบว่าผู้ให้บริการรองรับโมเดลและจุดเชื่อมต่อที่เกี่ยวข้อง",
+      keyRequired: "เลือกคีย์ที่เมานต์ไว้สำหรับผู้ให้บริการนี้ก่อนโหลดรายการโมเดลหรือบันทึกการตั้งค่า",
+      selectKey: "เลือกคีย์",
+      imageFormat: "รูปแบบคำขอรูปภาพ",
+      jsonLimits: "OpenRouter JSON ไม่รองรับการแก้ไขด้วยมาสก์หรือเครื่องมือที่ต้องให้ผลลัพธ์โปร่งใส",
+      jsonQuality: "OpenRouter JSON ไม่ใช้การตั้งค่าคุณภาพนี้",
+      endpoints: "เส้นทางจุดเชื่อมต่อ",
+      imagePath: "การแก้ไขรูปภาพ",
+      imageModelsPath: "รายการโมเดลรูปภาพ",
+      modelsPath: "รายการโมเดลทั่วไป",
+      visionPath: "การรู้จำภาพ (OCR)",
+      transcriptionPath: "การถอดเสียง",
+      imageModels: "โมเดลรูปภาพ",
+      refreshImageModels: "รีเฟรชโมเดลรูปภาพ",
       heading: "ผู้ให้บริการ AI",
       description:
         "ตั้งค่าปลายทางระยะไกลที่เข้ากันได้กับ OpenAI, คีย์ API, โมเดล, Cloud OCR และเครื่องมือภาพเชิงสร้างสรรค์",
@@ -5627,6 +5643,7 @@ export const th: TranslationKeys = {
       modelsLoadFailed:
         "ไม่สามารถดึงรายการโมเดลจากผู้ให้บริการได้ ปลายทางอาจไม่รองรับการแสดงรายการโมเดล คุณยังคงกรอกรหัสโมเดลด้วยตนเองได้",
       customModelOption: "รหัสโมเดลกำหนดเอง",
+      transcriptionCatalogHint: "ป้อน ID จากรายการโมเดลถอดเสียงของ OpenRouter",
       transcriptionModelLabel: "โมเดลถอดเสียง",
       visionModelLabel: "โมเดลวิชัน (Cloud OCR)",
       imageModelLabel: "โมเดลภาพ",
@@ -5695,7 +5712,7 @@ export const th: TranslationKeys = {
       heading: "เกี่ยวกับ",
       appName: "SnapOtter",
       appDescription:
-        "ชุดเครื่องมือจัดการไฟล์แบบโอเพนซอร์สพร้อม 200+ เครื่องมือ แปลง บีบอัด แก้ไข ถอดเสียง OCR และทำงานอัตโนมัติกับภาพ วิดีโอ เสียง PDF และเอกสารบนเซิร์ฟเวอร์ของคุณเอง โดยไม่ต้องส่งข้อมูลไปคลาวด์",
+        "ชุดเครื่องมือจัดการไฟล์แบบโอเพนซอร์สพร้อม 200+ เครื่องมือ แปลง บีบอัด แก้ไข ถอดเสียง OCR และทำงานอัตโนมัติกับภาพ วิดีโอ เสียง PDF และเอกสารบนเซิร์ฟเวอร์ของคุณเอง",
       versionLabel: "เวอร์ชัน:",
       linksHeading: "ลิงก์",
       githubLink: "คลังเก็บโค้ด GitHub",
@@ -5767,6 +5784,8 @@ export const th: TranslationKeys = {
     passwordManagedByProvider: "การเปลี่ยนรหัสผ่านจัดการโดยผู้ให้บริการยืนยันตัวตนของคุณ",
     enterUsername: "กรอกชื่อผู้ใช้",
     enterPassword: "กรอกรหัสผ่านของคุณ",
+    remoteProcessingNotice:
+      "การถอดเสียงจะส่งเสียงไปยังผู้ให้บริการ AI ที่ตั้งค่าไว้ หากเปิดใช้การแก้ไขภาพด้วย AI ระบบจะส่งภาพไปยังผู้ให้บริการรายนั้น และหากเปิดใช้ OCR บนคลาวด์ ระบบจะส่งภาพหรือหน้า PDF ไปยังผู้ให้บริการรายเดียวกัน",
     heroTitle: "ไฟล์ของคุณ เป็นของคุณ",
     heroSubtitle: "เครื่องมือทุกอย่างที่คุณต้องการ",
     rotatingPhrases: [
@@ -6475,7 +6494,8 @@ export const th: TranslationKeys = {
     },
   },
   privacyPolicy: {
-    openAiTranscription: "เครื่องมือถอดเสียงและคำบรรยายอัตโนมัติส่งเสียงไปยัง OpenAI เพื่อถอดเป็นข้อความ",
+    openAiTranscription:
+      "เครื่องมือถอดเสียงและคำบรรยายอัตโนมัติส่งเสียงไปยัง ผู้ให้บริการ AI ที่ตั้งค่าไว้ เพื่อถอดเป็นข้อความ",
     openAiCloudOcr: "Cloud OCR ส่งภาพและหน้า PDF ไปยังผู้ให้บริการ AI ที่ตั้งค่าไว้เพื่อรู้จำข้อความ",
     openAiImageTools: "เครื่องมือภาพ AI เชิงสร้างสรรค์ที่เปิดใช้งานจะส่งภาพไปยังผู้ให้บริการ AI ที่ตั้งค่าไว้เพื่อแก้ไข",
     lastUpdated: "อัปเดตล่าสุด: 24 มิถุนายน 2026",

@@ -5726,6 +5726,24 @@ export const nl: TranslationKeys = {
         "Hoe lang auditlogvermeldingen bewaard blijven. 0 = voor altijd bewaren. Standaard: voor altijd.",
     },
     aiProvider: {
+      openRouterPreset: "OpenRouter Images-voorinstelling gebruiken",
+      sharedEndpointHint:
+        "De basis-URL geldt ook voor OCR en transcriptie. Controleer of de aanbieder de bijbehorende modellen en eindpunten ondersteunt.",
+      keyRequired:
+        "Selecteer een gekoppelde sleutel voor deze aanbieder voordat je modellen opvraagt of de instellingen opslaat.",
+      selectKey: "Selecteer een sleutel",
+      imageFormat: "Indeling van beeldverzoeken",
+      jsonLimits:
+        "OpenRouter JSON ondersteunt geen maskerbewerkingen of functies die transparante uitvoer vereisen.",
+      jsonQuality: "OpenRouter JSON gebruikt deze kwaliteitsinstelling niet.",
+      endpoints: "Eindpuntpaden",
+      imagePath: "Beeldbewerking",
+      imageModelsPath: "Lijst met beeldmodellen",
+      modelsPath: "Algemene modellenlijst",
+      visionPath: "Beeldherkenning (OCR)",
+      transcriptionPath: "Audiotranscriptie",
+      imageModels: "Beeldmodellen",
+      refreshImageModels: "Beeldmodellen vernieuwen",
       heading: "AI-provider",
       description:
         "Configureer het externe OpenAI-compatibele eindpunt, de API-sleutel, modellen, Cloud OCR en generatieve afbeeldingstools.",
@@ -5745,6 +5763,8 @@ export const nl: TranslationKeys = {
       modelsLoadFailed:
         "Kan geen modellen ophalen bij de provider. Het eindpunt ondersteunt mogelijk geen modellijst; u kunt model-ID's nog steeds handmatig invoeren.",
       customModelOption: "Aangepaste model-ID",
+      transcriptionCatalogHint:
+        "Voer een ID uit de lijst met transcriptiemodellen van OpenRouter in.",
       transcriptionModelLabel: "Transcriptiemodel",
       visionModelLabel: "Visiemodel (Cloud OCR)",
       imageModelLabel: "Afbeeldingsmodel",
@@ -5817,7 +5837,7 @@ export const nl: TranslationKeys = {
       heading: "Over",
       appName: "SnapOtter",
       appDescription:
-        "Open-source bestandstoolkit met 200+ tools. Converteer, comprimeer, bewerk, transcribeer, OCR en automatiseer beeld-, video-, audio-, PDF- en documentworkflows op je eigen server, zonder data naar de cloud te sturen.",
+        "Open-source bestandstoolkit met 200+ tools. Converteer, comprimeer, bewerk, transcribeer, OCR en automatiseer beeld-, video-, audio-, PDF- en documentworkflows op je eigen server.",
       versionLabel: "Versie:",
       linksHeading: "Koppelingen",
       githubLink: "GitHub-repository",
@@ -5896,6 +5916,8 @@ export const nl: TranslationKeys = {
     passwordManagedByProvider: "Wachtwoordwijzigingen worden beheerd door je identiteitsprovider.",
     enterUsername: "Voer gebruikersnaam in",
     enterPassword: "Voer je wachtwoord in",
+    remoteProcessingNotice:
+      "Bij transcriptie wordt audio naar de ingestelde AI-provider gestuurd. Als de functies zijn ingeschakeld, stuurt AI-beeldbewerking afbeeldingen en stuurt cloud-OCR afbeeldingen of PDF-pagina’s naar die provider.",
     heroTitle: "Jouw bestanden. Blijven van jou.",
     heroSubtitle: "Elke tool die je nodig hebt.",
     rotatingPhrases: [
@@ -6666,7 +6688,7 @@ export const nl: TranslationKeys = {
   },
   privacyPolicy: {
     openAiTranscription:
-      "Audio transcriberen en Automatische ondertitels sturen audio naar OpenAI voor transcriptie.",
+      "Audio transcriberen en Automatische ondertitels sturen audio naar de ingestelde AI-provider voor transcriptie.",
     openAiCloudOcr:
       "Cloud OCR verzendt afbeeldingen en PDF-pagina's naar de geconfigureerde AI-provider voor tekstherkenning.",
     openAiImageTools:

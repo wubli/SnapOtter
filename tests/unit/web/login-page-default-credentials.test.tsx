@@ -4,6 +4,7 @@
 // still the live credentials, and never after (#4817).
 
 import "@testing-library/jest-dom/vitest";
+import { en } from "@snapotter/shared";
 import { cleanup, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -105,12 +106,16 @@ describe("useAuth defaultCredentialsActive", () => {
 });
 
 describe("login page processing disclosure", () => {
-  it("hides local-only rotation in an OpenAI deployment", async () => {
+  it("discloses remote audio, image editing and Cloud OCR instead of local-only claims", async () => {
     respond({ authEnabled: true, aiProvider: "openai" }, 401);
     await renderLoginPage();
 
     await screen.findByLabelText(/username/i);
-    expect(screen.queryByText(/send audio to OpenAI/)).not.toBeInTheDocument();
+    expect(await screen.findByText(en.auth.remoteProcessingNotice)).toBeVisible();
+    expect(screen.getByRole("link", { name: en.common.privacyPolicy })).toHaveAttribute(
+      "href",
+      "/privacy",
+    );
     expect(screen.queryByTestId("login-rotating-phrase")).not.toBeInTheDocument();
   });
 
@@ -119,7 +124,7 @@ describe("login page processing disclosure", () => {
     await renderLoginPage();
 
     expect(await screen.findByTestId("login-rotating-phrase")).toBeInTheDocument();
-    expect(screen.queryByText(/send audio to OpenAI/)).not.toBeInTheDocument();
+    expect(screen.queryByText(en.auth.remoteProcessingNotice)).not.toBeInTheDocument();
   });
 
   it("keeps local-only claims hidden while the provider is unknown or its request fails", async () => {
@@ -139,7 +144,7 @@ describe("login page processing disclosure", () => {
       failConfig(new Response(null, { status: 503 }));
       await waitFor(() => expect(warn).toHaveBeenCalled());
       expect(screen.queryByTestId("login-rotating-phrase")).not.toBeInTheDocument();
-      expect(screen.queryByText(/send audio to OpenAI/)).not.toBeInTheDocument();
+      expect(screen.queryByText(en.auth.remoteProcessingNotice)).not.toBeInTheDocument();
     } finally {
       warn.mockRestore();
     }

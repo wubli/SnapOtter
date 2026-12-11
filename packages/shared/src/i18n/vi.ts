@@ -5690,6 +5690,24 @@ export const vi: TranslationKeys = {
         "Thời gian giữ các mục nhật ký kiểm tra. 0 = giữ mãi. Mặc định: vĩnh viễn.",
     },
     aiProvider: {
+      openRouterPreset: "Dùng thiết lập sẵn OpenRouter Images",
+      sharedEndpointHint:
+        "URL cơ sở cũng áp dụng cho OCR và phiên âm. Hãy kiểm tra xem nhà cung cấp có hỗ trợ các mô hình và điểm cuối tương ứng hay không.",
+      keyRequired:
+        "Chọn khóa đã gắn cho nhà cung cấp này trước khi tải danh sách mô hình hoặc lưu.",
+      selectKey: "Chọn khóa",
+      imageFormat: "Định dạng yêu cầu hình ảnh",
+      jsonLimits:
+        "OpenRouter JSON không hỗ trợ chỉnh sửa bằng mặt nạ hoặc công cụ cần xuất ảnh trong suốt.",
+      jsonQuality: "OpenRouter JSON không dùng thiết lập chất lượng này.",
+      endpoints: "Đường dẫn điểm cuối",
+      imagePath: "Chỉnh sửa hình ảnh",
+      imageModelsPath: "Danh sách mô hình hình ảnh",
+      modelsPath: "Danh sách mô hình chung",
+      visionPath: "Nhận dạng hình ảnh (OCR)",
+      transcriptionPath: "Phiên âm âm thanh",
+      imageModels: "Mô hình hình ảnh",
+      refreshImageModels: "Làm mới mô hình hình ảnh",
       heading: "Nhà cung cấp AI",
       description:
         "Cấu hình điểm cuối từ xa tương thích OpenAI, khóa API, mô hình, Cloud OCR và các công cụ hình ảnh tạo sinh.",
@@ -5709,6 +5727,7 @@ export const vi: TranslationKeys = {
       modelsLoadFailed:
         "Không thể liệt kê mô hình từ nhà cung cấp. Điểm cuối có thể không hỗ trợ liệt kê mô hình; bạn vẫn có thể nhập ID mô hình thủ công.",
       customModelOption: "ID mô hình tùy chỉnh",
+      transcriptionCatalogHint: "Nhập ID từ danh sách mô hình phiên âm của OpenRouter.",
       transcriptionModelLabel: "Mô hình chép lời",
       visionModelLabel: "Mô hình thị giác (Cloud OCR)",
       imageModelLabel: "Mô hình hình ảnh",
@@ -5777,7 +5796,7 @@ export const vi: TranslationKeys = {
       heading: "Giới thiệu",
       appName: "SnapOtter",
       appDescription:
-        "Bộ công cụ tệp mã nguồn mở với 200+ công cụ. Chuyển đổi, nén, chỉnh sửa, phiên âm, OCR và tự động hóa quy trình xử lý ảnh, video, âm thanh, PDF và tài liệu trên máy chủ của riêng bạn mà không cần gửi dữ liệu lên đám mây.",
+        "Bộ công cụ tệp mã nguồn mở với 200+ công cụ. Chuyển đổi, nén, chỉnh sửa, phiên âm, OCR và tự động hóa quy trình xử lý ảnh, video, âm thanh, PDF và tài liệu trên máy chủ của riêng bạn.",
       versionLabel: "Phiên bản:",
       linksHeading: "Liên kết",
       githubLink: "Kho mã nguồn GitHub",
@@ -5854,6 +5873,8 @@ export const vi: TranslationKeys = {
     passwordManagedByProvider: "Việc đổi mật khẩu được quản lý bởi nhà cung cấp danh tính của bạn.",
     enterUsername: "Nhập tên đăng nhập",
     enterPassword: "Nhập mật khẩu của bạn",
+    remoteProcessingNotice:
+      "Khi phiên âm, âm thanh được gửi đến nhà cung cấp AI đã cấu hình. Nếu được bật, công cụ chỉnh sửa ảnh bằng AI gửi ảnh và OCR đám mây gửi ảnh hoặc trang PDF đến nhà cung cấp đó.",
     heroTitle: "Tệp của bạn. Thuộc về bạn.",
     heroSubtitle: "Mọi công cụ bạn cần.",
     rotatingPhrases: [
@@ -6607,7 +6628,7 @@ export const vi: TranslationKeys = {
   },
   privacyPolicy: {
     openAiTranscription:
-      "Công cụ chép lời âm thanh và tạo phụ đề tự động gửi âm thanh đến OpenAI để chép lời.",
+      "Công cụ chép lời âm thanh và tạo phụ đề tự động gửi âm thanh đến nhà cung cấp AI đã cấu hình để chép lời.",
     openAiCloudOcr:
       "Cloud OCR gửi hình ảnh và trang PDF đến nhà cung cấp AI đã cấu hình để nhận dạng văn bản.",
     openAiImageTools:

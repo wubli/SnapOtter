@@ -5699,6 +5699,24 @@ export const sv: TranslationKeys = {
         "Hur länge granskningsloggposter behålls. 0 = behåll för alltid. Standard: för alltid.",
     },
     aiProvider: {
+      openRouterPreset: "Använd förinställningen OpenRouter Images",
+      sharedEndpointHint:
+        "Basadressen gäller även för OCR och transkribering. Kontrollera att leverantören stöder deras modeller och ändpunkter.",
+      keyRequired:
+        "Välj en monterad nyckel för leverantören innan du hämtar modeller eller sparar.",
+      selectKey: "Välj en nyckel",
+      imageFormat: "Format för bildförfrågningar",
+      jsonLimits:
+        "OpenRouter JSON stöder inte redigering med mask eller verktyg som kräver genomskinliga resultat.",
+      jsonQuality: "OpenRouter JSON använder inte den här kvalitetsinställningen.",
+      endpoints: "Sökvägar till ändpunkter",
+      imagePath: "Bildredigering",
+      imageModelsPath: "Lista över bildmodeller",
+      modelsPath: "Allmän modellista",
+      visionPath: "Bildtolkning (OCR)",
+      transcriptionPath: "Ljudtranskribering",
+      imageModels: "Bildmodeller",
+      refreshImageModels: "Uppdatera bildmodeller",
       heading: "AI-leverantör",
       description:
         "Konfigurera den externa OpenAI-kompatibla slutpunkten, API-nyckeln, modeller, Cloud OCR och generativa bildverktyg.",
@@ -5718,6 +5736,7 @@ export const sv: TranslationKeys = {
       modelsLoadFailed:
         "Kunde inte lista modeller från leverantören. Slutpunkten kanske inte stöder modellistor; du kan fortfarande ange modell-ID manuellt.",
       customModelOption: "Anpassat modell-ID",
+      transcriptionCatalogHint: "Ange ett ID från OpenRouters lista över transkriberingsmodeller.",
       transcriptionModelLabel: "Transkriberingsmodell",
       visionModelLabel: "Visionsmodell (Cloud OCR)",
       imageModelLabel: "Bildmodell",
@@ -5788,7 +5807,7 @@ export const sv: TranslationKeys = {
       heading: "Om",
       appName: "SnapOtter",
       appDescription:
-        "Verktygslåda för filer med öppen källkod och 200+ verktyg. Konvertera, komprimera, redigera, transkribera, OCR och automatisera arbetsflöden för bild, video, ljud, PDF och dokument på din egen server, utan att skicka data till molnet.",
+        "Verktygslåda för filer med öppen källkod och 200+ verktyg. Konvertera, komprimera, redigera, transkribera, OCR och automatisera arbetsflöden för bild, video, ljud, PDF och dokument på din egen server.",
       versionLabel: "Version:",
       linksHeading: "Länkar",
       githubLink: "GitHub-arkiv",
@@ -5866,6 +5885,8 @@ export const sv: TranslationKeys = {
     passwordManagedByProvider: "Lösenordsändringar hanteras av din identitetsleverantör.",
     enterUsername: "Ange användarnamn",
     enterPassword: "Ange ditt lösenord",
+    remoteProcessingNotice:
+      "Vid transkribering skickas ljud till den konfigurerade AI-leverantören. Om funktionerna är aktiverade skickar AI-bildredigering bilder och moln-OCR bilder eller PDF-sidor till samma leverantör.",
     heroTitle: "Dina filer. Förblir dina.",
     heroSubtitle: "Alla verktyg du behöver.",
     rotatingPhrases: [
@@ -6627,7 +6648,7 @@ export const sv: TranslationKeys = {
   },
   privacyPolicy: {
     openAiTranscription:
-      "Ljudtranskribering och automatiska undertexter skickar ljud till OpenAI för transkribering.",
+      "Ljudtranskribering och automatiska undertexter skickar ljud till den konfigurerade AI-leverantören för transkribering.",
     openAiCloudOcr:
       "Cloud OCR skickar bilder och PDF-sidor till den konfigurerade AI-leverantören för textigenkänning.",
     openAiImageTools:

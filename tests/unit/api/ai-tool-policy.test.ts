@@ -34,4 +34,20 @@ describe("AI deployment tool policy", () => {
     expect(resolveDeploymentDisabledTools("openai", false)).toContain("transcribe-audio");
     expect(resolveDeploymentDisabledTools("openai", false)).toContain("auto-subtitles");
   });
+
+  it("does not offer mask- or alpha-dependent tools for JSON reference edits", () => {
+    const unsupported = [
+      "erase-object",
+      "ai-canvas-expand",
+      "remove-background",
+      "transparency-fixer",
+    ];
+    const enabled = [...unsupported, "blur-background"];
+    const disabled = resolveDeploymentDisabledTools("openai", true, enabled, "openrouter-json");
+    expect(disabled).toEqual(expect.arrayContaining(unsupported));
+    expect(disabled).not.toContain("blur-background");
+    for (const id of enabled) {
+      expect(resolveDeploymentDisabledTools("openai", true, enabled)).not.toContain(id);
+    }
+  });
 });

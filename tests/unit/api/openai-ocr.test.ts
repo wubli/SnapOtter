@@ -117,6 +117,7 @@ describe("openai-ocr", () => {
       baseUrl: "https://api.openai.com/v1",
       keyName: "",
       visionModel: "gpt-4o",
+      visionPath: "/custom/vision",
       cloudOcr: "optional",
     });
     fetchMock.mockResolvedValueOnce(
@@ -128,7 +129,8 @@ describe("openai-ocr", () => {
     });
 
     expect(text).toBe("Hello");
-    const [, init] = fetchMock.mock.calls[0];
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("https://api.openai.com/v1/custom/vision");
     expect(init?.headers).toMatchObject({ Authorization: "Bearer sk-legacy-env-key" });
     const body = JSON.parse(String(init?.body));
     expect(body.model).toBe("gpt-4o");
@@ -270,7 +272,17 @@ describe("openai-ocr", () => {
         cleanup,
       });
       fetchMock
-        .mockResolvedValueOnce(completedResponse("Second page text"))
+        .mockImplementationOnce(async () => {
+          vi.stubEnv("SNAPOTTER_AI_KEY_NAMES", "different");
+          vi.stubEnv("SNAPOTTER_AI_KEY_DIFFERENT", "new-key");
+          setAiProviderConfigForTests({
+            baseUrl: "https://new.example/v2",
+            keyName: "different",
+            visionPath: "/new/vision",
+            visionModel: "new-model",
+          });
+          return completedResponse("Second page text");
+        })
         .mockResolvedValueOnce(completedResponse("[EMPTY]"));
 
       const onTimeBudget = vi.fn();
@@ -292,8 +304,11 @@ describe("openai-ocr", () => {
         expect.objectContaining({ pages: "2,4", maxPages: 10 }),
       );
       expect(fetchMock).toHaveBeenCalledTimes(2);
-      for (const [, init] of fetchMock.mock.calls) {
+      for (const [url, init] of fetchMock.mock.calls) {
+        expect(url).toBe("https://provider.example/v1/responses");
+        expect(init?.headers).toMatchObject({ Authorization: "Bearer sk-secret-cloud-ocr-key" });
         const body = JSON.parse(String(init?.body));
+        expect(body.model).toBe("gpt-6.2-sol");
         const contentTypes = body.input[0].content.map((c: { type: string }) => c.type);
         expect(contentTypes).toEqual(["input_text", "input_image"]);
       }

@@ -7,8 +7,7 @@ import type { ToolJobData } from "../jobs/types.js";
 import type { ToolProcessCtx } from "../routes/tool-factory.js";
 import {
   AiProviderError,
-  aiProviderFetch,
-  getAiProviderConfig,
+  captureAiProvider,
   type OpenAiImageToolId,
 } from "./ai-provider-config.js";
 import { assertSingleFrameFor } from "./animated-image.js";
@@ -28,6 +27,11 @@ import { outputFormatFor, resolveOutputFormat } from "./output-format.js";
 const IMAGE_EDIT_TIMEOUT_MS = 4 * 60_000;
 const MAX_API_SIDE = 2048;
 const MAX_API_PIXELS = MAX_API_SIDE * MAX_API_SIDE;
+const MAX_EDIT_IMAGE_BYTES = 24 * 1024 * 1024;
+const MAX_EDIT_RESPONSE_BYTES = (MAX_EDIT_IMAGE_BYTES * 4) / 3 + 64 * 1024;
+const MAX_EDIT_ERROR_BYTES = 64 * 1024;
+const MAX_EDIT_RESPONSE_PIXELS = 16 * 1024 * 1024;
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 const hexColor = z
   .string()
@@ -165,13 +169,14 @@ const CONTENT_TYPES: Record<string, string> = {
 };
 
 const imageEditResponseSchema = z.object({
-  data: z.array(z.object({ b64_json: z.string().min(1) })).min(1),
+  data: z.unknown(),
 });
+const imageEditItemSchema = z.object({ b64_json: z.string().min(1) });
 
 const providerErrorBodySchema = z.object({
   error: z
     .object({
-      code: z.string().optional(),
+      code: z.union([z.string(), z.number()]).optional(),
       type: z.string().optional(),
       message: z.string().optional(),
     })
@@ -214,15 +219,68 @@ function isContentPolicyRejection(body: unknown): boolean {
   const parsed = providerErrorBodySchema.safeParse(body);
   if (!parsed.success || !parsed.data.error) return false;
   const { code = "", type = "", message = "" } = parsed.data.error;
+  const reason = /^(?:content[_-]policy[_-]violation|moderation[_-]blocked|content[_-]filter)$/i;
   return (
-    code === "content_policy_violation" ||
-    code === "moderation_blocked" ||
-    type === "image_generation_user_error" ||
-    /content.?policy|safety.?system|moderation/i.test(`${code} ${type} ${message}`)
+    (typeof code === "string" && reason.test(code)) ||
+    reason.test(type) ||
+    /\b(?:content[\s_-]+policy[\s_-]+violation|(?:violat(?:e[sd]?|ion of)|block(?:ed)?|reject(?:ed)?|flagged).{0,80}(?:content[\s_-]+policy|safety[\s_-]+system|moderation)|moderation.{0,30}(?:blocked|rejected|flagged))\b/i.test(
+      message,
+    )
   );
 }
 
-async function callOpenAiImageEdit(
+async function readBoundedJson(response: Response, maxBytes: number): Promise<unknown> {
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error("Missing image provider response body");
+  let done = false;
+  try {
+    const length = response.headers.get("content-length");
+    if (length !== null && Number(length) > maxBytes) {
+      throw new Error("Image provider response exceeds byte limit");
+    }
+
+    let bytes = Buffer.alloc(0);
+    let size = 0;
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) {
+        done = true;
+        break;
+      }
+      const next = size + chunk.value.byteLength;
+      if (next > maxBytes) throw new Error("Image provider response exceeds byte limit");
+      if (next > bytes.length) {
+        const grown = Buffer.allocUnsafe(
+          Math.min(maxBytes, Math.max(next, bytes.length * 2, 4096)),
+        );
+        bytes.copy(grown, 0, 0, size);
+        bytes = grown;
+      }
+      bytes.set(chunk.value, size);
+      size = next;
+    }
+    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, size)));
+  } finally {
+    if (!done) void reader.cancel().catch(() => undefined);
+    reader.releaseLock();
+  }
+}
+
+function rasterFormat(result: Buffer): "png" | "jpeg" | "webp" | undefined {
+  if (result.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE)) return "png";
+  if (result[0] === 0xff && result[1] === 0xd8 && result[2] === 0xff) return "jpeg";
+  if (
+    result.length >= 16 &&
+    result.toString("latin1", 0, 4) === "RIFF" &&
+    result.toString("latin1", 8, 12) === "WEBP" &&
+    ["VP8 ", "VP8L", "VP8X"].includes(result.toString("latin1", 12, 16))
+  ) {
+    return "webp";
+  }
+  return undefined;
+}
+
+async function requestOpenAiImageEdit(
   params: {
     imagePng: Buffer;
     maskPng?: Buffer;
@@ -232,30 +290,60 @@ async function callOpenAiImageEdit(
     transparent?: boolean;
   },
   signal: AbortSignal,
+  provider: ReturnType<typeof captureAiProvider>,
 ): Promise<Buffer> {
-  const config = getAiProviderConfig();
-  const form = new FormData();
-  form.set(
-    "image",
-    new Blob([new Uint8Array(params.imagePng)], { type: "image/png" }),
-    "image.png",
-  );
-  if (params.maskPng) {
-    form.set("mask", new Blob([new Uint8Array(params.maskPng)], { type: "image/png" }), "mask.png");
-  }
-  form.set("model", config.imageModel);
-  form.set("prompt", params.prompt);
-  form.set("size", `${params.width}x${params.height}`);
-  form.set("output_format", "png");
-  form.set("quality", config.imageQuality);
-  if (params.transparent) {
-    form.set("background", "transparent");
+  const { config, fetch: aiProviderFetch } = provider;
+  const isJson = config.imageFormat === "openrouter-json";
+  let request: { body: FormData } | { json: unknown };
+  if (isJson) {
+    if (params.maskPng || params.transparent) {
+      throw new SafeError(
+        "The configured AI image editor does not support the mask or transparency required by this tool.",
+        { kind: "operational", code: "AI_PROVIDER_UNSUPPORTED_IMAGE_EDIT" },
+      );
+    }
+    request = {
+      json: {
+        model: config.imageModel,
+        prompt: params.prompt,
+        input_references: [
+          {
+            type: "image_url",
+            image_url: { url: `data:image/png;base64,${params.imagePng.toString("base64")}` },
+          },
+        ],
+        response_format: "b64_json",
+      },
+    };
+  } else {
+    const form = new FormData();
+    form.set(
+      "image",
+      new Blob([new Uint8Array(params.imagePng)], { type: "image/png" }),
+      "image.png",
+    );
+    if (params.maskPng) {
+      form.set(
+        "mask",
+        new Blob([new Uint8Array(params.maskPng)], { type: "image/png" }),
+        "mask.png",
+      );
+    }
+    form.set("model", config.imageModel);
+    form.set("prompt", params.prompt);
+    form.set("size", `${params.width}x${params.height}`);
+    form.set("output_format", "png");
+    form.set("quality", config.imageQuality);
+    if (params.transparent) {
+      form.set("background", "transparent");
+    }
+    request = { body: form };
   }
 
   let response: Response;
   try {
-    response = await aiProviderFetch("images/edits", {
-      body: form,
+    response = await aiProviderFetch(config.imagePath, {
+      ...request,
       signal,
       timeoutMs: IMAGE_EDIT_TIMEOUT_MS,
     });
@@ -273,8 +361,9 @@ async function callOpenAiImageEdit(
   }
 
   if (!response.ok) {
-    if (response.status === 400) {
-      const errBody = await response.json().catch(() => null);
+    if (response.status === 400 || response.status === 403) {
+      const errBody = await readBoundedJson(response, MAX_EDIT_ERROR_BYTES).catch(() => null);
+      signal.throwIfAborted();
       if (isContentPolicyRejection(errBody)) {
         throw new ToolInputError(
           "This image could not be processed because it was rejected by the AI provider's content safety policy.",
@@ -282,7 +371,7 @@ async function callOpenAiImageEdit(
         );
       }
     } else {
-      await response.body?.cancel();
+      void response.body?.cancel().catch(() => undefined);
     }
     throw new SafeError(
       "The AI image editor could not process this request right now. Please try again later.",
@@ -293,27 +382,44 @@ async function callOpenAiImageEdit(
     );
   }
 
-  let body: unknown;
   try {
-    body = await response.json();
-  } catch (err) {
+    const body = await readBoundedJson(response, MAX_EDIT_RESPONSE_BYTES);
+    const { data } = imageEditResponseSchema.parse(body);
+    if (!Array.isArray(data)) throw new Error("Missing image provider result array");
+    const { b64_json: encoded } = imageEditItemSchema.parse(data[0]);
+    if (
+      encoded.length > (MAX_EDIT_IMAGE_BYTES * 4) / 3 ||
+      encoded.length % 4 === 1 ||
+      (encoded.includes("=") && encoded.length % 4 !== 0) ||
+      !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded) ||
+      Buffer.byteLength(encoded, "base64") > MAX_EDIT_IMAGE_BYTES
+    ) {
+      throw new Error("Invalid or oversized base64 image");
+    }
+    const result = Buffer.from(encoded, "base64");
+    const format = rasterFormat(result);
+    if (!format) throw new Error("Unsupported image provider raster format");
+
+    const image = sharp(result, { limitInputPixels: MAX_EDIT_RESPONSE_PIXELS });
+    const meta = await image.metadata();
+    if (
+      meta.format !== format ||
+      !meta.width ||
+      !meta.height ||
+      meta.width * meta.height > MAX_EDIT_RESPONSE_PIXELS ||
+      (meta.pages ?? 1) !== 1
+    ) {
+      throw new Error("Invalid or oversized image provider raster");
+    }
+    // The JSON endpoint does not promise PNG. Normalize before downstream processing.
+    return isJson ? await image.png().toBuffer() : result;
+  } catch {
     signal.throwIfAborted();
     throw new SafeError("The AI image editor returned an invalid response.", {
       kind: "operational",
       code: "AI_PROVIDER_INVALID_RESPONSE",
-      cause: err instanceof Error ? err : undefined,
     });
   }
-
-  const parsed = imageEditResponseSchema.safeParse(body);
-  if (!parsed.success) {
-    throw new SafeError("The AI image editor returned an invalid response.", {
-      kind: "operational",
-      code: "AI_PROVIDER_INVALID_RESPONSE",
-    });
-  }
-
-  return Buffer.from(parsed.data.data[0].b64_json, "base64");
 }
 
 async function encodeImageBuffer(
@@ -497,9 +603,14 @@ export async function runOpenAiImageTool(
   ctx: ToolProcessCtx,
 ): Promise<AiJobOutput> {
   ctx.signal.throwIfAborted();
+  const provider = captureAiProvider();
+  const { config } = provider;
+  const callOpenAiImageEdit = (
+    params: Parameters<typeof requestOpenAiImageEdit>[0],
+    signal: AbortSignal,
+  ) => requestOpenAiImageEdit(params, signal, provider);
   ctx.report(5, "Preparing image");
 
-  const config = getAiProviderConfig();
   const base = baseNameOf(data.filename);
 
   // Auto-orient and read single-frame metadata.
@@ -516,6 +627,16 @@ export async function runOpenAiImageTool(
   const origW = meta.width;
   const origH = meta.height;
   const hasAlpha = Boolean(meta.hasAlpha);
+  if (
+    config.imageFormat === "openrouter-json" &&
+    toolId !== "background-replace" &&
+    hasAlpha &&
+    !(await sharp(oriented).stats()).isOpaque
+  ) {
+    throw new ToolInputError("The configured AI image editor cannot preserve input transparency.", {
+      code: "AI_PROVIDER_UNSUPPORTED_IMAGE_EDIT",
+    });
+  }
 
   // Flatten single frame (frame 0) to PNG for API upload / compositing.
   const singleFramePng = await sharp(oriented).png().toBuffer();

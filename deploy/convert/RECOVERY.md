@@ -101,6 +101,20 @@ The helper reads the latest secret version, replaces the root-owned file and rec
 
 ## Named AI provider keys
 
+### Publishing a reviewed fork build
+
+Use the **Publish Convert image** workflow on `wubli/SnapOtter`, selecting `main` and entering its reviewed full commit SHA. A mismatch fails before the build. CI and CodeQL use the fork's Actions; the fork sets `FLEET_RUNNERS=off` and does not use the upstream organization's release credentials, Cloudflare sites, Docker Hub description, or sponsor automation.
+
+Deploy the resulting digest, not a moving tag. For private images use the workflow artifact and verify the loaded image's ID against the published linux/amd64 image config digest, as well as its `org.opencontainers.image.revision` label. Preserve the old image and Compose image setting for rollback. Pause the idle timer, drain active jobs, and recreate only `snapotter` using the existing Compose project, env, secrets, and volumes. Verify the app health endpoint and the protected origin before resuming the timer. If the release includes incompatible database migrations, take the cold recovery copy before cutover.
+
+### Using an existing OpenRouter key
+
+On a release with the OpenRouter Images preset, open **Settings → AI provider**, apply the preset, and confirm the selected key is the mounted OpenRouter key. The base URL is shared across image editing, transcription, and Cloud OCR: check any enabled speech and vision models before saving. Changing a path does not change the request format for those functions.
+
+For image editing, the preset pairs the `/images` path with the OpenRouter JSON format. List image models using `/images/models` and choose one that accepts a source image, rather than `openrouter/auto`. Enable **Blur Background** for a first test. Model discovery does not generate an image; submitting an image job can incur provider charges. Masked edits and requests that require transparency are not supported by this adapter.
+
+### Installing or rotating keys
+
 Admins choose the AI endpoint, key, models, Cloud OCR and generative image tools under **Settings → AI provider**. Changes apply without a restart. The legacy key above appears there as `openai`. To offer more keys, for example for an OpenAI-compatible endpoint in another region, create a Secret Manager secret `snapotter-ai-key-NAME` in `convertxx` and install it from an operator machine:
 
 ```bash

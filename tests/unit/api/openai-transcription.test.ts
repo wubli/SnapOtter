@@ -23,6 +23,7 @@ vi.mock("@snapotter/media-engine", async (importOriginal) => ({
 
 import { runAiToolJob } from "../../../apps/api/src/jobs/ai-handlers.js";
 import type { ToolJobData } from "../../../apps/api/src/jobs/types.js";
+import { setAiProviderConfigForTests } from "../../../apps/api/src/lib/ai-provider-config.js";
 import { NO_SPEECH_DETECTED_WARNING } from "../../../apps/api/src/lib/empty-result-warnings.js";
 import "../../../apps/api/src/routes/tools/auto-subtitles.js";
 import "../../../apps/api/src/routes/tools/transcribe-audio.js";
@@ -70,6 +71,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  setAiProviderConfigForTests({});
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   await rm(scratchDir, { recursive: true, force: true });
@@ -92,9 +94,18 @@ function run(toolId: string, settings: Record<string, unknown>) {
 
 describe("OpenAI transcription job processing", () => {
   it("sends only generated audio chunks and assembles a plain-text transcript", async () => {
-    mocks.fetch.mockResolvedValueOnce(
-      Response.json({ text: "Hello.", languages: [{ code: "en" }] }),
-    );
+    setAiProviderConfigForTests({ transcriptionPath: "/custom/transcription" });
+    mocks.fetch.mockImplementationOnce(async () => {
+      vi.stubEnv("SNAPOTTER_AI_KEY_NAMES", "new");
+      vi.stubEnv("SNAPOTTER_AI_KEY_NEW", "new-key");
+      setAiProviderConfigForTests({
+        baseUrl: "https://new.example/v2",
+        keyName: "new",
+        transcriptionPath: "/new/transcription",
+        transcriptionModel: "new-model",
+      });
+      return Response.json({ text: "Hello.", languages: [{ code: "en" }] });
+    });
     mocks.fetch.mockResolvedValueOnce(
       Response.json({ text: "Goodbye.", languages: [{ code: "en" }] }),
     );
@@ -108,8 +119,14 @@ describe("OpenAI transcription job processing", () => {
     });
     expect(result.buffer.toString("utf8")).toBe("Hello.\nGoodbye.");
     expect(mocks.fetch).toHaveBeenCalledTimes(2);
+    for (const [chunkUrl, chunkInit] of mocks.fetch.mock.calls) {
+      expect(chunkUrl).toBe("https://api.openai.com/v1/custom/transcription");
+      expect(chunkInit?.headers).toEqual({ Authorization: "Bearer test-only-key" });
+      const body = chunkInit?.body;
+      expect(body instanceof FormData && body.get("model")).toBe("gpt-transcribe");
+    }
     const [url, init] = mocks.fetch.mock.calls[0];
-    expect(url).toBe("https://api.openai.com/v1/audio/transcriptions");
+    expect(url).toBe("https://api.openai.com/v1/custom/transcription");
     expect(init?.headers).toEqual({ Authorization: "Bearer test-only-key" });
     const form = init?.body as FormData;
     expect(form.get("model")).toBe("gpt-transcribe");

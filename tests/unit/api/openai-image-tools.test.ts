@@ -176,6 +176,207 @@ describe("runOpenAiImageTool", () => {
     expect(ctx.report).toHaveBeenCalled();
   });
 
+  it("pins alpha handling, model, route, and credentials across a settings change", async () => {
+    const input = await solidPng(32, 32, { r: 20, g: 40, b: 60, alpha: 0.5 });
+    const { captured } = mockOpenAiEditResponse(input);
+    const ctx = makeCtx();
+    vi.mocked(ctx.report).mockImplementation((progress) => {
+      if (progress === 20) {
+        vi.stubEnv("SNAPOTTER_AI_KEY_NAMES", "router");
+        vi.stubEnv("SNAPOTTER_AI_KEY_ROUTER", "router-key");
+        setAiProviderConfigForTests({
+          baseUrl: "https://new.example/v2",
+          keyName: "router",
+          imageFormat: "openrouter-json",
+          imagePath: "/new/edit",
+          imageModel: "new-model",
+        });
+      }
+    });
+
+    await runOpenAiImageTool("colorize", input, makeJobData({ toolId: "colorize" }), ctx);
+
+    expect(captured).toHaveLength(1);
+    expect(captured[0].url).toBe("https://api.example.test/v1/images/edits");
+    expect(captured[0].headers.Authorization).toBe("Bearer sk-test-key");
+    expect(captured[0].form.get("model")).toBe("gpt-image-test");
+    expect(captured[0].form.get("quality")).toBe("high");
+  });
+
+  describe("OpenRouter JSON image edits", () => {
+    beforeEach(() => {
+      vi.stubEnv("SNAPOTTER_AI_KEY_NAMES", "openrouter");
+      vi.stubEnv("SNAPOTTER_AI_KEY_OPENROUTER", "sk-openrouter-test-key");
+      setAiProviderConfigForTests({
+        baseUrl: "https://openrouter.ai/api/v1",
+        keyName: "openrouter",
+        imageModel: "provider/image-test",
+        imagePath: "/images",
+        imageFormat: "openrouter-json",
+        imageQuality: "high",
+      });
+    });
+
+    it("sends PNG references and blur settings, then encodes at the original dimensions", async () => {
+      const input = await solidPng(37, 23, { r: 20, g: 40, b: 60 });
+      const apiOut = await sharp(await solidPng(32, 16, { r: 0, g: 255, b: 0 }))
+        .jpeg()
+        .toBuffer();
+      const { fetchMock } = mockOpenAiEditResponse(apiOut);
+      const ctx = makeCtx();
+      const result = await runOpenAiImageTool(
+        "blur-background",
+        input,
+        makeJobData({
+          toolId: "blur-background",
+          settings: { intensity: 80, feather: 4, format: "webp" },
+        }),
+        ctx,
+      );
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const [url, init] = fetchMock.mock.calls[0];
+      expect(url).toBe("https://openrouter.ai/api/v1/images");
+      expect(init).toMatchObject({
+        method: "POST",
+        redirect: "error",
+        headers: {
+          Authorization: "Bearer sk-openrouter-test-key",
+          "Content-Type": "application/json",
+        },
+      });
+      const body = JSON.parse(String(init?.body));
+      expect(body).toEqual({
+        model: "provider/image-test",
+        prompt: expect.stringContaining("strong photographic Gaussian blur (intensity 80/100)"),
+        input_references: [
+          {
+            type: "image_url",
+            image_url: { url: expect.stringMatching(/^data:image\/png;base64,/) },
+          },
+        ],
+        response_format: "b64_json",
+      });
+      expect(body.prompt).toContain("feather 4px");
+      const reference = Buffer.from(body.input_references[0].image_url.url.split(",")[1], "base64");
+      expect(await sharp(reference).metadata()).toMatchObject({
+        format: "png",
+        width: 32,
+        height: 16,
+      });
+      expect(await sharp(result.buffer).metadata()).toMatchObject({
+        format: "webp",
+        width: 37,
+        height: 23,
+      });
+      expect(result).toMatchObject({
+        filename: "photo_blurbg.webp",
+        contentType: "image/webp",
+        resultPayload: { generative: true },
+      });
+      expect(ctx.report).toHaveBeenCalledWith(20, "Blurring background");
+    });
+
+    it.each([
+      [429, { error: { message: "provider details" } }, "AI_PROVIDER_HTTP_429"],
+      [400, { error: { code: "content_policy_violation" } }, "CONTENT_POLICY_REJECTED"],
+      [
+        403,
+        { error: { code: 403, message: "Request rejected by the safety system." } },
+        "CONTENT_POLICY_REJECTED",
+      ],
+      [403, { error: { code: 403, message: "Not authorized" } }, "AI_PROVIDER_HTTP_403"],
+      [
+        403,
+        { error: { code: 403, message: "Moderation service unavailable" } },
+        "AI_PROVIDER_HTTP_403",
+      ],
+      [
+        200,
+        { data: [{ url: "https://api.example.test/image.png" }] },
+        "AI_PROVIDER_INVALID_RESPONSE",
+      ],
+      [200, { data: [{ b64_json: "bm90IGFuIGltYWdl" }] }, "AI_PROVIDER_INVALID_RESPONSE"],
+    ])("maps status %s and body %j to %s", async (status, body, code) => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => Response.json(body, { status })),
+      );
+      const input = await solidPng(32, 32, { r: 20, g: 40, b: 60 });
+      await expect(
+        runOpenAiImageTool(
+          "blur-background",
+          input,
+          makeJobData({ toolId: "blur-background" }),
+          makeCtx(),
+        ),
+      ).rejects.toMatchObject({ code });
+    });
+
+    it.each([
+      [200, 1024 * 1024, 33, "AI_PROVIDER_INVALID_RESPONSE"],
+      [403, 32 * 1024, 3, "AI_PROVIDER_HTTP_403"],
+    ])("caps and cancels oversized HTTP %s response streams", async (status, size, limit, code) => {
+      const cancel = vi.fn();
+      const chunk = new Uint8Array(size);
+      let chunks = 0;
+      const stream = new ReadableStream(
+        {
+          pull(controller) {
+            if (++chunks > limit) controller.close();
+            else controller.enqueue(chunk);
+          },
+          cancel,
+        },
+        { highWaterMark: 0 },
+      );
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => new Response(stream, { status })),
+      );
+      const input = await solidPng(32, 32, { r: 20, g: 40, b: 60 });
+      await expect(
+        runOpenAiImageTool("blur-background", input, makeJobData(), makeCtx()),
+      ).rejects.toMatchObject({ code });
+      expect(cancel).toHaveBeenCalledOnce();
+    });
+
+    it("rejects a valid raster that exceeds the provider pixel limit", async () => {
+      const oversized = await solidPng(4097, 4096, { r: 0, g: 0, b: 0 });
+      mockOpenAiEditResponse(oversized);
+      const input = await solidPng(32, 32, { r: 20, g: 40, b: 60 });
+      await expect(
+        runOpenAiImageTool("blur-background", input, makeJobData(), makeCtx()),
+      ).rejects.toMatchObject({ code: "AI_PROVIDER_INVALID_RESPONSE" });
+    });
+
+    it.each(["ai-canvas-expand", "remove-background", "transparency-fixer"])(
+      "refuses unsupported capabilities for %s without sending the image",
+      async (toolId) => {
+        const input = await solidPng(32, 32, { r: 20, g: 40, b: 60 });
+        const { fetchMock } = mockOpenAiEditResponse(input);
+        await expect(
+          runOpenAiImageTool(toolId, input, makeJobData(), makeCtx()),
+        ).rejects.toMatchObject({ code: "AI_PROVIDER_UNSUPPORTED_IMAGE_EDIT" });
+        expect(fetchMock).not.toHaveBeenCalled();
+      },
+    );
+
+    it("does not silently flatten a transparent blur-background input", async () => {
+      const input = await solidPng(32, 32, { r: 20, g: 40, b: 60, alpha: 0.5 });
+      const { fetchMock } = mockOpenAiEditResponse(input);
+      await expect(
+        runOpenAiImageTool(
+          "blur-background",
+          input,
+          makeJobData({ toolId: "blur-background" }),
+          makeCtx(),
+        ),
+      ).rejects.toMatchObject({ code: "AI_PROVIDER_UNSUPPORTED_IMAGE_EDIT" });
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+  });
+
   it("converts erase-object mask to OpenAI convention and preserves exact pixels outside the mask", async () => {
     // 32x32 red image; mask has a white (erase) 8x8 square at (8,8..16,16) and black (keep) elsewhere.
     const input = await solidPng(32, 32, { r: 200, g: 30, b: 40 });

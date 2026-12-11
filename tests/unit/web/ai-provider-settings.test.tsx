@@ -25,9 +25,19 @@ import { SettingsDialog } from "@/components/settings/settings-dialog";
 import { ApiError } from "@/lib/api";
 import { useSettingsStore } from "@/stores/settings-store";
 
+const OPENAI_ENDPOINTS = {
+  imageFormat: "openai-multipart",
+  imagePath: "/images/edits",
+  imageModelsPath: "/models",
+  modelsPath: "/models",
+  visionPath: "/responses",
+  transcriptionPath: "/audio/transcriptions",
+} as const;
+
 const BASE_RESPONSE: AdminAiResponse = {
   provider: "openai",
   config: {
+    ...OPENAI_ENDPOINTS,
     baseUrl: "https://api.openai.com/v1",
     keyName: "primary",
     transcriptionModel: "gpt-transcribe",
@@ -38,6 +48,7 @@ const BASE_RESPONSE: AdminAiResponse = {
     imageTools: ["remove-background"],
   },
   defaults: {
+    ...OPENAI_ENDPOINTS,
     baseUrl: "https://api.openai.com/v1",
     keyName: "",
     transcriptionModel: "gpt-transcribe",
@@ -156,6 +167,10 @@ describe("AiProviderSection", () => {
     const baseUrlInput = await screen.findByLabelText(en.settings.aiProvider.baseUrlLabel);
     fireEvent.change(baseUrlInput, { target: { value: "https://proxy.example.com/v1" } });
 
+    fireEvent.click(screen.getByText(en.settings.aiProvider.endpoints));
+    fireEvent.change(screen.getByLabelText(en.settings.aiProvider.modelsPath), {
+      target: { value: "/custom/models" },
+    });
     const keySelect = screen.getByLabelText(en.settings.aiProvider.apiKeyLabel);
     fireEvent.change(keySelect, { target: { value: "backup" } });
 
@@ -165,6 +180,9 @@ describe("AiProviderSection", () => {
       expect(apiPost).toHaveBeenCalledWith("/v1/admin/ai/models", {
         baseUrl: "https://proxy.example.com/v1",
         keyName: "backup",
+        kind: "general",
+        imageFormat: "openai-multipart",
+        modelsPath: "/custom/models",
       });
     });
 
@@ -173,6 +191,72 @@ describe("AiProviderSection", () => {
     expect(screen.getByLabelText(en.settings.aiProvider.visionModelLabel)).toHaveValue(
       "custom-vision-v2",
     );
+  });
+
+  it("applies the OpenRouter preset to the draft and keeps image discovery separate", async () => {
+    const tp = en.settings.aiProvider;
+    apiGet.mockResolvedValue({ ...BASE_RESPONSE, keyNames: ["primary", "openrouter"] });
+    apiPost.mockResolvedValue({ models: ["image-only"] });
+    const dirty = vi.fn();
+    render(<AiProviderSection onDirtyChange={dirty} />);
+    fireEvent.click(await screen.findByRole("button", { name: tp.openRouterPreset }));
+    expect(dirty).toHaveBeenLastCalledWith(true);
+    expect(screen.getByLabelText(tp.apiKeyLabel)).toHaveValue("openrouter");
+    expect(screen.getByLabelText(tp.imageModelLabel)).toHaveValue("openai/gpt-image-2");
+    expect(screen.getByLabelText(tp.transcriptionModelLabel)).toHaveValue("openai/gpt-transcribe");
+    expect(screen.getByRole("link", { name: tp.transcriptionCatalogHint })).toHaveAttribute(
+      "href",
+      "https://openrouter.ai/api/v1/audio/transcriptions/models",
+    );
+    expect(screen.getByLabelText(tp.imageFormat)).toHaveValue("openrouter-json");
+    expect(screen.getByLabelText(tp.imageQualityLabel)).toBeDisabled();
+    expect(screen.getByLabelText(en.tools["remove-background"].name)).toBeDisabled();
+    expect(screen.getByLabelText(en.tools["remove-background"].name)).not.toBeChecked();
+    expect(screen.getByLabelText(en.tools.upscale.name)).toBeEnabled();
+    expect(apiPost).not.toHaveBeenCalled();
+    expect(apiPut).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText(tp.endpoints));
+    expect(screen.getByLabelText(tp.imagePath)).toHaveValue("/images");
+    expect(screen.getByLabelText(tp.imageModelsPath)).toHaveValue("/images/models");
+    fireEvent.change(screen.getByLabelText(tp.imageModelsPath), {
+      target: { value: "/custom/images/models" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: tp.refreshImageModels }));
+    expect(await screen.findByTestId("ai-image-model-select")).toBeInTheDocument();
+    expect(screen.queryByTestId("ai-vision-model-select")).toBeNull();
+    expect(apiPost).toHaveBeenCalledWith("/v1/admin/ai/models", {
+      kind: "image",
+      baseUrl: "https://openrouter.ai/api/v1",
+      keyName: "openrouter",
+      imageFormat: "openrouter-json",
+      imageModelsPath: "/custom/images/models",
+    });
+    apiPost.mockResolvedValue({ models: ["vision-model"] });
+    fireEvent.click(screen.getByRole("button", { name: tp.refreshModels }));
+    expect(await screen.findByTestId("ai-vision-model-select")).toBeInTheDocument();
+    expect(screen.queryByTestId("ai-transcription-model-select")).toBeNull();
+    fireEvent.change(screen.getByLabelText(tp.transcriptionModelLabel), {
+      target: { value: "custom/stt" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: tp.openRouterPreset }));
+    expect(screen.getByLabelText(tp.transcriptionModelLabel)).toHaveValue("custom/stt");
+    fireEvent.click(screen.getByRole("button", { name: tp.resetDefaults }));
+    expect(screen.getByLabelText(tp.imageFormat)).toHaveValue("openai-multipart");
+    expect(screen.getByLabelText(tp.imagePath)).toHaveValue("/images/edits");
+    expect(screen.queryByTestId("ai-image-model-select")).toBeNull();
+  });
+
+  it("requires an explicit key when the preset cannot find a mounted openrouter key", async () => {
+    const tp = en.settings.aiProvider;
+    apiGet.mockResolvedValue(BASE_RESPONSE);
+    render(<AiProviderSection />);
+    fireEvent.click(await screen.findByRole("button", { name: tp.openRouterPreset }));
+    expect(screen.getByLabelText(tp.apiKeyLabel)).toHaveValue("");
+    expect(screen.getByText(tp.keyRequired)).toBeVisible();
+    for (const name of [tp.saveButton, tp.refreshModels, tp.refreshImageModels])
+      expect(screen.getByRole("button", { name })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(tp.apiKeyLabel), { target: { value: "backup" } });
+    expect(screen.getByRole("button", { name: tp.saveButton })).toBeEnabled();
   });
 
   it("keeps free-text model inputs working when model listing fails", async () => {
@@ -203,6 +287,9 @@ describe("AiProviderSection", () => {
       config: {
         ...BASE_RESPONSE.config,
         imageQuality: "high",
+        imagePath: "/edits",
+        transcriptionPath: "/transcribe",
+        visionPath: "/vision",
         cloudOcr: "default",
         imageTools: ["remove-background", "upscale"],
       },
@@ -213,6 +300,12 @@ describe("AiProviderSection", () => {
     render(<AiProviderSection />);
     await screen.findByLabelText(en.settings.aiProvider.baseUrlLabel);
 
+    fireEvent.click(screen.getByText(en.settings.aiProvider.endpoints));
+    for (const field of ["imagePath", "visionPath", "transcriptionPath"] as const) {
+      fireEvent.change(screen.getByLabelText(en.settings.aiProvider[field]), {
+        target: { value: savedResponse.config[field] },
+      });
+    }
     fireEvent.change(screen.getByLabelText(en.settings.aiProvider.imageQualityLabel), {
       target: { value: "high" },
     });

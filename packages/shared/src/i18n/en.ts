@@ -5609,6 +5609,23 @@ export const en = {
       description: "Show tools that are still in development. These may be unstable.",
     },
     aiProvider: {
+      openRouterPreset: "Use OpenRouter Images preset",
+      sharedEndpointHint:
+        "The base URL also applies to OCR and transcription. Check that the provider supports their models and endpoints.",
+      keyRequired: "Choose a mounted key for this provider before listing models or saving.",
+      selectKey: "Select a key",
+      imageFormat: "Image request format",
+      jsonLimits:
+        "Mask edits and tools that require transparent output are unavailable with OpenRouter JSON.",
+      jsonQuality: "OpenRouter JSON does not use this quality setting.",
+      endpoints: "Endpoint paths",
+      imagePath: "Image editing",
+      imageModelsPath: "Image model list",
+      modelsPath: "General model list",
+      visionPath: "Vision (OCR)",
+      transcriptionPath: "Audio transcription",
+      imageModels: "Image models",
+      refreshImageModels: "Refresh image models",
       heading: "AI Provider",
       description:
         "Configure the remote OpenAI-compatible endpoint, API key, models, Cloud OCR, and generative image tools.",
@@ -5628,6 +5645,7 @@ export const en = {
       modelsLoadFailed:
         "Could not list models from the provider. The endpoint may not support model listing; you can still enter model IDs manually.",
       customModelOption: "Custom model ID",
+      transcriptionCatalogHint: "Enter an ID from the OpenRouter transcription model list.",
       transcriptionModelLabel: "Transcription Model",
       visionModelLabel: "Vision Model (Cloud OCR)",
       imageModelLabel: "Image Model",
@@ -5713,7 +5731,7 @@ export const en = {
       heading: "About",
       appName: "SnapOtter",
       appDescription:
-        "Open-source file toolkit with 200+ tools. Convert, compress, edit, transcribe, OCR, and automate image, video, audio, PDF, and document workflows on your own server, without sending data to the cloud.",
+        "Open-source file toolkit with 200+ tools. Convert, compress, edit, transcribe, OCR, and automate image, video, audio, PDF, and document workflows on your own server.",
       versionLabel: "Version:",
       linksHeading: "Links",
       githubLink: "GitHub Repository",
@@ -5790,6 +5808,8 @@ export const en = {
     passwordManagedByProvider: "Password changes are managed by your identity provider.",
     enterUsername: "Enter username",
     enterPassword: "Enter your password",
+    remoteProcessingNotice:
+      "Transcription sends audio to the configured AI provider. When enabled, AI image editing sends images and Cloud OCR sends images or PDF pages to that provider.",
     heroTitle: "Your files. Stay yours.",
     heroSubtitle: "Every tool you need.",
     rotatingPhrases: [
@@ -6538,7 +6558,7 @@ export const en = {
   },
   privacyPolicy: {
     openAiTranscription:
-      "Transcribe Audio and Auto Subtitles send audio to OpenAI for transcription.",
+      "Transcribe Audio and Auto Subtitles send audio to the configured AI provider for transcription.",
     openAiCloudOcr:
       "Cloud OCR sends images and PDF pages to the configured AI provider for text recognition.",
     openAiImageTools:

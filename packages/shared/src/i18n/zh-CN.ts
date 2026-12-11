@@ -5337,6 +5337,21 @@ export const zhCN: TranslationKeys = {
       auditRetentionDaysDesc: "审计日志条目的保留时长。0 = 永久保留。默认：永久。",
     },
     aiProvider: {
+      openRouterPreset: "应用 OpenRouter Images 预设",
+      sharedEndpointHint: "基础 URL 也用于 OCR 和音频转录。请确认提供商支持相应的模型和接口。",
+      keyRequired: "请先选择为此提供商挂载的密钥，再获取模型列表或保存设置。",
+      selectKey: "选择密钥",
+      imageFormat: "图像请求格式",
+      jsonLimits: "OpenRouter JSON 不支持蒙版编辑，也不支持需要透明输出的工具。",
+      jsonQuality: "OpenRouter JSON 不使用此质量设置。",
+      endpoints: "接口路径",
+      imagePath: "图像编辑",
+      imageModelsPath: "图像模型列表",
+      modelsPath: "通用模型列表",
+      visionPath: "视觉识别（OCR）",
+      transcriptionPath: "音频转录",
+      imageModels: "图像模型",
+      refreshImageModels: "刷新图像模型",
       heading: "AI 服务商",
       description: "配置远程 OpenAI 兼容端点、API 密钥、模型、云端 OCR 和生成式图像工具。",
       loadFailed: "无法加载 AI 服务商设置。",
@@ -5353,6 +5368,7 @@ export const zhCN: TranslationKeys = {
       modelsLoadFailed:
         "无法从服务商获取模型列表。该端点可能不支持列出模型，您仍可手动输入模型 ID。",
       customModelOption: "自定义模型 ID",
+      transcriptionCatalogHint: "请输入 OpenRouter 转录模型列表中的 ID。",
       transcriptionModelLabel: "语音转写模型",
       visionModelLabel: "视觉模型（云端 OCR）",
       imageModelLabel: "图像模型",
@@ -5421,7 +5437,7 @@ export const zhCN: TranslationKeys = {
       heading: "关于",
       appName: "SnapOtter",
       appDescription:
-        "开源文件工具箱，包含 200+ 种工具。在你自己的服务器上转换、压缩、编辑、转录、OCR，并自动化图片、视频、音频、PDF 和文档工作流，无需将数据发送到云端。",
+        "开源文件工具箱，包含 200+ 种工具。在你自己的服务器上转换、压缩、编辑、转录、OCR，并自动化图片、视频、音频、PDF 和文档工作流。",
       versionLabel: "版本：",
       linksHeading: "链接",
       githubLink: "GitHub 仓库",
@@ -5492,6 +5508,8 @@ export const zhCN: TranslationKeys = {
     passwordManagedByProvider: "密码修改由您的身份提供商管理。",
     enterUsername: "输入用户名",
     enterPassword: "输入密码",
+    remoteProcessingNotice:
+      "转录时，音频会发送给已配置的 AI 服务商。如果启用了 AI 图像编辑或云端 OCR，图像编辑会向该服务商发送图像，云端 OCR 会发送图像或 PDF 页面。",
     heroTitle: "您的文件，由您掌控。",
     heroSubtitle: "您需要的每一种工具。",
     rotatingPhrases: [
@@ -6195,7 +6213,7 @@ export const zhCN: TranslationKeys = {
     },
   },
   privacyPolicy: {
-    openAiTranscription: "音频转写和自动字幕工具会将音频发送至 OpenAI 进行转写。",
+    openAiTranscription: "音频转写和自动字幕工具会将音频发送至已配置的 AI 服务商进行转写。",
     openAiCloudOcr: "云端 OCR 会将图像和 PDF 页面发送到已配置的 AI 服务商进行文字识别。",
     openAiImageTools: "已启用的生成式 AI 图像工具会将图像发送到已配置的 AI 服务商进行编辑。",
     lastUpdated: "最后更新：2026 年 6 月 24 日",

@@ -4,6 +4,7 @@ import {
   AI_CONFIG_DEFAULTS,
   aiConfigUpdateSchema,
   aiProviderFetch,
+  captureAiProvider,
   listAiKeyNames,
   listProviderModels,
   normalizeAiBaseUrl,
@@ -48,6 +49,8 @@ describe("normalizeAiBaseUrl", () => {
     "https://user:pass@example.com/v1",
     "https://example.com/v1?key=1",
     "https://example.com/v1#frag",
+    "https://example.com/v1?",
+    "https://example.com/v1#",
     "file:///etc/passwd",
     "not a url",
   ])("rejects %s", (raw) => {
@@ -73,6 +76,48 @@ describe("aiConfigUpdateSchema", () => {
     );
     expect(aiConfigUpdateSchema.safeParse({ ...valid, apiKey: "sk-x" }).success).toBe(false);
     expect(aiConfigUpdateSchema.safeParse({ ...valid, keyName: "Bad_Name" }).success).toBe(false);
+  });
+
+  it("accepts old admin payloads without endpoint options", () => {
+    const {
+      imagePath,
+      imageModelsPath,
+      modelsPath,
+      visionPath,
+      transcriptionPath,
+      imageFormat,
+      ...legacy
+    } = valid;
+    expect(aiConfigUpdateSchema.parse(legacy)).toEqual({ ...legacy, imageTools: ["colorize"] });
+  });
+
+  it("normalizes relative paths with a leading slash", () => {
+    expect(aiConfigUpdateSchema.parse({ ...valid, visionPath: "custom/vision" }).visionPath).toBe(
+      "/custom/vision",
+    );
+  });
+
+  it.each(["", "/"])("enforces the normalized path length limit with prefix %j", (prefix) => {
+    const allowed = "a".repeat(499);
+    expect(aiConfigUpdateSchema.parse({ ...valid, visionPath: prefix + allowed }).visionPath).toBe(
+      `/${allowed}`,
+    );
+    expect(
+      aiConfigUpdateSchema.safeParse({ ...valid, visionPath: `${prefix}${allowed}a` }).success,
+    ).toBe(false);
+  });
+
+  it.each([
+    "//example.com/models",
+    "https://example.com/models",
+    "/../models",
+    "/some/./models",
+    "/%2e%2e/models",
+    "/some\\models",
+    "/models?type=image",
+    "/models#image",
+  ])("rejects unsafe endpoint path %s", (path) => {
+    expect(aiConfigUpdateSchema.safeParse({ ...valid, imageModelsPath: path }).success).toBe(false);
   });
 });
 
@@ -165,13 +210,17 @@ describe("provider requests", () => {
   it("sends the selected key to the configured base URL and refuses redirects", async () => {
     vi.stubEnv("SNAPOTTER_AI_KEY_NAMES", "proxy");
     vi.stubEnv("SNAPOTTER_AI_KEY_PROXY", "proxy-key");
-    setAiProviderConfigForTests({ baseUrl: "https://proxy.example/v1", keyName: "proxy" });
+    setAiProviderConfigForTests({
+      baseUrl: "https://proxy.example/v1",
+      keyName: "proxy",
+      modelsPath: "/custom/models",
+    });
     const fetchMock = vi.fn(async () => Response.json({ data: [{ id: "b" }, { id: "a" }] }));
     vi.stubGlobal("fetch", fetchMock);
 
     expect(await listProviderModels()).toEqual(["a", "b"]);
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe("https://proxy.example/v1/models");
+    expect(url).toBe("https://proxy.example/v1/custom/models");
     expect(init.redirect).toBe("error");
     expect((init.headers as Record<string, string>).Authorization).toBe("Bearer proxy-key");
   });
@@ -187,5 +236,23 @@ describe("provider requests", () => {
 
   it("fails clearly without a mounted key", async () => {
     await expect(aiProviderFetch("models", { timeoutMs: 1000 })).rejects.toThrow(/No AI provider/);
+  });
+
+  it("does not adopt credentials for a job captured without a key", async () => {
+    const pinned = captureAiProvider();
+    vi.stubEnv("OPENAI_API_KEY", "sk-new");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(pinned.fetch("/models", { timeoutMs: 1000 })).rejects.toThrow(/No AI provider/);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each(["", "missing"])("does not fall back for OpenRouter with key %j", async (keyName) => {
+    vi.stubEnv("OPENAI_API_KEY", "sk-fallback");
+    setAiProviderConfigForTests({ imageFormat: "openrouter-json", keyName });
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(listProviderModels()).rejects.toThrow(/No AI provider/);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

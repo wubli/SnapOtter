@@ -155,7 +155,8 @@ Tools, batch runs, and pipelines that need an optional AI bundle use these codes
 | `AI_PROVIDER_NOT_REMOTE` | 409 | Admin AI provider settings exist only when `AI_PROVIDER=openai`. | Run the deployment with `AI_PROVIDER=openai`, or skip remote AI provider settings. |
 | `AI_PROVIDER_ERROR` | 502 | The remote AI provider answered with an error when listing models. | Check the provider base URL, API key, and outbound network access, then retry. |
 | `AI_PROVIDER_UNREACHABLE` | 500 | The server could not reach the remote AI image provider, or the request timed out. | Retry later, or check the provider URL and outbound network access. |
-| `AI_PROVIDER_INVALID_RESPONSE` | 500 | The remote AI image provider returned an invalid or unexpected response. | Retry later, or check that the configured endpoint and model match the OpenAI image edit API. |
+| `AI_PROVIDER_INVALID_RESPONSE` | 500 | The remote AI image provider returned an invalid or unexpected response. | Check that the selected request format, endpoint path, and image model match. |
+| `AI_PROVIDER_UNSUPPORTED_IMAGE_EDIT` | Job failure | The image request format cannot preserve the required mask or transparency. The image was not sent. | Use a compatible image editor or, if transparency is not needed, submit an opaque image. |
 | `UNSUPPORTED_OPENAI_IMAGE_TOOL` | 500 | A tool ID was routed to the OpenAI image adapter that it does not support. | Report the problem with the `requestId` and tool ID. |
 | `CLOUD_OCR_UNAVAILABLE` | 503 | Cloud OCR is not enabled on this deployment, or no API key is configured for it. | Choose Fast OCR, or ask an administrator to enable Cloud OCR and configure an API key under Settings > AI provider. |
 | `CLOUD_OCR_TIMEOUT` | 504 | The Cloud OCR request timed out before the provider replied. | Retry the request, or try fewer pages or Fast OCR. |

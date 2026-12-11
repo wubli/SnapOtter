@@ -5655,6 +5655,22 @@ export const ar: TranslationKeys = {
         "مدة الاحتفاظ بإدخالات سجل التدقيق. 0 = الاحتفاظ للأبد. الافتراضي: للأبد.",
     },
     aiProvider: {
+      openRouterPreset: "استخدام إعداد OpenRouter Images المسبق",
+      sharedEndpointHint:
+        "يُستخدم عنوان URL الأساسي أيضًا للتعرف الضوئي على النصوص والنسخ الصوتي. تأكد من أن المزوّد يدعم النماذج ونقاط النهاية الخاصة بهما.",
+      keyRequired: "اختر مفتاحًا مُثبّتًا لهذا المزوّد قبل عرض قائمة النماذج أو حفظ الإعدادات.",
+      selectKey: "اختر مفتاحًا",
+      imageFormat: "تنسيق طلب الصورة",
+      jsonLimits: "لا يدعم OpenRouter JSON التعديل بالأقنعة أو الأدوات التي تتطلب مخرجات شفافة.",
+      jsonQuality: "لا يستخدم OpenRouter JSON إعداد الجودة هذا.",
+      endpoints: "مسارات نقاط النهاية",
+      imagePath: "تحرير الصور",
+      imageModelsPath: "قائمة نماذج الصور",
+      modelsPath: "قائمة النماذج العامة",
+      visionPath: "الرؤية (OCR)",
+      transcriptionPath: "النسخ الصوتي",
+      imageModels: "نماذج الصور",
+      refreshImageModels: "تحديث نماذج الصور",
       heading: "مزود الذكاء الاصطناعي",
       description:
         "تكوين نقطة النهاية البعيدة المتوافقة مع OpenAI ومفتاح API والنماذج وCloud OCR وأدوات الصور التوليدية.",
@@ -5673,6 +5689,7 @@ export const ar: TranslationKeys = {
       modelsLoadFailed:
         "تعذر جلب قائمة النماذج من المزود. قد لا تدعم نقطة النهاية سرد النماذج؛ لا يزال بإمكانك إدخال معرفات النماذج يدوياً.",
       customModelOption: "معرف نموذج مخصص",
+      transcriptionCatalogHint: "أدخل معرّفًا من قائمة نماذج النسخ الصوتي في OpenRouter.",
       transcriptionModelLabel: "نموذج النسخ الصوتي",
       visionModelLabel: "نموذج الرؤية (Cloud OCR)",
       imageModelLabel: "نموذج الصور",
@@ -5741,7 +5758,7 @@ export const ar: TranslationKeys = {
       heading: "حول",
       appName: "SnapOtter",
       appDescription:
-        "مجموعة أدوات ملفات مفتوحة المصدر مع 200+ أداة. تحويل وضغط وتحرير ونسخ صوتي وتعرّف ضوئي وأتمتة سير عمل الصور والفيديو والصوت وPDF والمستندات على خادمك الخاص، دون إرسال البيانات إلى السحابة.",
+        "مجموعة أدوات ملفات مفتوحة المصدر مع 200+ أداة. تحويل وضغط وتحرير ونسخ صوتي وتعرّف ضوئي وأتمتة سير عمل الصور والفيديو والصوت وPDF والمستندات على خادمك الخاص.",
       versionLabel: "الإصدار:",
       linksHeading: "روابط",
       githubLink: "مستودع GitHub",
@@ -5816,6 +5833,8 @@ export const ar: TranslationKeys = {
     passwordManagedByProvider: "يتم إدارة تغيير كلمة المرور بواسطة مزود الهوية الخاص بك.",
     enterUsername: "أدخل اسم المستخدم",
     enterPassword: "أدخل كلمة المرور",
+    remoteProcessingNotice:
+      "عند النسخ الصوتي، يُرسل الصوت إلى مزود الذكاء الاصطناعي المُعدّ. وعند تفعيل تحرير الصور بالذكاء الاصطناعي أو التعرف الضوئي السحابي، يرسل المحرر الصور إلى هذا المزود ويرسل التعرف الضوئي الصور أو صفحات PDF إليه.",
     heroTitle: "ملفاتك. تبقى ملكك.",
     heroSubtitle: "كل أداة تحتاجها.",
     rotatingPhrases: [
@@ -6555,7 +6574,8 @@ export const ar: TranslationKeys = {
     },
   },
   privacyPolicy: {
-    openAiTranscription: "ترسل أداتا نسخ الصوت والترجمة التلقائية الصوت إلى OpenAI لتحويله إلى نص.",
+    openAiTranscription:
+      "ترسل أداتا نسخ الصوت والترجمة التلقائية الصوت إلى مزود الذكاء الاصطناعي المُعدّ لتحويله إلى نص.",
     openAiCloudOcr:
       "يرسل Cloud OCR الصور وصفحات PDF إلى مزود الذكاء الاصطناعي المكوّن للتعرف على النصوص.",
     openAiImageTools:

@@ -5435,6 +5435,22 @@ export const hi: TranslationKeys = {
       auditRetentionDaysDesc: "ऑडिट लॉग प्रविष्टियां कितने समय तक रखें। 0 = हमेशा रखें। डिफ़ॉल्ट: हमेशा।",
     },
     aiProvider: {
+      openRouterPreset: "OpenRouter Images प्रीसेट लागू करें",
+      sharedEndpointHint:
+        "बेस URL का उपयोग OCR और ऑडियो ट्रांसक्रिप्शन के लिए भी होता है। जाँचें कि प्रदाता उनके मॉडल और एंडपॉइंट का समर्थन करता है।",
+      keyRequired: "मॉडल की सूची देखने या सेटिंग सहेजने से पहले इस प्रदाता के लिए माउंट की गई कुंजी चुनें।",
+      selectKey: "कुंजी चुनें",
+      imageFormat: "इमेज अनुरोध का प्रारूप",
+      jsonLimits: "OpenRouter JSON में मास्क से संपादन और पारदर्शी आउटपुट वाले टूल उपलब्ध नहीं हैं।",
+      jsonQuality: "OpenRouter JSON इस गुणवत्ता सेटिंग का उपयोग नहीं करता।",
+      endpoints: "एंडपॉइंट पथ",
+      imagePath: "इमेज संपादन",
+      imageModelsPath: "इमेज मॉडल की सूची",
+      modelsPath: "सामान्य मॉडल की सूची",
+      visionPath: "दृश्य पहचान (OCR)",
+      transcriptionPath: "ऑडियो ट्रांसक्रिप्शन",
+      imageModels: "इमेज मॉडल",
+      refreshImageModels: "इमेज मॉडल रीफ़्रेश करें",
       heading: "AI प्रदाता",
       description: "रिमोट OpenAI-संगत एंडपॉइंट, API कुंजी, मॉडल, Cloud OCR और जनरेटिव इमेज टूल कॉन्फ़िगर करें।",
       loadFailed: "AI प्रदाता सेटिंग्स लोड नहीं हो सकीं।",
@@ -5453,6 +5469,7 @@ export const hi: TranslationKeys = {
       modelsLoadFailed:
         "प्रदाता से मॉडल सूची प्राप्त नहीं हो सकी। हो सकता है एंडपॉइंट मॉडल सूची का समर्थन न करे; आप मॉडल ID मैन्युअल रूप से दर्ज कर सकते हैं।",
       customModelOption: "कस्टम मॉडल ID",
+      transcriptionCatalogHint: "OpenRouter के ट्रांसक्रिप्शन मॉडल की सूची से कोई ID दर्ज करें।",
       transcriptionModelLabel: "ट्रांसक्रिप्शन मॉडल",
       visionModelLabel: "विज़न मॉडल (Cloud OCR)",
       imageModelLabel: "इमेज मॉडल",
@@ -5521,7 +5538,7 @@ export const hi: TranslationKeys = {
       heading: "जानकारी",
       appName: "SnapOtter",
       appDescription:
-        "200+ टूल्स के साथ ओपन-सोर्स फ़ाइल टूलकिट। क्लाउड को डेटा भेजे बिना अपने सर्वर पर कन्वर्ट, कंप्रेस, एडिट, ट्रांसक्राइब, OCR और इमेज, वीडियो, ऑडियो, PDF और दस्तावेज़ वर्कफ्लो ऑटोमेट करें।",
+        "200+ टूल्स के साथ ओपन-सोर्स फ़ाइल टूलकिट। अपने सर्वर पर कन्वर्ट, कंप्रेस, एडिट, ट्रांसक्राइब, OCR और इमेज, वीडियो, ऑडियो, PDF और दस्तावेज़ वर्कफ्लो ऑटोमेट करें।",
       versionLabel: "वर्शन:",
       linksHeading: "लिंक्स",
       githubLink: "GitHub रिपॉज़िटरी",
@@ -5596,6 +5613,8 @@ export const hi: TranslationKeys = {
     passwordManagedByProvider: "पासवर्ड बदलाव आपके आइडेंटिटी प्रोवाइडर द्वारा प्रबंधित किए जाते हैं।",
     enterUsername: "यूज़रनेम दर्ज करें",
     enterPassword: "अपना पासवर्ड दर्ज करें",
+    remoteProcessingNotice:
+      "ट्रांसक्रिप्शन के लिए ऑडियो कॉन्फ़िगर किए गए AI प्रदाता को भेजा जाता है। यदि सक्षम हों, तो AI इमेज संपादन उसी प्रदाता को इमेज भेजता है और क्लाउड OCR इमेज या PDF के पृष्ठ भेजता है।",
     heroTitle: "आपकी फ़ाइलें। आपकी ही रहें।",
     heroSubtitle: "हर वो टूल जो आपको चाहिए।",
     rotatingPhrases: [
@@ -6337,7 +6356,7 @@ export const hi: TranslationKeys = {
   },
   privacyPolicy: {
     openAiTranscription:
-      "ऑडियो ट्रांसक्राइब और ऑटो सबटाइटल टूल ऑडियो को टेक्स्ट में बदलने के लिए OpenAI को भेजते हैं।",
+      "ऑडियो ट्रांसक्राइब और ऑटो सबटाइटल टूल ऑडियो को टेक्स्ट में बदलने के लिए कॉन्फ़िगर किए गए AI प्रदाता को भेजते हैं।",
     openAiCloudOcr: "Cloud OCR टेक्स्ट पहचान के लिए इमेज और PDF पृष्ठ कॉन्फ़िगर किए गए AI प्रदाता को भेजता है।",
     openAiImageTools: "सक्षम जनरेटिव AI इमेज टूल संपादन के लिए इमेज कॉन्फ़िगर किए गए AI प्रदाता को भेजते हैं।",
     lastUpdated: "अंतिम अपडेट: 24 जून 2026",

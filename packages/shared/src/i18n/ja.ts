@@ -5651,6 +5651,23 @@ export const ja: TranslationKeys = {
       auditRetentionDaysDesc: "監査ログエントリの保持期間。0 = 永久保持。デフォルト: 永久。",
     },
     aiProvider: {
+      openRouterPreset: "OpenRouter Images のプリセットを適用",
+      sharedEndpointHint:
+        "ベース URL は OCR と文字起こしにも適用されます。プロバイダーが対応するモデルとエンドポイントを確認してください。",
+      keyRequired:
+        "モデル一覧の取得または保存の前に、このプロバイダー用にマウントされたキーを選択してください。",
+      selectKey: "キーを選択",
+      imageFormat: "画像リクエスト形式",
+      jsonLimits: "OpenRouter JSON では、マスク編集や透明な出力が必要なツールは使用できません。",
+      jsonQuality: "OpenRouter JSON ではこの画質設定は使用されません。",
+      endpoints: "エンドポイントのパス",
+      imagePath: "画像編集",
+      imageModelsPath: "画像モデル一覧",
+      modelsPath: "一般モデル一覧",
+      visionPath: "画像認識（OCR）",
+      transcriptionPath: "音声の文字起こし",
+      imageModels: "画像モデル",
+      refreshImageModels: "画像モデルを更新",
       heading: "AIプロバイダー",
       description:
         "リモートのOpenAI互換エンドポイント、APIキー、モデル、Cloud OCR、生成AI画像ツールを設定します。",
@@ -5670,6 +5687,7 @@ export const ja: TranslationKeys = {
       modelsLoadFailed:
         "プロバイダーからモデル一覧を取得できませんでした。エンドポイントが一覧取得に対応していない可能性があります。モデルIDは手動で入力できます。",
       customModelOption: "カスタムモデルID",
+      transcriptionCatalogHint: "OpenRouter の文字起こしモデル一覧にある ID を入力してください。",
       transcriptionModelLabel: "文字起こしモデル",
       visionModelLabel: "ビジョンモデル（Cloud OCR）",
       imageModelLabel: "画像モデル",
@@ -5741,7 +5759,7 @@ export const ja: TranslationKeys = {
       heading: "SnapOtterについて",
       appName: "SnapOtter",
       appDescription:
-        "200+ のツールを備えたオープンソースのファイルツールキット。画像、動画、音声、PDF、ドキュメントの変換、圧縮、編集、文字起こし、OCR、ワークフローの自動化を、データをクラウドに送ることなく、自分のサーバー上で実行できます。",
+        "200+ のツールを備えたオープンソースのファイルツールキット。画像、動画、音声、PDF、ドキュメントの変換、圧縮、編集、文字起こし、OCR、ワークフローの自動化を、自分のサーバー上で実行できます。",
       versionLabel: "バージョン：",
       linksHeading: "リンク",
       githubLink: "GitHubリポジトリ",
@@ -5821,6 +5839,8 @@ export const ja: TranslationKeys = {
     passwordManagedByProvider: "パスワードはIDプロバイダーで管理されています。",
     enterUsername: "ユーザー名を入力",
     enterPassword: "パスワードを入力",
+    remoteProcessingNotice:
+      "文字起こしでは、設定された AI プロバイダーに音声を送信します。AI 画像編集が有効な場合は画像を、クラウド OCR が有効な場合は画像または PDF ページを同じプロバイダーに送信します。",
     heroTitle: "あなたのファイルは、あなたのもの。",
     heroSubtitle: "必要なすべてのツールがここに。",
     rotatingPhrases: [
@@ -6588,7 +6608,7 @@ export const ja: TranslationKeys = {
   },
   privacyPolicy: {
     openAiTranscription:
-      "音声文字起こしと自動字幕は、文字起こしのために音声を OpenAI に送信します。",
+      "音声文字起こしと自動字幕は、文字起こしのために音声を設定された AI プロバイダーに送信します。",
     openAiCloudOcr:
       "Cloud OCRは文字認識のために画像やPDFページを設定されたAIプロバイダーへ送信します。",
     openAiImageTools:

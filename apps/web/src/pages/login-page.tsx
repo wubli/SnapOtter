@@ -2,7 +2,7 @@ import type { TranslationKeys } from "@snapotter/shared";
 import { KeyRound } from "lucide-react";
 import QRCodeStyling from "qr-code-styling";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { useTranslation } from "@/contexts/i18n-context";
 import { useAuth } from "@/hooks/use-auth";
 import { useTimeouts } from "@/hooks/use-timeouts";
@@ -996,6 +996,14 @@ export function LoginPage() {
                 </>
               )}
             </>
+          )}
+          {!authLoading && aiProvider === "openai" && (
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              {t.auth.remoteProcessingNotice}{" "}
+              <Link to="/privacy" className="underline underline-offset-2">
+                {t.common.privacyPolicy}
+              </Link>
+            </p>
           )}
           <div className="pt-2">
             <LanguageSelector />

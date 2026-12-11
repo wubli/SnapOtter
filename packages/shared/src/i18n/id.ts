@@ -5704,6 +5704,24 @@ export const id: TranslationKeys = {
         "Berapa lama menyimpan entri log audit. 0 = simpan selamanya. Default: selamanya.",
     },
     aiProvider: {
+      openRouterPreset: "Gunakan preset OpenRouter Images",
+      sharedEndpointHint:
+        "URL dasar juga digunakan untuk OCR dan transkripsi. Pastikan penyedia mendukung model dan endpoint keduanya.",
+      keyRequired:
+        "Pilih kunci yang terpasang untuk penyedia ini sebelum memuat daftar model atau menyimpan pengaturan.",
+      selectKey: "Pilih kunci",
+      imageFormat: "Format permintaan gambar",
+      jsonLimits:
+        "OpenRouter JSON tidak mendukung penyuntingan dengan masker atau alat yang memerlukan hasil transparan.",
+      jsonQuality: "OpenRouter JSON tidak menggunakan pengaturan kualitas ini.",
+      endpoints: "Jalur endpoint",
+      imagePath: "Penyuntingan gambar",
+      imageModelsPath: "Daftar model gambar",
+      modelsPath: "Daftar model umum",
+      visionPath: "Pengenalan gambar (OCR)",
+      transcriptionPath: "Transkripsi audio",
+      imageModels: "Model gambar",
+      refreshImageModels: "Muat ulang model gambar",
       heading: "Penyedia AI",
       description:
         "Konfigurasikan endpoint jarak jauh yang kompatibel dengan OpenAI, kunci API, model, Cloud OCR, dan alat gambar generatif.",
@@ -5723,6 +5741,7 @@ export const id: TranslationKeys = {
       modelsLoadFailed:
         "Tidak dapat memuat daftar model dari penyedia. Endpoint mungkin tidak mendukung daftar model; Anda tetap dapat memasukkan ID model secara manual.",
       customModelOption: "ID model kustom",
+      transcriptionCatalogHint: "Masukkan ID dari daftar model transkripsi OpenRouter.",
       transcriptionModelLabel: "Model Transkripsi",
       visionModelLabel: "Model Visi (Cloud OCR)",
       imageModelLabel: "Model Gambar",
@@ -5793,7 +5812,7 @@ export const id: TranslationKeys = {
       heading: "Tentang",
       appName: "SnapOtter",
       appDescription:
-        "Toolkit file open-source dengan 200+ alat. Konversi, kompres, edit, transkripsi, OCR, dan otomatisasi alur kerja gambar, video, audio, PDF, dan dokumen di server Anda sendiri, tanpa mengirim data ke cloud.",
+        "Toolkit file open-source dengan 200+ alat. Konversi, kompres, edit, transkripsi, OCR, dan otomatisasi alur kerja gambar, video, audio, PDF, dan dokumen di server Anda sendiri.",
       versionLabel: "Versi:",
       linksHeading: "Tautan",
       githubLink: "Repositori GitHub",
@@ -5871,6 +5890,8 @@ export const id: TranslationKeys = {
     passwordManagedByProvider: "Perubahan kata sandi dikelola oleh penyedia identitas Anda.",
     enterUsername: "Masukkan nama pengguna",
     enterPassword: "Masukkan kata sandi Anda",
+    remoteProcessingNotice:
+      "Transkripsi mengirim audio ke penyedia AI yang dikonfigurasi. Jika diaktifkan, penyuntingan gambar AI mengirim gambar dan OCR cloud mengirim gambar atau halaman PDF ke penyedia tersebut.",
     heroTitle: "File Anda. Milik Anda.",
     heroSubtitle: "Semua alat yang Anda butuhkan.",
     rotatingPhrases: [
@@ -6630,7 +6651,7 @@ export const id: TranslationKeys = {
   },
   privacyPolicy: {
     openAiTranscription:
-      "Transkripsi Audio dan Subtitle Otomatis mengirim audio ke OpenAI untuk ditranskripsikan.",
+      "Transkripsi Audio dan Subtitle Otomatis mengirim audio ke penyedia AI yang dikonfigurasi untuk ditranskripsikan.",
     openAiCloudOcr:
       "Cloud OCR mengirim gambar dan halaman PDF ke penyedia AI yang dikonfigurasi untuk pengenalan teks.",
     openAiImageTools:

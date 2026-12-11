@@ -5,12 +5,7 @@ import type { TranscriptionResult } from "@snapotter/ai";
 import { runFfmpeg } from "@snapotter/media-engine";
 import { z } from "zod";
 import type { ToolProcessCtx } from "../routes/tool-factory.js";
-import {
-  AiProviderError,
-  aiProviderFetch,
-  getAiProviderConfig,
-  resolveSelectedAiKey,
-} from "./ai-provider-config.js";
+import { AiProviderError, captureAiProvider } from "./ai-provider-config.js";
 import {
   findTranscriptionClips,
   makeTranscriptionWav,
@@ -30,12 +25,12 @@ async function transcribeChunk(
   file: Blob,
   filename: string,
   language: string,
-  model: string,
+  provider: ReturnType<typeof captureAiProvider>,
   jobSignal: AbortSignal,
 ) {
   const form = new FormData();
   form.set("file", file, filename);
-  form.set("model", model);
+  form.set("model", provider.config.transcriptionModel);
   form.set("response_format", "json");
   if (language !== "auto") form.set("languages[]", language);
   if (file.size > uploadLimitBytes) {
@@ -44,7 +39,7 @@ async function transcribeChunk(
 
   let response: Response;
   try {
-    response = await aiProviderFetch("audio/transcriptions", {
+    response = await provider.fetch(provider.config.transcriptionPath, {
       body: form,
       signal: jobSignal,
       timeoutMs: requestTimeoutMs,
@@ -85,9 +80,8 @@ export async function transcribeWithOpenAi(
   if (process.env.AI_PROVIDER !== "openai") {
     throw new Error("OpenAI transcription is disabled");
   }
-  const config = getAiProviderConfig();
-  if (!resolveSelectedAiKey(config)) throw new Error("OpenAI transcription is missing its API key");
-  const model = config.transcriptionModel;
+  const provider = captureAiProvider();
+  if (!provider.hasKey) throw new Error("OpenAI transcription is missing its API key");
   ctx.signal.throwIfAborted();
 
   const chunkDir = join(ctx.scratchDir, "openai-audio");
@@ -178,7 +172,7 @@ export async function transcribeWithOpenAi(
   }
 
   async function transcribe(file: Blob, filename: string): Promise<string> {
-    const result = await transcribeChunk(file, filename, language, model, ctx.signal);
+    const result = await transcribeChunk(file, filename, language, provider, ctx.signal);
     const text = result.text.trim();
     if (text) {
       transcripts.push(text);

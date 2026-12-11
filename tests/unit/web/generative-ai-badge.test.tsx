@@ -108,7 +108,7 @@ describe("Generative AI badge and notice on ToolPage", () => {
   });
 });
 
-describe("PrivacyPolicyPage OpenAI disclosures", () => {
+describe("PrivacyPolicyPage remote provider disclosures", () => {
   it("discloses Cloud OCR and opted-in image tools when enabled", async () => {
     vi.stubGlobal(
       "fetch",
@@ -129,6 +129,10 @@ describe("PrivacyPolicyPage OpenAI disclosures", () => {
     );
 
     expect(await screen.findByText(en.privacyPolicy.openAiTranscription)).toBeInTheDocument();
+    expect(screen.queryByText(/send audio to OpenAI/i)).not.toBeInTheDocument();
+    expect(screen.getByText(en.privacyPolicy.openAiTranscription)).toHaveTextContent(
+      /configured AI provider/,
+    );
     expect(screen.getByText(en.privacyPolicy.openAiCloudOcr)).toBeInTheDocument();
     expect(screen.getByText(en.privacyPolicy.openAiImageTools)).toBeInTheDocument();
   });

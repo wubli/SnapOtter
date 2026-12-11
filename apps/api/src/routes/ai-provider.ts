@@ -15,8 +15,10 @@ import { z } from "zod";
 import { env } from "../config.js";
 import {
   AI_CONFIG_DEFAULTS,
+  AI_IMAGE_FORMATS,
   AiProviderError,
   aiConfigUpdateSchema,
+  aiProviderPathSchema,
   getAiProviderConfig,
   listAiKeyNames,
   listProviderModels,
@@ -33,6 +35,10 @@ const modelsRequestSchema = z
   .object({
     baseUrl: z.string().max(500).optional(),
     keyName: z.string().max(32).optional(),
+    kind: z.enum(["general", "image"]).optional(),
+    modelsPath: aiProviderPathSchema.optional(),
+    imageModelsPath: aiProviderPathSchema.optional(),
+    imageFormat: z.enum(AI_IMAGE_FORMATS).optional(),
   })
   .strict();
 
@@ -79,7 +85,14 @@ export async function aiProviderRoutes(app: FastifyInstance): Promise<void> {
       });
     }
     const before = getAiProviderConfig();
-    const saved = await saveAiProviderConfig(parsed.data);
+    const next = { ...before, ...parsed.data };
+    if (next.imageFormat === "openrouter-json" && !next.keyName) {
+      return reply.status(400).send({
+        error: "Select a mounted key for OpenRouter JSON",
+        code: "VALIDATION_ERROR",
+      });
+    }
+    const saved = await saveAiProviderConfig(next);
     await auditFromRequest(request)("SETTINGS_UPDATED", {
       keys: ["aiProvider"],
       changed: Object.keys(saved).filter(
@@ -117,9 +130,11 @@ export async function aiProviderRoutes(app: FastifyInstance): Promise<void> {
         code: "VALIDATION_ERROR",
       });
     }
+    const imageFormat = parsed.data.imageFormat ?? config.imageFormat;
     const key = resolveSelectedAiKey({
       ...config,
       keyName: parsed.data.keyName ?? config.keyName,
+      imageFormat,
     });
     if (!key || (parsed.data.keyName && key.name !== parsed.data.keyName)) {
       return reply.status(400).send({
@@ -128,7 +143,14 @@ export async function aiProviderRoutes(app: FastifyInstance): Promise<void> {
       });
     }
     try {
-      return { models: await listProviderModels({ baseUrl, key: key.key }) };
+      const options =
+        parsed.data.kind === "image"
+          ? {
+              path: parsed.data.imageModelsPath ?? config.imageModelsPath,
+              imageFormat,
+            }
+          : { path: parsed.data.modelsPath ?? config.modelsPath };
+      return { models: await listProviderModels({ baseUrl, key: key.key }, options) };
     } catch (err) {
       if (err instanceof AiProviderError) {
         return reply.status(502).send({ error: err.message, code: "AI_PROVIDER_ERROR" });

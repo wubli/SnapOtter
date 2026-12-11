@@ -5716,6 +5716,24 @@ export const ptBR: TranslationKeys = {
         "Por quanto tempo manter registros de auditoria. 0 = manter para sempre. Padrão: para sempre.",
     },
     aiProvider: {
+      openRouterPreset: "Usar predefinição do OpenRouter Images",
+      sharedEndpointHint:
+        "A URL base também se aplica ao OCR e à transcrição. Confira se o provedor oferece suporte aos modelos e endpoints usados.",
+      keyRequired:
+        "Selecione uma chave montada para este provedor antes de listar os modelos ou salvar.",
+      selectKey: "Selecionar chave",
+      imageFormat: "Formato da solicitação de imagem",
+      jsonLimits:
+        "O OpenRouter JSON não oferece suporte a edições com máscara nem a ferramentas que exigem saída transparente.",
+      jsonQuality: "O OpenRouter JSON não usa esta configuração de qualidade.",
+      endpoints: "Caminhos dos endpoints",
+      imagePath: "Edição de imagens",
+      imageModelsPath: "Lista de modelos de imagem",
+      modelsPath: "Lista geral de modelos",
+      visionPath: "Visão (OCR)",
+      transcriptionPath: "Transcrição de áudio",
+      imageModels: "Modelos de imagem",
+      refreshImageModels: "Atualizar modelos de imagem",
       heading: "Provedor de IA",
       description:
         "Configure o endpoint remoto compatível com OpenAI, a chave de API, os modelos, o Cloud OCR e as ferramentas de imagem generativa.",
@@ -5735,6 +5753,7 @@ export const ptBR: TranslationKeys = {
       modelsLoadFailed:
         "Não foi possível listar os modelos do provedor. O endpoint pode não suportar listagem de modelos; você ainda pode inserir os IDs manualmente.",
       customModelOption: "ID de modelo personalizado",
+      transcriptionCatalogHint: "Insira um ID da lista de modelos de transcrição do OpenRouter.",
       transcriptionModelLabel: "Modelo de transcrição",
       visionModelLabel: "Modelo de visão (Cloud OCR)",
       imageModelLabel: "Modelo de imagem",
@@ -5807,7 +5826,7 @@ export const ptBR: TranslationKeys = {
       heading: "Sobre",
       appName: "SnapOtter",
       appDescription:
-        "Kit de ferramentas de arquivos de código aberto, auto-hospedado, com 200+ ferramentas. Converta, comprima, edite, transcreva, aplique OCR e automatize fluxos de trabalho de imagem, vídeo, áudio, PDF e documentos no seu próprio servidor, sem enviar dados para a nuvem.",
+        "Kit de ferramentas de arquivos de código aberto, auto-hospedado, com 200+ ferramentas. Converta, comprima, edite, transcreva, aplique OCR e automatize fluxos de trabalho de imagem, vídeo, áudio, PDF e documentos no seu próprio servidor.",
       versionLabel: "Versão:",
       linksHeading: "Links",
       githubLink: "Repositório no GitHub",
@@ -5887,6 +5906,8 @@ export const ptBR: TranslationKeys = {
       "Alterações de senha são gerenciadas pelo seu provedor de identidade.",
     enterUsername: "Digite seu nome de usuário",
     enterPassword: "Digite sua senha",
+    remoteProcessingNotice:
+      "A transcrição envia o áudio ao provedor de IA configurado. Quando habilitadas, a edição de imagens com IA envia imagens e a função de OCR na nuvem envia imagens ou páginas de PDF ao mesmo provedor.",
     heroTitle: "Seus arquivos. Ficam com você.",
     heroSubtitle: "Todas as ferramentas que você precisa.",
     rotatingPhrases: [
@@ -6655,7 +6676,7 @@ export const ptBR: TranslationKeys = {
   },
   privacyPolicy: {
     openAiTranscription:
-      "Transcrever áudio e Legendas automáticas enviam o áudio à OpenAI para transcrição.",
+      "Transcrever áudio e Legendas automáticas enviam o áudio ao provedor de IA configurado para transcrição.",
     openAiCloudOcr:
       "O Cloud OCR envia imagens e páginas PDF ao provedor de IA configurado para reconhecimento de texto.",
     openAiImageTools:

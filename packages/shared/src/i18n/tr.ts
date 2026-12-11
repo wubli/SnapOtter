@@ -5711,6 +5711,24 @@ export const tr: TranslationKeys = {
         "Denetim günlüğü kayıtlarının saklanma süresi. 0 = süresiz. Varsayılan: süresiz.",
     },
     aiProvider: {
+      openRouterPreset: "OpenRouter Images ön ayarını kullan",
+      sharedEndpointHint:
+        "Temel URL, OCR ve ses dökümü için de kullanılır. Sağlayıcının ilgili modelleri ve uç noktaları desteklediğinden emin olun.",
+      keyRequired:
+        "Modelleri listelemeden veya ayarları kaydetmeden önce bu sağlayıcı için bağlı bir anahtar seçin.",
+      selectKey: "Anahtar seçin",
+      imageFormat: "Görüntü isteği biçimi",
+      jsonLimits:
+        "OpenRouter JSON, maskeyle düzenlemeyi veya saydam çıktı gerektiren araçları desteklemez.",
+      jsonQuality: "OpenRouter JSON bu kalite ayarını kullanmaz.",
+      endpoints: "Uç nokta yolları",
+      imagePath: "Görüntü düzenleme",
+      imageModelsPath: "Görüntü modeli listesi",
+      modelsPath: "Genel model listesi",
+      visionPath: "Görsel tanıma (OCR)",
+      transcriptionPath: "Ses dökümü",
+      imageModels: "Görüntü modelleri",
+      refreshImageModels: "Görüntü modellerini yenile",
       heading: "YZ Sağlayıcısı",
       description:
         "Uzak OpenAI uyumlu uç noktayı, API anahtarını, modelleri, Cloud OCR'ı ve üretken görüntü araçlarını yapılandırın.",
@@ -5730,6 +5748,7 @@ export const tr: TranslationKeys = {
       modelsLoadFailed:
         "Sağlayıcıdan modeller listelenemedi. Uç nokta model listelemeyi desteklemiyor olabilir; model kimliklerini yine de elle girebilirsiniz.",
       customModelOption: "Özel model kimliği",
+      transcriptionCatalogHint: "OpenRouter ses dökümü modelleri listesinden bir kimlik girin.",
       transcriptionModelLabel: "Transkripsiyon Modeli",
       visionModelLabel: "Görüş Modeli (Cloud OCR)",
       imageModelLabel: "Görüntü Modeli",
@@ -5800,7 +5819,7 @@ export const tr: TranslationKeys = {
       heading: "Hakkında",
       appName: "SnapOtter",
       appDescription:
-        "200+ araçlı, açık kaynaklı bir dosya araç seti. Görüntü, video, ses, PDF ve belge iş akışlarını kendi sunucunuzda dönüştürün, sıkıştırın, düzenleyin, transkripsiyon ve OCR yapın, otomatikleştirin; buluta veri göndermeden.",
+        "200+ araçlı, açık kaynaklı bir dosya araç seti. Görüntü, video, ses, PDF ve belge iş akışlarını kendi sunucunuzda dönüştürün, sıkıştırın, düzenleyin, transkripsiyon ve OCR yapın, otomatikleştirin.",
       versionLabel: "Sürüm:",
       linksHeading: "Bağlantılar",
       githubLink: "GitHub Deposu",
@@ -5878,6 +5897,8 @@ export const tr: TranslationKeys = {
       "Parola değişiklikleri kimlik sağlayıcınız tarafından yönetilmektedir.",
     enterUsername: "Kullanıcı adını girin",
     enterPassword: "Parolanızı girin",
+    remoteProcessingNotice:
+      "Ses dökümü için ses, yapılandırılmış YZ sağlayıcısına gönderilir. Etkinleştirildiğinde YZ ile görüntü düzenleme görüntüleri, bulut OCR ise görüntüleri veya PDF sayfalarını aynı sağlayıcıya gönderir.",
     heroTitle: "Dosyalarınız. Sizde kalır.",
     heroSubtitle: "İhtiyacınız olan her araç.",
     rotatingPhrases: [
@@ -6637,7 +6658,7 @@ export const tr: TranslationKeys = {
   },
   privacyPolicy: {
     openAiTranscription:
-      "Ses Yazıya Dökme ve Otomatik Altyazı araçları, sesi yazıya dökülmesi için OpenAI’a gönderir.",
+      "Ses Yazıya Dökme ve Otomatik Altyazı araçları, sesi yazıya dökülmesi için yapılandırılmış YZ sağlayıcısına gönderir.",
     openAiCloudOcr:
       "Cloud OCR, metin tanıma için görüntüleri ve PDF sayfalarını yapılandırılmış YZ sağlayıcısına gönderir.",
     openAiImageTools:

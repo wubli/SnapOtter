@@ -5718,6 +5718,24 @@ export const pl: TranslationKeys = {
         "Jak długo przechowywać wpisy dziennika audytu. 0 = zachowaj na zawsze. Domyślnie: na zawsze.",
     },
     aiProvider: {
+      openRouterPreset: "Użyj ustawień OpenRouter Images",
+      sharedEndpointHint:
+        "Bazowy URL dotyczy także OCR i transkrypcji. Sprawdź, czy dostawca obsługuje ich modele i punkty końcowe.",
+      keyRequired:
+        "Przed pobraniem listy modeli lub zapisaniem ustawień wybierz zamontowany klucz tego dostawcy.",
+      selectKey: "Wybierz klucz",
+      imageFormat: "Format żądania obrazu",
+      jsonLimits:
+        "OpenRouter JSON nie obsługuje edycji z maską ani narzędzi wymagających przezroczystego wyniku.",
+      jsonQuality: "OpenRouter JSON nie korzysta z tego ustawienia jakości.",
+      endpoints: "Ścieżki punktów końcowych",
+      imagePath: "Edycja obrazu",
+      imageModelsPath: "Lista modeli obrazu",
+      modelsPath: "Ogólna lista modeli",
+      visionPath: "Rozpoznawanie obrazu (OCR)",
+      transcriptionPath: "Transkrypcja dźwięku",
+      imageModels: "Modele obrazu",
+      refreshImageModels: "Odśwież modele obrazu",
       heading: "Dostawca AI",
       description:
         "Skonfiguruj zdalny punkt końcowy zgodny z OpenAI, klucz API, modele, Cloud OCR oraz generatywne narzędzia graficzne.",
@@ -5737,6 +5755,7 @@ export const pl: TranslationKeys = {
       modelsLoadFailed:
         "Nie udało się pobrać listy modeli od dostawcy. Punkt końcowy może nie obsługiwać listowania modeli; nadal możesz wpisać identyfikatory ręcznie.",
       customModelOption: "Własny identyfikator modelu",
+      transcriptionCatalogHint: "Wpisz identyfikator z listy modeli transkrypcji OpenRouter.",
       transcriptionModelLabel: "Model transkrypcji",
       visionModelLabel: "Model wizyjny (Cloud OCR)",
       imageModelLabel: "Model obrazów",
@@ -5807,7 +5826,7 @@ export const pl: TranslationKeys = {
       heading: "Informacje",
       appName: "SnapOtter",
       appDescription:
-        "Samodzielnie hostowany, open-source'owy zestaw narzędzi do plików z 200+ narzędzi. Konwertuj, kompresuj, edytuj, transkrybuj, OCR i automatyzuj procesy obrazów, wideo, audio, PDF i dokumentów na własnym serwerze, bez wysyłania danych do chmury.",
+        "Samodzielnie hostowany, open-source'owy zestaw narzędzi do plików z 200+ narzędzi. Konwertuj, kompresuj, edytuj, transkrybuj, OCR i automatyzuj procesy obrazów, wideo, audio, PDF i dokumentów na własnym serwerze.",
       versionLabel: "Wersja:",
       linksHeading: "Odnośniki",
       githubLink: "Repozytorium GitHub",
@@ -5887,6 +5906,8 @@ export const pl: TranslationKeys = {
     passwordManagedByProvider: "Zarządzanie hasłem odbywa się przez dostawcę tożsamości.",
     enterUsername: "Wprowadź nazwę użytkownika",
     enterPassword: "Wprowadź hasło",
+    remoteProcessingNotice:
+      "Transkrypcja wysyła dźwięk do skonfigurowanego dostawcy AI. Jeśli te funkcje są włączone, edycja obrazów za pomocą AI wysyła do niego obrazy, a OCR w chmurze – obrazy lub strony PDF.",
     heroTitle: "Twoje pliki. Zostają Twoje.",
     heroSubtitle: "Wszystkie narzędzia, jakich potrzebujesz.",
     rotatingPhrases: [
@@ -6657,7 +6678,7 @@ export const pl: TranslationKeys = {
   },
   privacyPolicy: {
     openAiTranscription:
-      "Transkrypcja audio i automatyczne napisy wysyłają dźwięk do OpenAI w celu transkrypcji.",
+      "Transkrypcja audio i automatyczne napisy wysyłają dźwięk do skonfigurowanego dostawcy AI w celu transkrypcji.",
     openAiCloudOcr:
       "Cloud OCR wysyła obrazy i strony PDF do skonfigurowanego dostawcy AI w celu rozpoznawania tekstu.",
     openAiImageTools:
