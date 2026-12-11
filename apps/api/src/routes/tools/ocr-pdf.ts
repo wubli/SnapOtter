@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { extractPdfText, getOcrRuntimeCapability } from "@snapotter/ai";
+import { extractPdfText, getOcrRuntimeCapability, SEARCHABLE_PDF_FAST_ONLY } from "@snapotter/ai";
 import {
   getOptionalBundleForTool,
   isToolInputError,
   TOOL_OPTIONAL_BUNDLE_MAP,
+  ToolInputError,
 } from "@snapotter/shared";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -18,6 +20,7 @@ import {
   parseSaveModeField,
   type ToolJobData,
 } from "../../jobs/types.js";
+import { NO_TEXT_DETECTED_PDF_WARNING } from "../../lib/empty-result-warnings.js";
 import { reportEngineUnavailable } from "../../lib/engine-unavailable.js";
 import { formatZodErrors, stripInternalPaths } from "../../lib/errors.js";
 import { trackClientDisconnect } from "../../lib/ingress-disconnect.js";
@@ -36,6 +39,8 @@ import {
   resolveOcrEncodedInputLimit,
 } from "../../lib/ocr-limits.js";
 import { assertOcrPdfPageSelection } from "../../lib/ocr-pdf-ingress.js";
+import { ocrQueueUnavailable } from "../../lib/ocr-queue.js";
+import { assembleSearchablePdf } from "../../lib/ocr-searchable-pdf.js";
 import { extractCloudPdfText } from "../../lib/openai-ocr.js";
 import { withRouteScratch } from "../../lib/route-scratch.js";
 import { hasPersistedJobRow, settleUnenqueuedAlias } from "../../lib/upload-cleanup.js";
@@ -51,6 +56,8 @@ const settingsSchema = z.object({
   language: z.enum(["auto", "en", "de", "fr", "es", "zh", "ja", "ko", "ar"]).default("auto"),
   pages: z.string().max(100).default("all"),
   enhance: z.boolean().optional(),
+  // "pdf" returns the pages with an invisible text layer instead of a transcript.
+  outputFormat: z.enum(["text", "pdf"]).default("text"),
   // Backward compat with the image OCR contract.
   engine: z.enum(["tesseract", "paddleocr"]).optional(),
 });
@@ -59,14 +66,19 @@ const settingsSchema = z.object({
 registerAiPathJobHandler("ocr-pdf", async (input, data, ctx) => {
   const settings = settingsSchema.parse(data.settings);
   const quality = resolveOcrWorkerQuality(settings);
+  const wantsPdf = settings.outputFormat === "pdf";
 
+  // Batch or pipeline jobs can reach the worker without the direct route guard.
+  // Only Fast supports building a text layer; Accurate and Cloud return text.
+  if (wantsPdf && quality !== "fast") {
+    throw new ToolInputError(SEARCHABLE_PDF_FAST_ONLY, { code: "FEATURE_INCOMPATIBLE" });
+  }
   if (quality !== "fast" && quality !== "cloud") {
     const capability = getOcrRuntimeCapability();
     if (!capability.available || !capability.qualities.includes(quality)) {
       throw ocrRuntimeUnavailable(quality, capability);
     }
   }
-
   ctx.report(5, "Preparing PDF");
   ctx.signal.throwIfAborted();
   await validatePdfPath(input.path, {
@@ -75,7 +87,7 @@ registerAiPathJobHandler("ocr-pdf", async (input, data, ctx) => {
     log: ctx.log,
   });
 
-  ctx.report(10, "Extracting text from PDF");
+  ctx.report(10, wantsPdf ? "Extracting text and building page PDFs" : "Extracting text from PDF");
 
   const base = data.filename.replace(/\.[^.]+$/, "");
   const outName = `${base}_ocr.txt`;
@@ -108,6 +120,7 @@ registerAiPathJobHandler("ocr-pdf", async (input, data, ctx) => {
         warnings: result.warnings,
         runtimeVersion: result.runtimeVersion,
         modelVersion: result.modelVersion,
+        outputFormat: settings.outputFormat,
       },
     };
   }
@@ -120,28 +133,49 @@ registerAiPathJobHandler("ocr-pdf", async (input, data, ctx) => {
       pages: settings.pages,
       enhance: settings.enhance ?? quality === "best",
       maxPages: env.MAX_OCR_PDF_PAGES,
+      outputFormat: settings.outputFormat,
+      pdfOutputDir: wantsPdf ? ctx.scratchDir : undefined,
       signal: ctx.signal,
       onTimeBudget: ctx.extendDeadline,
     },
     (percent, stage) => ctx.report(percent, stage),
   );
 
+  const resultPayload = {
+    pages: result.pages,
+    engine: result.engine,
+    requestedQuality: result.requestedQuality,
+    actualQuality: result.actualQuality,
+    device: result.device,
+    provider: result.provider,
+    degraded: result.degraded,
+    warnings: result.warnings,
+    runtimeVersion: result.runtimeVersion,
+    modelVersion: result.modelVersion,
+    outputFormat: settings.outputFormat,
+    // A PDF with no text layer is valid input for OCR; say so instead of
+    // returning an empty transcript that looks like a failure (#4705).
+    ...(result.text.trim() === "" && { warning: NO_TEXT_DETECTED_PDF_WARNING }),
+  };
+
+  if (!wantsPdf) {
+    return {
+      buffer: Buffer.from(result.text, "utf-8"),
+      filename: outName,
+      contentType: "text/plain",
+      resultPayload,
+    };
+  }
+
+  ctx.report(96, "Building searchable PDF");
+  ctx.signal.throwIfAborted();
+  const pdfPath = join(ctx.scratchDir, "ocr-searchable.pdf");
+  await assembleSearchablePdf(result.pdfPages ?? [], pdfPath, { signal: ctx.signal });
   return {
-    buffer: Buffer.from(result.text, "utf-8"),
-    filename: outName,
-    contentType: "text/plain",
-    resultPayload: {
-      pages: result.pages,
-      engine: result.engine,
-      requestedQuality: result.requestedQuality,
-      actualQuality: result.actualQuality,
-      device: result.device,
-      provider: result.provider,
-      degraded: result.degraded,
-      warnings: result.warnings,
-      runtimeVersion: result.runtimeVersion,
-      modelVersion: result.modelVersion,
-    },
+    buffer: await readFile(pdfPath),
+    filename: `${base}_ocr.pdf`,
+    contentType: "application/pdf",
+    resultPayload,
   };
 });
 
@@ -282,6 +316,17 @@ export function registerOcrPdf(app: FastifyInstance) {
       settings = ocrResolution.settings as z.infer<typeof settingsSchema>;
       const quality = settings.quality as OcrIngressQuality;
 
+      // The searchable-PDF renderer is the bundled Tesseract tier; Accurate
+      // and Cloud return only text, and silently downgrading ignores the
+      // requested tier (#1044).
+      if (settings.outputFormat === "pdf" && quality !== "fast") {
+        await discardUpload(uploadedInputKey);
+        return reply.status(400).send({
+          error: SEARCHABLE_PDF_FAST_ONLY,
+          code: "FEATURE_INCOMPATIBLE",
+        });
+      }
+
       try {
         await withRouteScratch("ocr-pdf-validation", async (validationScratch) => {
           const validationPath = join(validationScratch, "input.pdf");
@@ -388,10 +433,7 @@ export function registerOcrPdf(app: FastifyInstance) {
           throw err;
         }
         request.log.error({ err, toolId, jobId }, "Failed to enqueue PDF OCR");
-        return reply.status(503).send({
-          error: "Failed to queue PDF OCR",
-          details: stripInternalPaths(err instanceof Error ? err.message : String(err)),
-        });
+        throw ocrQueueUnavailable("PDF OCR", err);
       }
 
       if (await disconnect.armCancelAfterEnqueue(jobId, request.log)) {

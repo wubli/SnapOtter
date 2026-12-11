@@ -18,7 +18,7 @@ interface ToolPaletteProps {
 }
 
 export function ToolPalette({ onAddStep, className }: ToolPaletteProps) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const [search, setSearch] = useState("");
   const disabledTools = useSettingsStore((s) => s.disabledTools);
   const deploymentDisabledTools = useSettingsStore((s) => s.deploymentDisabledTools);
@@ -47,7 +47,7 @@ export function ToolPalette({ onAddStep, className }: ToolPaletteProps) {
     });
   }, [disabledTools, deploymentDisabledTools, experimentalEnabled, pipelineToolIds]);
 
-  const availableTools = useFuseSearch(preFiltered, search);
+  const availableTools = useFuseSearch(preFiltered, search, locale, t);
 
   const groupedTools = useMemo(() => {
     const groups: Record<string, typeof availableTools> = {};

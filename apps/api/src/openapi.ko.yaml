@@ -103,6 +103,16 @@ components:
             $ref: '#/components/schemas/Error'
           example:
             error: File exceeds the 100 MB upload limit
+    ServiceUnavailable:
+      description: 서버가 업로드나 결과를 저장할 수 없거나 필요한 엔진을 실행할 수 없습니다. `code`이 어느 경우인지 알려 줍니다. 저장소 오류는 `workspace-cap`(업로드가 남은 작업 공간 저장소에 들어가지 않음, `MAX_WORKSPACE_SIZE_GB`), `disk-free-floor`(디스크 여유 공간이 하한 미만), `storage-full`, `storage-not-writable`, `storage-write-failed`, `storage-unavailable`(로컬 파일 시스템이나 S3 서비스에 연결할 수 없음) 중 하나입니다. `ENGINE_UNAVAILABLE`은 디코더, ffprobe 또는 qpdf가 실행되지 못했음을 뜻합니다. 잠시 후 다시 시도하세요. 저장소 오류는 공간이 확보되거나 저장소 서비스가 복구되면 사라지고, `ENGINE_UNAVAILABLE`는 관리자가 엔진을 수리하거나 다시 설치하면 사라집니다.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: The server's storage is full.
+            code: storage-full
+            requestId: req-42
     PdfBatchArchive:
       description: 업로드 순서대로 입력마다 페이지 이미지 ZIP을 하나씩 담은 ZIP 아카이브.
       headers:
@@ -324,11 +334,95 @@ components:
               type: integer
             pending:
               type: integer
+            delayed:
+              type: integer
+        requestsInFlight:
+          type: integer
+        pools:
+          type: object
+          additionalProperties:
+            type: object
+            properties:
+              active:
+                type: integer
+              waiting:
+                type: integer
+              failed:
+                type: integer
+              oldestWaitingMs:
+                type: integer
+                nullable: true
+        libraryStorage:
+          type: string
+        lastBackup:
+          type: string
+          nullable: true
         ai:
           type: object
           properties:
             gpu:
               type: boolean
+            dispatcher:
+              type: object
+              properties:
+                running:
+                  type: boolean
+                ready:
+                  type: boolean
+                failed:
+                  type: boolean
+                gpu:
+                  type: boolean
+                pid:
+                  type: integer
+                  nullable: true
+                consecutiveCrashes:
+                  type: integer
+                consecutiveScriptFailures:
+                  type: integer
+                lastRecycleReason:
+                  type: string
+                  enum:
+                    - cuda_error
+                    - consecutive_failures
+                    - max_requests
+                  nullable: true
+        media:
+          type: object
+          properties:
+            requested:
+              type: string
+              nullable: true
+            recognized:
+              type: boolean
+            active:
+              type: array
+              items:
+                type: string
+            missing:
+              type: array
+              items:
+                type: string
+            unusable:
+              type: array
+              items:
+                type: string
+            unmapped:
+              type: array
+              items:
+                type: string
+            probeError:
+              type: string
+              nullable: true
+        enterprise:
+          type: object
+          properties:
+            active:
+              type: boolean
+            org:
+              type: string
+            plan:
+              type: string
 security:
   - bearerAuth: []
 paths:
@@ -384,9 +478,11 @@ paths:
                     옵션이 담긴 JSON 문자열:
                     - `width` (숫자, 선택) - 목표 너비(픽셀)
                     - `height` (숫자, 선택) - 목표 높이(픽셀)
-                    - `fit` (문자열, 기본값 "contain") - 다음 중 하나: contain, cover, fill, inside, outside
+                    - `fit` (문자열, 기본값 "contain", 프리셋 사용 시 "cover") - 다음 중 하나: contain, cover, fill, inside, outside
                     - `withoutEnlargement` (불리언, 기본값 false) - 확대 방지
                     - `percentage` (숫자, 선택) - 고정 크기 대신 백분율로 비율 조정
+                    - `preset` (문자열, 선택) - 플랫폼 캔버스. 다음 중 하나: instagram-post-square, instagram-story, instagram-portrait-post, instagram-landscape-post, instagram-profile, x-post-image, x-header, x-profile, facebook-post-image, facebook-cover, facebook-profile, facebook-event-cover, youtube-thumbnail, youtube-channel-banner, youtube-profile, linkedin-post-image, linkedin-banner, linkedin-profile, tiktok-video-cover, tiktok-profile, whatsapp-profile, pinterest-pin, threads-post-image. 너비와 높이를 설정하며 기본 fit은 cover입니다
+                    - `background` (문자열, 선택) - `fit: "contain"`의 6자리 16진수 패딩 색상(예: #ffffff)
             example:
               file: photo.png
               settings: '{}'
@@ -418,6 +514,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/content-aware-resize:
     post:
       operationId: contentAwareResize
@@ -504,6 +602,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/crop:
     post:
       operationId: cropImage
@@ -566,6 +666,70 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/tools/image/document-scanner:
+    post:
+      operationId: scanDocument
+      tags:
+        - Image
+      summary: 문서 스캔
+      description: 휴대폰 사진에서 페이지 가장자리를 감지하고 원근을 보정해 평평한 직사각형 스캔을 반환합니다.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: 처리할 이미지 파일
+                settings:
+                  type: string
+                  description: |
+                    옵션이 포함된 JSON 문자열:
+                    - `corners` (배열, 선택 사항) - 프레임의 `{x, y}` 백분율로 나타낸 네 점이며 왼쪽 위, 오른쪽 위, 오른쪽 아래, 왼쪽 아래 순서입니다. 페이지 가장자리를 자동 감지하려면 생략하세요.
+                    - `mode` (문자열, 선택 사항) - color, grayscale, black-white 중 하나입니다. 기본값은 color입니다.
+                    - `maxDimension` (정수, 선택 사항) - 스캔의 가장 긴 변(픽셀)이며 400-6000입니다. 기본값은 2400입니다.
+            example:
+              file: photo.png
+              settings: '{}'
+      responses:
+        '200':
+          description: 처리된 이미지
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToolResponse'
+              example:
+                jobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                downloadUrl: /api/v1/download/abc123/output.png
+                originalSize: 1
+                processedSize: 1
+                previewUrl: example
+                savedFileId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+        '400':
+          description: 잘못된 입력
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 인증 필요
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedError'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/rotate:
     post:
       operationId: rotateImage
@@ -627,6 +791,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/convert:
     post:
       operationId: convertFormat
@@ -686,6 +852,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/compress:
     post:
       operationId: compressImage
@@ -714,9 +882,10 @@ paths:
                   type: string
                   description: |
                     옵션이 담긴 JSON 문자열:
-                    - `mode` (문자열, 기본값 "quality") - 다음 중 하나: quality, targetSize
-                    - `quality` (숫자 1-100, 선택) - 압축 품질 수준
-                    - `targetSizeKb` (숫자, 선택) - 목표 파일 크기(KB, 1 KB = 1000바이트). 응답에는 `targetKb`가 추가로 포함되며, 이미지를 맞추기 위해 축소해야 했다면 `resizedTo`({width, height})도 포함됩니다
+                    - `mode` (string, 기본값 "quality") - quality, targetSize, minSize 중 하나
+                    - `quality` (number 1-100, 선택) - 압축 품질 수준
+                    - `targetSizeKb` (number, 선택) - KB 단위의 목표 파일 크기(1 KB = 1000바이트). 이 경우 응답에 `targetKb`이 추가되고, 맞추기 위해 이미지를 축소한 경우에는 `resizedTo` ({width, height})도 추가됩니다
+                    - `minSizeKb` (number, mode가 "minSize"이면 필수) - KB 단위의 최소 파일 크기(1 KB = 1000바이트). 도구는 이미 최소 크기를 넘는 파일은 그대로 두고, 그다음 품질을 높이고, 그다음 크기 제한 안에서 확대하며, 마지막으로 JPEG에 주석 세그먼트를 덧붙여 채웁니다. 해당하는 경우 응답에 `minSizeAlreadyAbove`, `minSizeUpscaledTo` 또는 `minSizePadded`가 추가됩니다
             example:
               file: photo.png
               settings: '{}'
@@ -748,6 +917,77 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/tools/image/signature-for-forms:
+    post:
+      operationId: signatureForForms
+      tags:
+        - Image
+      summary: 양식용 서명
+      description: 서명을 잉크까지 잘라 정확한 픽셀 크기에 맞추고 파일을 크기 한도 아래로 유지합니다. 비어 있거나 잉크가 없는 스캔은 NO_SIGNATURE_INK로 거부됩니다.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: 처리할 서명 사진 또는 스캔
+                settings:
+                  type: string
+                  description: |-
+                    옵션이 담긴 JSON 문자열:
+                    - `width`(정수, 기본값 140)와 `height`(정수, 기본값 60) - 픽셀 단위의 정확한 출력 상자
+                    - `background`(문자열, 기본값 "white") - white, transparent 중 하나
+                    - `format`(문자열, 기본값 "png") - png, jpeg 중 하나. 투명 출력은 항상 PNG
+                    - `maxSizeKb`(숫자, 기본값 10) - KB 단위 바이트 한도(1 KB = 1000바이트)
+                    - `threshold`(정수 1-254, 기본값 180) - 회색조 잉크 임계값
+                    상자를 줄여야만 맞출 수 있는 한도는 TARGET_SIZE_UNREACHABLE로 실패합니다.
+            example:
+              file: signature.png
+              settings: '{}'
+      responses:
+        '200':
+          description: 처리된 서명
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToolResponse'
+              example:
+                jobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                downloadUrl: /api/v1/download/abc123/signature_signature.png
+                originalSize: 1
+                processedSize: 1
+                width: 140
+                height: 60
+                background: white
+                format: png
+                maxSizeKb: 10
+                byteSize: 1
+        '400':
+          description: 잘못된 입력
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 인증 필요
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedError'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/compress-image-to-20kb:
     post:
       operationId: compressImageTo20KbTool
@@ -821,6 +1061,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/compress-image-to-50kb:
     post:
       operationId: compressImageTo50KbTool
@@ -894,6 +1136,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/compress-image-to-100kb:
     post:
       operationId: compressImageTo100KbTool
@@ -967,6 +1211,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/compress-image-to-200kb:
     post:
       operationId: compressImageTo200KbTool
@@ -1040,6 +1286,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/compress-image-to-500kb:
     post:
       operationId: compressImageTo500KbTool
@@ -1113,6 +1361,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/strip-metadata:
     post:
       operationId: stripMetadata
@@ -1175,6 +1425,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/border:
     post:
       operationId: addBorder
@@ -1243,6 +1495,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/beautify:
     post:
       operationId: beautifyScreenshot
@@ -1329,6 +1583,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/adjust-colors:
     post:
       operationId: adjustColors
@@ -1399,6 +1655,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/sharpening:
     post:
       operationId: sharpenImage
@@ -1469,6 +1727,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/optimize-for-web:
     post:
       operationId: optimizeForWeb
@@ -1532,6 +1792,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/optimize-for-web/preview:
     post:
       operationId: optimizeForWebPreview
@@ -1599,6 +1861,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/optimize-svg:
     post:
       operationId: optimizeSvg
@@ -1661,6 +1925,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/image-enhancement:
     post:
       operationId: enhanceImage
@@ -1730,6 +1996,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/image-enhancement/analyze:
     post:
       operationId: analyzeImageEnhancement
@@ -1787,6 +2055,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/noise-removal:
     post:
       operationId: removeNoise
@@ -1886,6 +2156,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/red-eye-removal:
     post:
       operationId: removeRedEye
@@ -1983,6 +2255,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/restore-photo:
     post:
       operationId: restorePhoto
@@ -2083,6 +2357,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/passport-photo/analyze:
     post:
       operationId: analyzePassportPhoto
@@ -2253,6 +2529,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/passport-photo/generate:
     post:
       operationId: generatePassportPhoto
@@ -2558,6 +2836,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/enhance-faces:
     post:
       operationId: enhanceFaces
@@ -2655,6 +2935,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/image-to-base64:
     post:
       operationId: imageToBase64
@@ -2767,6 +3049,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/watermark-text:
     post:
       operationId: addTextWatermark
@@ -2830,6 +3114,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/text-overlay:
     post:
       operationId: addTextOverlay
@@ -2898,6 +3184,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/replace-color:
     post:
       operationId: replaceColor
@@ -2959,6 +3247,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/color-blindness:
     post:
       operationId: simulateColorBlindness
@@ -3017,6 +3307,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/gif-tools:
     post:
       operationId: processGif
@@ -3091,6 +3383,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/gif-tools/info:
     post:
       operationId: getGifInfo
@@ -3159,6 +3453,8 @@ paths:
                 $ref: '#/components/schemas/Error'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/smart-crop:
     post:
       operationId: smartCrop
@@ -3228,6 +3524,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/vectorize:
     post:
       operationId: vectorizeImage
@@ -3336,6 +3634,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/svg-to-raster:
     post:
       operationId: svgToRaster
@@ -3399,6 +3699,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/svg-to-raster/batch:
     post:
       operationId: svgToRasterBatch
@@ -3465,6 +3767,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/image-to-pdf:
     post:
       operationId: imageToPdf
@@ -3563,6 +3867,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/pdf/pdf-to-image:
     post:
       operationId: pdfToImage
@@ -3670,6 +3976,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/pdf/pdf-to-image/batch:
     post:
       operationId: pdfToImageBatch
@@ -3744,6 +4052,8 @@ paths:
                 $ref: '#/components/schemas/Error'
         '429':
           $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/pdf/pdf-to-image/info:
     post:
       operationId: getPdfInfo
@@ -3787,6 +4097,8 @@ paths:
                 $ref: '#/components/schemas/Error'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/pdf/pdf-to-image/preview:
     post:
       operationId: previewPdfPages
@@ -3849,6 +4161,8 @@ paths:
                 $ref: '#/components/schemas/Error'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/split:
     post:
       operationId: splitImage
@@ -3907,6 +4221,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/bulk-rename:
     post:
       operationId: bulkRename
@@ -3964,6 +4280,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/favicon:
     post:
       operationId: generateFavicon
@@ -4011,6 +4329,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/watermark-image:
     post:
       operationId: addImageWatermark
@@ -4077,6 +4397,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/compose:
     post:
       operationId: composeImages
@@ -4144,6 +4466,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/meme-generator:
     post:
       operationId: generateMeme
@@ -4237,6 +4561,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/meme-templates:
     get:
       operationId: listMemeTemplates
@@ -4498,6 +4824,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/erase-object:
     post:
       operationId: eraseObject
@@ -4613,6 +4941,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/ai-canvas-expand:
     post:
       operationId: aiCanvasExpand
@@ -4716,6 +5046,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/collage:
     post:
       operationId: createCollage
@@ -4795,6 +5127,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/stitch:
     post:
       operationId: stitchImages
@@ -4865,6 +5199,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/remove-gif-background:
     post:
       operationId: removeGifBackground
@@ -4966,6 +5302,8 @@ paths:
                 $ref: '#/components/schemas/FeatureNotInstalledError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/remove-background:
     post:
       operationId: removeBackground
@@ -5060,6 +5398,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/remove-background/effects:
     post:
       operationId: applyBackgroundEffects
@@ -5134,6 +5474,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/transparency-fixer:
     post:
       operationId: fixTransparency
@@ -5232,6 +5574,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/upscale:
     post:
       operationId: upscaleImage
@@ -5328,6 +5672,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/blur-faces:
     post:
       operationId: blurFaces
@@ -5420,6 +5766,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/ocr:
     post:
       operationId: extractText
@@ -5532,7 +5880,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/FeatureNotInstalledError'
         '503':
-          description: OCR 작업을 대기열에 넣을 수 없습니다
+          description: 서버가 OCR 작업을 대기열에 추가하지 못했습니다(`OCR_QUEUE_FAILED`). 잠시 후 다시 시도하세요. 계속되면 Redis가 실행 중이고 연결 가능한지 확인하세요.
           content:
             application/json:
               schema:
@@ -5666,6 +6014,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/color-palette:
     post:
       operationId: extractColorPalette
@@ -5726,6 +6076,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/barcode-read:
     post:
       operationId: readBarcode
@@ -5854,6 +6206,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/find-duplicates:
     post:
       operationId: findDuplicates
@@ -5979,6 +6333,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/qr-generate:
     post:
       operationId: generateQrCode
@@ -6278,6 +6634,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/edit-metadata:
     post:
       operationId: editMetadata
@@ -6357,6 +6715,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/edit-metadata/inspect:
     post:
       operationId: inspectMetadataExifTool
@@ -6410,6 +6770,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/{section}/{toolId}/batch:
     post:
       operationId: batchProcess
@@ -6503,6 +6865,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/FeatureNotInstalledError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/pipeline/execute:
     post:
       operationId: executePipeline
@@ -6600,6 +6964,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/FeatureNotInstalledError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/pipeline/save:
     post:
       operationId: savePipeline
@@ -7103,6 +7469,8 @@ paths:
                 $ref: '#/components/schemas/Error'
         '429':
           $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/upload:
     post:
       operationId: uploadImage
@@ -7175,6 +7543,8 @@ paths:
           $ref: '#/components/responses/PayloadTooLarge'
         '429':
           $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/download/{jobId}/{filename}:
     get:
       operationId: downloadProcessedImage
@@ -7254,6 +7624,8 @@ paths:
                 $ref: '#/components/schemas/Error'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/files:
     get:
       operationId: listFiles
@@ -7527,6 +7899,8 @@ paths:
                 code: STORAGE_QUOTA_EXCEEDED
         '429':
           $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/files/save-result:
     post:
       operationId: saveProcessingResult
@@ -7600,6 +7974,8 @@ paths:
               example:
                 error: Storage quota exceeded. Used 1030.0MB of 1024.0MB
                 code: STORAGE_QUOTA_EXCEEDED
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/files/{id}:
     get:
       operationId: getFile
@@ -9036,9 +9412,9 @@ paths:
         - System
       summary: 인증 구성
       description: |-
-        이 인스턴스에서 인증이 활성화되어 있는지 확인합니다. 프론트엔드가 로그인 흐름을 결정하는 데 사용하는 공개 엔드포인트입니다.
+        이 인스턴스에서 인증이 활성화되어 있는지, 로그인 페이지에서 어떤 로그인 방법을 제공해야 하는지 확인합니다. 프론트엔드가 로그인 흐름을 결정하는 데 사용하는 공개 엔드포인트입니다.
 
-        `authEnabled`와 `ssoEnforced`는 항상 포함됩니다. OIDC 키(`oidcEnabled`, `oidcProviderName`, `oidcLoginUrl`)는 OIDC가 활성화된 경우에만 나타나며, 공급자 이름이 설정되지 않으면 `oidcProviderName`은 null입니다. SAML 키(`samlEnabled`, `samlProviderName`, `samlLoginUrl`)는 SAML이 활성화되고 라이선스가 있는 경우에만 나타납니다. `defaultCredentialsActive`는 인증이 활성화된 경우에만 나타납니다. `ssoEnforced`는 인스턴스에 SSO 강제 적용 라이선스가 없으면 false입니다.
+        `authEnabled`, `aiProvider`, `ssoEnforced`는 항상 포함됩니다. `aiProvider`는 `AI_PROVIDER`에 따라 `"local"` 또는 `"openai"`입니다. OIDC 키(`oidcEnabled`, `oidcProviderName`, `oidcLoginUrl`)는 OIDC가 활성화된 경우에만 나타나며, 공급자 이름이 설정되지 않으면 `oidcProviderName`은 null입니다. SAML 키(`samlEnabled`, `samlProviderName`, `samlLoginUrl`)는 SAML이 활성화되고 라이선스가 있는 경우에만 나타납니다. `defaultCredentialsActive`는 인증이 활성화된 경우에만 나타납니다. `ssoEnforced`는 인스턴스에 SSO 강제 적용 라이선스가 없으면 false입니다.
       security: []
       responses:
         '200':
@@ -9319,8 +9695,43 @@ paths:
                 queue:
                   active: 1
                   pending: 1
+                  delayed: 1
+                requestsInFlight: 1
+                pools:
+                  image:
+                    active: 1
+                    waiting: 1
+                    failed: 1
+                    oldestWaitingMs: 1
+                libraryStorage: example
+                lastBackup: example
                 ai:
                   gpu: true
+                  dispatcher:
+                    running: true
+                    ready: true
+                    failed: true
+                    gpu: true
+                    pid: 1
+                    consecutiveCrashes: 1
+                    consecutiveScriptFailures: 1
+                    lastRecycleReason: cuda_error
+                media:
+                  requested: example
+                  recognized: true
+                  active:
+                    - example
+                  missing:
+                    - example
+                  unusable:
+                    - example
+                  unmapped:
+                    - example
+                  probeError: example
+                enterprise:
+                  active: true
+                  org: example
+                  plan: example
         '401':
           description: 인증 필요
           content:
@@ -10578,6 +10989,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/compress-video:
     post:
       operationId: compressVideo
@@ -10664,6 +11077,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/trim-video:
     post:
       operationId: trimVideo
@@ -10724,6 +11139,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/mute-video:
     post:
       operationId: muteVideo
@@ -10776,6 +11193,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/video-to-gif:
     post:
       operationId: videoToGif
@@ -10864,6 +11283,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/resize-video:
     post:
       operationId: resizeVideo
@@ -10924,6 +11345,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/crop-video:
     post:
       operationId: cropVideo
@@ -10985,6 +11408,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/rotate-video:
     post:
       operationId: rotateVideo
@@ -11043,6 +11468,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/change-fps:
     post:
       operationId: changeFps
@@ -11101,6 +11528,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/video-color:
     post:
       operationId: videoColor
@@ -11162,6 +11591,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/video-speed:
     post:
       operationId: videoSpeed
@@ -11221,6 +11652,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/reverse-video:
     post:
       operationId: reverseVideo
@@ -11273,6 +11706,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/video-loudnorm:
     post:
       operationId: videoLoudnorm
@@ -11325,13 +11760,15 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/aspect-pad:
     post:
       operationId: aspectPad
       tags:
         - Video
       summary: 종횡비 패딩
-      description: 목표 종횡비에 맞게 단색 바를 추가합니다.
+      description: 막대, 흐린 채우기 또는 자르기로 동영상을 소셜 화면 비율에 맞춥니다.
       security:
         - bearerAuth: []
       requestBody:
@@ -11350,9 +11787,13 @@ paths:
                 settings:
                   type: string
                   description: |
-                    옵션이 담긴 JSON 문자열:
-                    - `target` (문자열, 기본값 "9:16") - 다음 중 하나: 16:9, 9:16, 1:1, 4:3, 3:4
-                    - `color` (문자열, 기본값 "#000000") - 패딩 바의 16진수 색상(예: "#000000")
+                    옵션이 포함된 JSON 문자열:
+                    - `target` (문자열, 기본값 "9:16") - 다음 중 하나: 16:9, 9:16, 1:1, 4:5, 4:3, 3:4, custom
+                    - `ratioW` (정수 1-100, 기본값 1) - 사용자 지정 비율의 너비, target이 "custom"일 때 사용
+                    - `ratioH` (정수 1-100, 기본값 1) - 사용자 지정 비율의 높이, target이 "custom"일 때 사용
+                    - `fill` (문자열, 기본값 "pad") - 다음 중 하나: pad, blur, crop
+                    - `color` (문자열, 기본값 "#000000") - fill이 "pad"일 때 채움 막대의 HEX 색상 (예: "#000000")
+                    - `blur` (숫자 2-50, 기본값 20) - fill이 "blur"일 때 배경의 가우시안 흐림 시그마
             example:
               file: photo.png
               settings: '{}'
@@ -11384,6 +11825,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/blur-pad:
     post:
       operationId: blurPad
@@ -11443,6 +11886,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/watermark-video:
     post:
       operationId: watermarkVideo
@@ -11505,6 +11950,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/stabilize-video:
     post:
       operationId: stabilizeVideo
@@ -11590,6 +12037,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/gif-to-video:
     post:
       operationId: gifToVideo
@@ -11648,6 +12097,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/video-to-webp:
     post:
       operationId: videoToWebp
@@ -11709,6 +12160,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/video-to-avif:
     post:
       operationId: videoToAvif
@@ -11799,6 +12252,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/video-to-frames:
     post:
       operationId: videoToFrames
@@ -11860,6 +12315,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/merge-videos:
     post:
       operationId: mergeVideos
@@ -11944,6 +12401,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/replace-audio:
     post:
       operationId: replaceAudio
@@ -11999,6 +12458,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/burn-subtitles:
     post:
       operationId: burnSubtitles
@@ -12087,6 +12548,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/embed-subtitles:
     post:
       operationId: embedSubtitles
@@ -12148,6 +12611,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/extract-subtitles:
     post:
       operationId: extractSubtitles
@@ -12205,6 +12670,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/convert-subtitles:
     post:
       operationId: convertSubtitles
@@ -12269,6 +12736,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/images-to-video:
     post:
       operationId: imagesToVideo
@@ -12335,6 +12804,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/video-metadata:
     post:
       operationId: videoMetadata
@@ -12387,6 +12858,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/auto-subtitles:
     post:
       operationId: autoSubtitles
@@ -12482,6 +12955,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/extract-audio:
     post:
       operationId: extractAudio
@@ -12540,6 +13015,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/convert-audio:
     post:
       operationId: convertAudio
@@ -12599,6 +13076,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/trim-audio:
     post:
       operationId: trimAudio
@@ -12658,6 +13137,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/volume-adjust:
     post:
       operationId: volumeAdjust
@@ -12716,6 +13197,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/normalize-audio:
     post:
       operationId: normalizeAudio
@@ -12768,6 +13251,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/fade-audio:
     post:
       operationId: fadeAudio
@@ -12828,6 +13313,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/reverse-audio:
     post:
       operationId: reverseAudio
@@ -12880,6 +13367,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/audio-speed:
     post:
       operationId: audioSpeed
@@ -12938,6 +13427,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/pitch-shift:
     post:
       operationId: pitchShift
@@ -12996,6 +13487,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/audio-channels:
     post:
       operationId: audioChannels
@@ -13054,6 +13547,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/silence-removal:
     post:
       operationId: removeSilence
@@ -13113,6 +13608,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/noise-reduction:
     post:
       operationId: reduceNoise
@@ -13171,6 +13668,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/merge-audio:
     post:
       operationId: mergeAudio
@@ -13232,6 +13731,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/split-audio:
     post:
       operationId: splitAudio
@@ -13296,6 +13797,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/ringtone-maker:
     post:
       operationId: ringtoneMaker
@@ -13355,6 +13858,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/waveform-image:
     post:
       operationId: waveformImage
@@ -13415,6 +13920,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/audio-metadata:
     post:
       operationId: audioMetadata
@@ -13479,6 +13986,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/transcribe-audio:
     post:
       operationId: transcribeAudio
@@ -13574,6 +14083,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/pdf/merge-pdf:
     post:
       operationId: mergePdf
@@ -13629,6 +14140,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/pdf/split-pdf:
     post:
       operationId: splitPdf
@@ -13692,6 +14205,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/pdf/compress-pdf:
     post:
       operationId: compressPdf
@@ -13756,6 +14271,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/pdf/compress-pdf-to-100kb:
     post:
       operationId: compressPdfTo100KbTool
@@ -13839,6 +14356,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/pdf/compress-pdf-to-200kb:
     post:
       operationId: compressPdfTo200KbTool
@@ -13922,6 +14441,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/pdf/compress-pdf-to-500kb:
     post:
       operationId: compressPdfTo500KbTool
@@ -14005,6 +14526,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/pdf/compress-pdf-to-1mb:
     post:
       operationId: compressPdfTo1MbTool
@@ -14088,6 +14611,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/pdf/compress-pdf-to-2mb:
     post:
       operationId: compressPdfTo2MbTool
@@ -14171,6 +14696,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/pdf/rotate-pdf:
     post:
       operationId: rotatePdf
@@ -14230,6 +14757,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/pdf/extract-pages:
     post:
       operationId: extractPages
@@ -14288,6 +14817,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/pdf/remove-pages:
     post:
       operationId: removePages
@@ -14346,6 +14877,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/pdf/organize-pdf:
     post:
       operationId: organizePdf
@@ -14404,6 +14937,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/pdf/multi-tool-pdf:
     post:
       operationId: multiToolPdf
@@ -14466,6 +15001,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/pdf/protect-pdf:
     post:
       operationId: protectPdf
@@ -14525,6 +15062,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/pdf/unlock-pdf:
     post:
       operationId: unlockPdf
@@ -14583,6 +15122,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/pdf/repair-pdf:
     post:
       operationId: repairPdf
@@ -14635,6 +15176,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/pdf/linearize-pdf:
     post:
       operationId: linearizePdf
@@ -14687,6 +15230,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/pdf/grayscale-pdf:
     post:
       operationId: grayscalePdf
@@ -14739,6 +15284,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/pdf/pdfa-convert:
     post:
       operationId: pdfaConvert
@@ -14791,6 +15338,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/pdf/crop-pdf:
     post:
       operationId: cropPdf
@@ -14853,6 +15402,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/pdf/resize-pdf-pages:
     post:
       operationId: resizePdfPages
@@ -14915,6 +15466,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/pdf/nup-pdf:
     post:
       operationId: nupPdf
@@ -14941,7 +15494,9 @@ paths:
                   type: string
                   description: |
                     옵션이 담긴 JSON 문자열:
-                    - `perSheet` (정수, 기본값 2) - 다음 중 하나: 2, 3, 4, 8, 9, 12, 16
+                    - `perSheet` (integer, 기본값 2) - 2, 3, 4, 8, 9, 12, 16 중 하나
+                    - `border` (boolean, 기본값 true) - 각 페이지 주위에 테두리를 그립니다. false로 설정하면 테두리 없이 둡니다
+                    - `margin` (number, 기본값 0) - 배치된 각 페이지 주위의 여백(포인트 단위, 0에서 72)
             example:
               file: photo.png
               settings: '{}'
@@ -14973,6 +15528,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/pdf/booklet-pdf:
     post:
       operationId: bookletPdf
@@ -15031,6 +15588,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/pdf/watermark-pdf:
     post:
       operationId: watermarkPdf
@@ -15093,6 +15652,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/pdf/pdf-page-numbers:
     post:
       operationId: pdfPageNumbers
@@ -15152,6 +15713,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/files/convert-document:
     post:
       operationId: convertDocument
@@ -15231,6 +15794,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/files/convert-presentation:
     post:
       operationId: convertPresentation
@@ -15310,6 +15875,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/files/convert-spreadsheet:
     post:
       operationId: convertSpreadsheet
@@ -15389,6 +15956,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/files/excel-to-pdf:
     post:
       operationId: excelToPdf
@@ -15462,6 +16031,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/files/word-to-pdf:
     post:
       operationId: wordToPdf
@@ -15535,6 +16106,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/files/powerpoint-to-pdf:
     post:
       operationId: powerpointToPdf
@@ -15608,6 +16181,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/files/html-to-pdf:
     post:
       operationId: htmlToPdf
@@ -15681,6 +16256,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/files/markdown-to-docx:
     post:
       operationId: markdownToDocx
@@ -15733,6 +16310,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/files/markdown-to-html:
     post:
       operationId: markdownToHtml
@@ -15785,6 +16364,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/files/markdown-to-pdf:
     post:
       operationId: markdownToPdf
@@ -15858,6 +16439,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/files/epub-convert:
     post:
       operationId: epubConvert
@@ -15937,6 +16520,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/files/to-epub:
     post:
       operationId: toEpub
@@ -16010,6 +16595,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/pdf/flatten-pdf:
     post:
       operationId: flattenPdf
@@ -16062,6 +16649,69 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/tools/pdf/fill-pdf-form:
+    post:
+      operationId: fillPdfForm
+      tags:
+        - PDF
+      summary: PDF 양식 작성
+      description: PDF의 AcroForm 필드에 값을 입력하고 페이지에 병합하므로, 내려받은 파일은 더 이상 편집 가능한 양식이 아닙니다.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: 양식 필드가 있는 PDF 파일(.pdf)
+                settings:
+                  type: string
+                  description: |-
+                    옵션이 담긴 JSON 문자열:
+                    - `fields` (객체, 선택 사항) - 필드 이름에서 값으로. 텍스트 및 선택 필드에는 문자열, 체크박스에는 불리언, 다중 선택 목록에는 문자열 배열.
+                    - `flatten` (불리언, 기본값 true) - 입력한 위젯을 페이지 콘텐츠에 병합합니다.
+            example:
+              file: form.pdf
+              settings: '{"fields":{"full_name":"Jane Doe","subscribed":true},"flatten":true}'
+      responses:
+        '200':
+          description: 처리된 PDF
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToolResponse'
+              example:
+                jobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                downloadUrl: /api/v1/download/abc123/output.pdf
+                originalSize: 1
+                processedSize: 1
+                previewUrl: example
+                savedFileId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+        '400':
+          description: 잘못된 입력
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 인증 필요
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedError'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/pdf/redact-pdf:
     post:
       operationId: redactPdf
@@ -16128,6 +16778,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/pdf/pdf-to-text:
     post:
       operationId: pdfToText
@@ -16207,6 +16859,128 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/tools/pdf/pdf-to-excel:
+    post:
+      operationId: pdfToExcel
+      tags:
+        - PDF
+      summary: PDF를 Excel로
+      description: PDF의 표를 스프레드시트로 추출합니다. 감지된 표는 각각 별도 시트가 되며 원본 페이지 이름이 붙습니다. 텍스트 레이어가 없는 스캔 PDF는 422와 코드 NO_TEXT_LAYER로 거부되므로 먼저 OCR을 실행하세요.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: 처리할 PDF 파일(.pdf)
+                settings:
+                  type: string
+                  description: |-
+                    옵션이 담긴 JSON 문자열:
+                    - `mode` (문자열, 기본값 "tables") - tables 또는 text. tables는 감지된 표만 추출하고, text는 페이지마다 시트 하나, 텍스트 줄마다 행 하나를 씁니다
+                    - `output` (문자열, 기본값 "xlsx") - xlsx 또는 csv. csv는 시트마다 파일 하나를 반환하며, 여러 개면 ZIP으로 묶습니다
+                    - `pages` (문자열, 기본값 "") - 1-3, 5, 8-10 같은 페이지 범위. 비우면 모든 페이지
+                clientJobId:
+                  type: string
+                  pattern: ^(?!\d+$)(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$
+                  maxLength: 128
+                  description: SSE 진행률 추적용으로 클라이언트가 제공하는 작업 ID
+            example:
+              file: statement.pdf
+              settings: '{"mode":"tables","output":"xlsx","pages":"1-5"}'
+      responses:
+        '200':
+          description: Excel 통합 문서 또는 CSV 파일
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ToolResponse'
+                  - type: object
+                    properties:
+                      sheets:
+                        type: integer
+                        description: 통합 문서의 시트 수 또는 CSV ZIP의 파일 수
+                      tables:
+                        type: integer
+                        description: 감지된 표 수 (tables 모드)
+                      pages:
+                        type: integer
+                        description: 읽은 페이지 수
+                      scannedPages:
+                        type: object
+                        description: 선택한 페이지 중 일부에 텍스트가 없어 건너뛴 경우에만 포함됩니다
+                        properties:
+                          count:
+                            type: integer
+                            description: 추출할 텍스트가 없는 페이지 수
+                          total:
+                            type: integer
+                            description: 읽은 페이지 수
+              example:
+                jobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                downloadUrl: /api/v1/download/abc123/statement.xlsx
+                originalSize: 1
+                processedSize: 1
+                previewUrl: example
+                savedFileId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                sheets: 1
+                tables: 1
+                pages: 1
+        '202':
+          description: 비동기 처리를 위해 접수되었습니다. /api/v1/jobs/{jobId}/progress의 SSE로 진행 상황을 확인하세요.
+          headers:
+            Location:
+              description: 작업의 상태 URL입니다(statusUrl과 같은 값).
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  statusUrl:
+                    type: string
+                    example: /api/v1/jobs/3f9c2a1e
+                  progressUrl:
+                    type: string
+                    example: /api/v1/jobs/3f9c2a1e/progress
+                  jobId:
+                    type: string
+                  async:
+                    type: boolean
+                    example: true
+              example:
+                statusUrl: /api/v1/jobs/3f9c2a1e
+                progressUrl: /api/v1/jobs/3f9c2a1e/progress
+                jobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                async: true
+        '400':
+          description: 잘못된 입력
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 인증 필요
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedError'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/pdf/pdf-to-markdown:
     post:
       operationId: pdfToMarkdown
@@ -16300,6 +17074,128 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/tools/pdf/extract-pdf-images:
+    post:
+      operationId: extractPdfImages
+      tags:
+        - PDF
+      summary: PDF에서 이미지 추출
+      description: PDF에 포함된 이미지 개체를 원래 해상도로 추출합니다. 하나만 찾으면 해당 이미지를, 아니면 모든 이미지를 담은 ZIP을 반환합니다. 소프트 마스크는 알파 채널에 합쳐지고 CMYK 또는 인덱스 색상 스트림은 PNG로 기록됩니다.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: 처리할 PDF 파일(.pdf)
+                settings:
+                  type: string
+                  description: |-
+                    옵션이 담긴 JSON 문자열:
+                    - `pages` (string, 기본 "all") - 읽을 페이지, all 또는 1-3, 5, 8-10 같은 목록
+                    - `minSize` (integer, 기본 0) - 이 픽셀 수보다 좁거나 낮은 이미지는 건너뜁니다(0-16383). 0은 모든 크기를 유지합니다
+                    - `format` (string, 기본 "original") - original은 PDF에 저장된 바이트를 유지합니다. png 또는 jpg는 모든 이미지를 다시 인코딩합니다
+            example:
+              file: photo.png
+              settings: '{"minSize": 64, "format": "original"}'
+      responses:
+        '200':
+          description: 추출된 이미지, 또는 여러 개를 찾았을 때 ZIP
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ToolResponse'
+                  - type: object
+                    properties:
+                      count:
+                        type: integer
+                        description: 추출된 이미지 수
+                      pages:
+                        type: integer
+                        description: PDF 페이지 수
+                      format:
+                        type: string
+                        description: 이 실행에 요청된 형식
+                      images:
+                        type: array
+                        description: 추출된 이미지마다 한 항목, 페이지 순서
+                        items:
+                          type: object
+                          properties:
+                            page:
+                              type: integer
+                              description: 이미지가 발견된 페이지(1부터 시작)
+                            name:
+                              type: string
+                              description: ZIP 안의 항목 이름, 또는 이미지가 하나일 때의 출력 이름
+                            width:
+                              type: integer
+                              description: 원래 너비(픽셀)
+                            height:
+                              type: integer
+                              description: 원래 높이(픽셀)
+                            size:
+                              type: integer
+                              description: 출력 바이트
+                            ext:
+                              type: string
+                              description: 출력 파일 확장자
+                      skippedSmall:
+                        type: integer
+                        description: minSize 미만이라 건너뛴 이미지 수
+                      skippedLarge:
+                        type: integer
+                        description: 100메가픽셀 한도를 넘어 건너뛴 이미지 수
+                      duplicates:
+                        type: integer
+                        description: 이미 추출한 이미지의 건너뛴 반복 수
+              example:
+                jobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                downloadUrl: /api/v1/download/abc123/output.png
+                originalSize: 1
+                processedSize: 1
+                previewUrl: example
+                savedFileId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                count: 1
+                pages: 1
+                format: original
+                images:
+                  - page: 1
+                    name: page-1-img-1.jpg
+                    width: 1600
+                    height: 1200
+                    size: 420000
+                    ext: jpg
+                skippedSmall: 0
+                skippedLarge: 0
+                duplicates: 0
+        '400':
+          description: 잘못된 입력 또는 포함된 이미지가 없는 PDF
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 인증이 필요합니다
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedError'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/pdf/pdf-to-word:
     post:
       operationId: pdfToWord
@@ -16373,6 +17269,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/pdf/pdf-metadata:
     post:
       operationId: pdfMetadata
@@ -16458,6 +17356,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/pdf/ocr-pdf:
     post:
       operationId: ocrPdf
@@ -16493,6 +17393,7 @@ paths:
                     - `language` (문자열, 기본값 "auto") - 다음 중 하나: auto, en, de, fr, es, zh, ja, ko, ar. 한국어와 아랍어는 fast 및 레거시 tesseract 별칭에서 지원되지 않습니다
                     - `pages` (문자열, 기본값 "all") - 페이지 선택, 예: "all", "1-3", "1,3,5"
                     - `enhance` (불리언, 선택) - 로컬 대비 개선. fast는 바로 적용하고, 정확도 등급은 보정된 점수가 좋아질 때만 변형을 유지합니다. Best는 기본값 true, Fast/Balanced는 기본값 false
+                    - `outputFormat` (문자열, 기본값 "text") - 다음 중 하나: text, pdf. text는 일반 텍스트 전사본을 반환하고, pdf는 선택한 페이지를 보이지 않는 텍스트 레이어가 있는 검색 가능한 PDF로 반환합니다. pdf는 quality fast에서만 작동하며, balanced와 best는 400 FEATURE_INCOMPATIBLE을 반환합니다. quality를 생략하면 고정밀 등급이 선택될 수 있으므로 quality를 fast로 설정하세요
                     - `engine` (문자열, 지원 중단) - 호환성 별칭: tesseract는 fast로, 레거시 paddleocr 값은 balanced로 매핑되지만 PaddlePaddle은 로드하지 않습니다
                 clientJobId:
                   type: string
@@ -16578,7 +17479,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/FeatureNotInstalledError'
         '503':
-          description: PDF OCR 작업을 대기열에 넣을 수 없습니다
+          description: 서버가 PDF OCR 작업을 대기열에 추가하지 못했습니다(`OCR_QUEUE_FAILED`). 잠시 후 다시 시도하세요. 계속되면 Redis가 실행 중이고 연결 가능한지 확인하세요.
           content:
             application/json:
               schema:
@@ -16644,6 +17545,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/files/csv-excel:
     post:
       operationId: csvExcel
@@ -16702,6 +17605,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/files/csv-json:
     post:
       operationId: csvJson
@@ -16760,6 +17665,72 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/tools/files/csv-to-sql:
+    post:
+      operationId: csvToSql
+      tags:
+        - Files
+      summary: CSV / Excel에서 SQL로
+      description: CSV, TSV 또는 Excel 워크시트를 SQL CREATE TABLE 및 INSERT 문으로 변환합니다. 식별자와 값은 선택한 방언에 맞게 인용되므로 출력을 그대로 실행할 수 있습니다.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: 변환할 CSV, TSV 또는 XLSX 파일
+                settings:
+                  type: string
+                  description: |
+                    옵션이 포함된 JSON 문자열:
+                    - `tableName`(문자열, 기본값 "data") - 생성할 테이블 이름
+                    - `dialect`(`postgres`, `mysql`, `sqlite` 중 하나, 기본값 `postgres`) - 식별자와 문자열 인용에 사용할 SQL 방언
+                    - `createTable`(불리언, 기본값 true) - CREATE TABLE 문 출력
+                    - `rowsPerInsert`(정수 1-1000, 기본값 100) - INSERT 문당 행 수
+                    - `sheet`(정수, 기본값 1) - XLSX 입력의 워크시트 번호
+            example:
+              file: people.csv
+              settings: '{"tableName":"people","dialect":"postgres"}'
+      responses:
+        '200':
+          description: SQL 파일
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToolResponse'
+              example:
+                jobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                downloadUrl: /api/v1/download/abc123/output.sql
+                originalSize: 1
+                processedSize: 1
+                previewUrl: example
+                savedFileId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+        '400':
+          description: 잘못된 입력
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 인증이 필요합니다
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedError'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/files/json-xml:
     post:
       operationId: jsonXml
@@ -16818,6 +17789,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/files/split-csv:
     post:
       operationId: splitCsv
@@ -16877,6 +17850,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/files/merge-csvs:
     post:
       operationId: mergeCsvs
@@ -16932,13 +17907,15 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/files/merge-text:
     post:
       operationId: mergeText
       tags:
         - Files
       summary: 텍스트 파일 병합
-      description: 여러 텍스트 또는 Markdown 파일을 업로드한 순서대로 하나로 합칩니다. 각 파일은 UTF-8 텍스트여야 합니다. 모든 입력의 확장자가 같으면 그 확장자를 유지하고, 다르면 일반 텍스트가 됩니다. 각 파일에 자체 헤더 행이 있으므로 CSV 입력은 항상 .txt로 반환됩니다.
+      description: 여러 텍스트, Markdown 또는 이메일 파일을 업로드한 순서대로 하나로 합칩니다. 텍스트 파일은 UTF-8이어야 합니다. 각 .eml 메시지는 From, To, Date, Subject의 짧은 헤더 블록, 첨부 파일 이름을 나열한 Attachments 줄, 그리고 메시지 본문(text/plain 부분 또는 텍스트로 변환한 HTML)으로 평탄화됩니다. 모든 입력의 확장자가 같으면 출력은 그 공통 확장자를 유지하고, 그렇지 않으면 일반 텍스트가 됩니다. CSV 입력과 .eml이 포함된 업로드는 .txt로 반환됩니다. 각 CSV 파일은 자체 헤더 행을 가지고 이메일은 텍스트로 평탄화되기 때문입니다.
       security:
         - bearerAuth: []
       requestBody:
@@ -16955,7 +17932,7 @@ paths:
                   items:
                     type: string
                     format: binary
-                  description: 병합할 두 개 이상의 .txt, .md, .markdown, .csv 또는 .log 파일 (2-50개)
+                  description: 합칠 두 개 이상의 .txt, .md, .markdown, .csv, .log 또는 .eml 파일 (2-50개 파일)
                 settings:
                   type: string
                   description: |
@@ -16994,6 +17971,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/files/yaml-json:
     post:
       operationId: yamlJson
@@ -17046,6 +18025,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/files/xml-to-csv:
     post:
       operationId: xmlToCsv
@@ -17098,6 +18079,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/files/proportion-calculator:
     post:
       operationId: proportionCalculator
@@ -17236,6 +18219,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/files/convert-case:
     post:
       operationId: convertCase
@@ -17462,6 +18447,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/files/extract-zip:
     post:
       operationId: extractZip
@@ -17514,6 +18501,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/background-replace:
     post:
       operationId: backgroundReplace
@@ -17614,6 +18603,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/blur-background:
     post:
       operationId: blurBackground
@@ -17710,6 +18701,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/barcode-generate:
     post:
       operationId: generateBarcode
@@ -17948,6 +18941,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/rounded-crop:
     post:
       operationId: roundedCrop
@@ -18014,6 +19009,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/duotone:
     post:
       operationId: duotone
@@ -18074,6 +19071,69 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/tools/image/image-dpi:
+    post:
+      operationId: imageDpi
+      tags:
+        - Image
+      summary: 이미지 DPI 설정
+      description: PNG, JPEG 또는 TIFF에 인쇄 해상도(DPI)를 기록하고 입력에 있던 DPI를 알려줍니다. 태그만 모드는 픽셀 격자를 유지하고 인쇄 크기를 바꾸며, 다시 샘플링은 인쇄 크기를 유지하고 픽셀을 조정합니다.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: 처리할 이미지 파일
+                settings:
+                  type: string
+                  description: |
+                    옵션이 담긴 JSON 문자열:
+                    - `dpi` (정수 1-2400, 기본값 300) - 기록할 인쇄 해상도
+                    - `mode` (문자열, 기본값 "metadataOnly") - metadataOnly 또는 resample
+            example:
+              file: photo.png
+              settings: '{"dpi":300,"mode":"metadataOnly"}'
+      responses:
+        '200':
+          description: 처리된 이미지
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToolResponse'
+              example:
+                jobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                downloadUrl: /api/v1/download/abc123/output.png
+                originalSize: 1
+                processedSize: 1
+                previewUrl: example
+                savedFileId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+        '400':
+          description: 잘못된 입력
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 인증 필요
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedError'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/image-pad:
     post:
       operationId: imagePad
@@ -18137,6 +19197,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/pixelate:
     post:
       operationId: pixelate
@@ -18200,6 +19262,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/vignette:
     post:
       operationId: vignette
@@ -18264,6 +19328,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/gif-webp:
     post:
       operationId: gifWebp
@@ -18324,6 +19390,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/histogram:
     post:
       operationId: histogram
@@ -18502,6 +19570,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/lqip-placeholder:
     post:
       operationId: lqipPlaceholder
@@ -18598,6 +19668,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/sprite-sheet:
     post:
       operationId: spriteSheet
@@ -18716,6 +19788,8 @@ paths:
                 $ref: '#/components/schemas/UnauthorizedError'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/passport-photo:
     post:
       operationId: passportPhotoTool
@@ -18856,6 +19930,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/jpg-to-png:
     post:
       operationId: jpgToPngTool
@@ -18928,6 +20004,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/png-to-jpg:
     post:
       operationId: pngToJpgTool
@@ -19000,6 +20078,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/jpg-to-webp:
     post:
       operationId: jpgToWebpTool
@@ -19072,6 +20152,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/png-to-webp:
     post:
       operationId: pngToWebpTool
@@ -19144,6 +20226,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/webp-to-jpg:
     post:
       operationId: webpToJpgTool
@@ -19216,6 +20300,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/webp-to-png:
     post:
       operationId: webpToPngTool
@@ -19288,6 +20374,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/jpg-to-avif:
     post:
       operationId: jpgToAvifTool
@@ -19360,6 +20448,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/png-to-avif:
     post:
       operationId: pngToAvifTool
@@ -19432,6 +20522,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/webp-to-avif:
     post:
       operationId: webpToAvifTool
@@ -19504,6 +20596,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/heic-to-jpg:
     post:
       operationId: heicToJpgTool
@@ -19576,6 +20670,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/heic-to-png:
     post:
       operationId: heicToPngTool
@@ -19648,6 +20744,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/heic-to-avif:
     post:
       operationId: heicToAvifTool
@@ -19720,6 +20818,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/jpg-to-gif:
     post:
       operationId: jpgToGifTool
@@ -19792,6 +20892,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/png-to-gif:
     post:
       operationId: pngToGifTool
@@ -19864,6 +20966,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/gif-to-jpg:
     post:
       operationId: gifToJpgTool
@@ -19936,6 +21040,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/gif-to-png:
     post:
       operationId: gifToPngTool
@@ -20008,6 +21114,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/webp-to-gif:
     post:
       operationId: webpToGifTool
@@ -20080,6 +21188,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/jpg-to-tiff:
     post:
       operationId: jpgToTiffTool
@@ -20152,6 +21262,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/png-to-tiff:
     post:
       operationId: pngToTiffTool
@@ -20224,6 +21336,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/tiff-to-jpg:
     post:
       operationId: tiffToJpgTool
@@ -20296,6 +21410,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/tiff-to-png:
     post:
       operationId: tiffToPngTool
@@ -20368,6 +21484,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/psd-to-jpg:
     post:
       operationId: psdToJpgTool
@@ -20440,6 +21558,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/psd-to-png:
     post:
       operationId: psdToPngTool
@@ -20512,6 +21632,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/png-to-eps:
     post:
       operationId: pngToEpsTool
@@ -20584,6 +21706,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/jpg-to-eps:
     post:
       operationId: jpgToEpsTool
@@ -20656,6 +21780,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/eps-to-png:
     post:
       operationId: epsToPngTool
@@ -20728,6 +21854,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/eps-to-jpg:
     post:
       operationId: epsToJpgTool
@@ -20800,6 +21928,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/png-to-svg:
     post:
       operationId: pngToSvgTool
@@ -20872,6 +22002,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/jpg-to-svg:
     post:
       operationId: jpgToSvgTool
@@ -20944,6 +22076,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/tiff-to-svg:
     post:
       operationId: tiffToSvgTool
@@ -21016,6 +22150,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/psd-to-svg:
     post:
       operationId: psdToSvgTool
@@ -21088,6 +22224,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/eps-to-svg:
     post:
       operationId: epsToSvgTool
@@ -21160,6 +22298,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/svg-to-png:
     post:
       operationId: svgToPngTool
@@ -21226,6 +22366,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/svg-to-jpg:
     post:
       operationId: svgToJpgTool
@@ -21292,6 +22434,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/jpg-to-pdf:
     post:
       operationId: jpgToPdfTool
@@ -21361,6 +22505,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/png-to-pdf:
     post:
       operationId: pngToPdfTool
@@ -21430,6 +22576,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/heic-to-pdf:
     post:
       operationId: heicToPdfTool
@@ -21499,6 +22647,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/tiff-to-pdf:
     post:
       operationId: tiffToPdfTool
@@ -21568,6 +22718,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/webp-to-pdf:
     post:
       operationId: webpToPdfTool
@@ -21637,6 +22789,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/gif-to-pdf:
     post:
       operationId: gifToPdfTool
@@ -21706,6 +22860,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/eps-to-pdf:
     post:
       operationId: epsToPdfTool
@@ -21775,6 +22931,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/pdf/pdf-to-jpg:
     post:
       operationId: pdfToJpgTool
@@ -21841,6 +22999,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/pdf/pdf-to-jpg/batch:
     post:
       operationId: pdfToJpgBatch
@@ -21915,6 +23075,8 @@ paths:
                 $ref: '#/components/schemas/Error'
         '429':
           $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/pdf/pdf-to-png:
     post:
       operationId: pdfToPngTool
@@ -21981,6 +23143,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/pdf/pdf-to-png/batch:
     post:
       operationId: pdfToPngBatch
@@ -22055,6 +23219,8 @@ paths:
                 $ref: '#/components/schemas/Error'
         '429':
           $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/pdf/pdf-to-tiff:
     post:
       operationId: pdfToTiffTool
@@ -22121,6 +23287,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/pdf/pdf-to-tiff/batch:
     post:
       operationId: pdfToTiffBatch
@@ -22195,6 +23363,8 @@ paths:
                 $ref: '#/components/schemas/Error'
         '429':
           $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/mov-to-mp4:
     post:
       operationId: movToMp4Tool
@@ -22282,6 +23452,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/webm-to-mp4:
     post:
       operationId: webmToMp4Tool
@@ -22369,6 +23541,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/mkv-to-mp4:
     post:
       operationId: mkvToMp4Tool
@@ -22456,6 +23630,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/avi-to-mp4:
     post:
       operationId: aviToMp4Tool
@@ -22543,6 +23719,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/mp4-to-mov:
     post:
       operationId: mp4ToMovTool
@@ -22630,6 +23808,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/mp4-to-webm:
     post:
       operationId: mp4ToWebmTool
@@ -22717,6 +23897,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/webm-to-mov:
     post:
       operationId: webmToMovTool
@@ -22804,6 +23986,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/mkv-to-mov:
     post:
       operationId: mkvToMovTool
@@ -22891,6 +24075,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/avi-to-mov:
     post:
       operationId: aviToMovTool
@@ -22978,6 +24164,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/mp4-to-avi:
     post:
       operationId: mp4ToAviTool
@@ -23065,6 +24253,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/mov-to-avi:
     post:
       operationId: movToAviTool
@@ -23152,6 +24342,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/mkv-to-avi:
     post:
       operationId: mkvToAviTool
@@ -23239,6 +24431,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/avi-to-mkv:
     post:
       operationId: aviToMkvTool
@@ -23326,6 +24520,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/mp4-to-gif:
     post:
       operationId: mp4ToGifTool
@@ -23413,6 +24609,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/mov-to-gif:
     post:
       operationId: movToGifTool
@@ -23500,6 +24698,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/mkv-to-gif:
     post:
       operationId: mkvToGifTool
@@ -23587,6 +24787,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/avi-to-gif:
     post:
       operationId: aviToGifTool
@@ -23674,6 +24876,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/gif-to-mp4:
     post:
       operationId: gifToMp4Tool
@@ -23746,6 +24950,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/gif-to-webm:
     post:
       operationId: gifToWebmTool
@@ -23818,6 +25024,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/gif-to-mov:
     post:
       operationId: gifToMovTool
@@ -23890,6 +25098,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/mp4-to-mp3:
     post:
       operationId: mp4ToMp3Tool
@@ -23962,6 +25172,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/mov-to-mp3:
     post:
       operationId: movToMp3Tool
@@ -24034,6 +25246,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/mkv-to-mp3:
     post:
       operationId: mkvToMp3Tool
@@ -24106,6 +25320,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/webm-to-mp3:
     post:
       operationId: webmToMp3Tool
@@ -24178,6 +25394,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/avi-to-mp3:
     post:
       operationId: aviToMp3Tool
@@ -24250,6 +25468,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/mp4-to-wav:
     post:
       operationId: mp4ToWavTool
@@ -24322,6 +25542,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/mov-to-wav:
     post:
       operationId: movToWavTool
@@ -24394,6 +25616,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/mp4-to-ogg:
     post:
       operationId: mp4ToOggTool
@@ -24466,6 +25690,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/srt-to-vtt:
     post:
       operationId: srtToVttTool
@@ -24538,6 +25764,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/vtt-to-srt:
     post:
       operationId: vttToSrtTool
@@ -24610,6 +25838,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/ass-to-srt:
     post:
       operationId: assToSrtTool
@@ -24682,6 +25912,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/video/srt-to-ass:
     post:
       operationId: srtToAssTool
@@ -24754,6 +25986,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/m4a-to-mp3:
     post:
       operationId: m4aToMp3Tool
@@ -24826,6 +26060,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/m4a-to-wav:
     post:
       operationId: m4aToWavTool
@@ -24898,6 +26134,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/aac-to-mp3:
     post:
       operationId: aacToMp3Tool
@@ -24970,6 +26208,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/aac-to-wav:
     post:
       operationId: aacToWavTool
@@ -25042,6 +26282,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/aac-to-flac:
     post:
       operationId: aacToFlacTool
@@ -25114,6 +26356,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/ogg-to-mp3:
     post:
       operationId: oggToMp3Tool
@@ -25186,6 +26430,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/ogg-to-wav:
     post:
       operationId: oggToWavTool
@@ -25258,6 +26504,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/wav-to-mp3:
     post:
       operationId: wavToMp3Tool
@@ -25330,6 +26578,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/mp3-to-wav:
     post:
       operationId: mp3ToWavTool
@@ -25402,6 +26652,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/flac-to-mp3:
     post:
       operationId: flacToMp3Tool
@@ -25474,6 +26726,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/mp3-to-flac:
     post:
       operationId: mp3ToFlacTool
@@ -25546,6 +26800,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/mp3-to-ogg:
     post:
       operationId: mp3ToOggTool
@@ -25618,6 +26874,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/mp3-to-m4a:
     post:
       operationId: mp3ToM4aTool
@@ -25690,6 +26948,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/wav-to-flac:
     post:
       operationId: wavToFlacTool
@@ -25762,6 +27022,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/wav-to-ogg:
     post:
       operationId: wavToOggTool
@@ -25834,6 +27096,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/wav-to-m4a:
     post:
       operationId: wavToM4aTool
@@ -25906,6 +27170,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/flac-to-wav:
     post:
       operationId: flacToWavTool
@@ -25978,6 +27244,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/flac-to-ogg:
     post:
       operationId: flacToOggTool
@@ -26050,6 +27318,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/flac-to-m4a:
     post:
       operationId: flacToM4aTool
@@ -26122,6 +27392,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/ogg-to-flac:
     post:
       operationId: oggToFlacTool
@@ -26194,6 +27466,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/ogg-to-m4a:
     post:
       operationId: oggToM4aTool
@@ -26266,6 +27540,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/m4a-to-flac:
     post:
       operationId: m4aToFlacTool
@@ -26338,6 +27614,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/m4a-to-ogg:
     post:
       operationId: m4aToOggTool
@@ -26410,6 +27688,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/aac-to-ogg:
     post:
       operationId: aacToOggTool
@@ -26482,6 +27762,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/aac-to-m4a:
     post:
       operationId: aacToM4aTool
@@ -26554,6 +27836,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/opus-to-mp3:
     post:
       operationId: opusToMp3Tool
@@ -26626,6 +27910,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/opus-to-wav:
     post:
       operationId: opusToWavTool
@@ -26698,6 +27984,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/opus-to-flac:
     post:
       operationId: opusToFlacTool
@@ -26770,6 +28058,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/opus-to-ogg:
     post:
       operationId: opusToOggTool
@@ -26842,6 +28132,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/opus-to-m4a:
     post:
       operationId: opusToM4aTool
@@ -26914,6 +28206,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/wma-to-mp3:
     post:
       operationId: wmaToMp3Tool
@@ -26986,6 +28280,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/wma-to-wav:
     post:
       operationId: wmaToWavTool
@@ -27058,6 +28354,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/wma-to-flac:
     post:
       operationId: wmaToFlacTool
@@ -27130,6 +28428,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/wma-to-ogg:
     post:
       operationId: wmaToOggTool
@@ -27202,6 +28502,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/wma-to-m4a:
     post:
       operationId: wmaToM4aTool
@@ -27274,6 +28576,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/aiff-to-mp3:
     post:
       operationId: aiffToMp3Tool
@@ -27346,6 +28650,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/aiff-to-wav:
     post:
       operationId: aiffToWavTool
@@ -27418,6 +28724,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/aiff-to-flac:
     post:
       operationId: aiffToFlacTool
@@ -27490,6 +28798,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/aiff-to-ogg:
     post:
       operationId: aiffToOggTool
@@ -27562,6 +28872,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/audio/aiff-to-m4a:
     post:
       operationId: aiffToM4aTool
@@ -27634,6 +28946,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/files/excel-to-csv:
     post:
       operationId: excelToCsvTool
@@ -27721,6 +29035,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/files/otf-to-ttf:
     post:
       operationId: otfToTtfTool
@@ -27793,6 +29109,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/files/woff-to-ttf:
     post:
       operationId: woffToTtfTool
@@ -27865,6 +29183,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/files/woff2-to-ttf:
     post:
       operationId: woff2ToTtfTool
@@ -27937,6 +29257,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/files/ttf-to-woff2:
     post:
       operationId: ttfToWoff2Tool
@@ -28009,6 +29331,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/readyz:
     get:
       operationId: readinessCheck
@@ -28396,6 +29720,8 @@ paths:
           description: 미리보기를 생성할 수 없음
         '429':
           $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/admin/log-level:
     get:
       operationId: getLogLevel
@@ -28600,6 +29926,8 @@ paths:
           description: 가져오기의 파일 중 하나가 20 GiB를 넘습니다. 이 경로에는 자체 크기 제한이 있으며 `MAX_UPLOAD_SIZE_MB`는 적용되지 않습니다.
         '429':
           $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
         '507':
           description: 인증된 아카이브와 확장된 런타임을 위한 저장 공간 부족
   /api/v1/enterprise/scim/token:
@@ -29603,6 +30931,14 @@ x-i18n:
       sourceHash: db6c5c89d359
       provenance: machine
       outputHash: 7bbd4564f999
+    paths./api/v1/tools/image/document-scanner.post.summary:
+      sourceHash: fb2fb5787dcd
+      provenance: machine
+      outputHash: f71a062c64de
+    paths./api/v1/tools/image/document-scanner.post.description:
+      sourceHash: 8951fcefc789
+      provenance: machine
+      outputHash: 7f095450782b
     paths./api/v1/tools/image/rotate.post.summary:
       sourceHash: 816edfdfe65e
       provenance: machine
@@ -29627,6 +30963,14 @@ x-i18n:
       sourceHash: 229888fd01a8
       provenance: machine
       outputHash: b02050d59d0e
+    paths./api/v1/tools/image/signature-for-forms.post.summary:
+      sourceHash: 5912f3936380
+      provenance: human
+      outputHash: 0c65682ed1a2
+    paths./api/v1/tools/image/signature-for-forms.post.description:
+      sourceHash: 1e7903b6aaf0
+      provenance: human
+      outputHash: 46b94665eb8f
     paths./api/v1/tools/image/compress-image-to-20kb.post.summary:
       sourceHash: 7b2b9d14367f
       provenance: machine
@@ -30520,9 +31864,9 @@ x-i18n:
       provenance: machine
       outputHash: 77db3b49df22
     paths./api/v1/config/auth.get.description:
-      sourceHash: 3e372f99b08b
+      sourceHash: ae60c4e9f0be
       provenance: machine
-      outputHash: b59e1d4140c3
+      outputHash: c17bb816befe
     paths./api/v1/jobs/{jobId}.get.summary:
       sourceHash: ea2c3f05a19a
       provenance: machine
@@ -30776,9 +32120,9 @@ x-i18n:
       provenance: machine
       outputHash: 6d391c7e739d
     paths./api/v1/tools/video/aspect-pad.post.description:
-      sourceHash: 288b33cc62de
+      sourceHash: 9718d1646732
       provenance: machine
-      outputHash: 48d7c40ca73e
+      outputHash: 90d3512c12b5
     paths./api/v1/tools/video/blur-pad.post.summary:
       sourceHash: 84af9c217d52
       provenance: machine
@@ -31355,6 +32699,14 @@ x-i18n:
       sourceHash: cb0b0bdeaaa5
       provenance: machine
       outputHash: 17f5d14f9eb4
+    paths./api/v1/tools/pdf/fill-pdf-form.post.summary:
+      sourceHash: 5333347370f4
+      provenance: human
+      outputHash: 41d94d5b625a
+    paths./api/v1/tools/pdf/fill-pdf-form.post.description:
+      sourceHash: 2b56aaf1ae07
+      provenance: human
+      outputHash: 6be6e8a8858a
     paths./api/v1/tools/pdf/redact-pdf.post.summary:
       sourceHash: 1437d196213c
       provenance: machine
@@ -31371,6 +32723,14 @@ x-i18n:
       sourceHash: f107a4082454
       provenance: machine
       outputHash: 7b0177e79a15
+    paths./api/v1/tools/pdf/pdf-to-excel.post.summary:
+      sourceHash: 401e68c7d331
+      provenance: machine
+      outputHash: 942467d77633
+    paths./api/v1/tools/pdf/pdf-to-excel.post.description:
+      sourceHash: f4549b1febd9
+      provenance: machine
+      outputHash: 913eb38a7bfb
     paths./api/v1/tools/pdf/pdf-to-markdown.post.summary:
       sourceHash: 0fdb5364d95b
       provenance: machine
@@ -31379,6 +32739,14 @@ x-i18n:
       sourceHash: 067d922fa568
       provenance: machine
       outputHash: a06b946d0d24
+    paths./api/v1/tools/pdf/extract-pdf-images.post.summary:
+      sourceHash: 6b780c804b62
+      provenance: machine
+      outputHash: '209371158674'
+    paths./api/v1/tools/pdf/extract-pdf-images.post.description:
+      sourceHash: 9eec1fcd018e
+      provenance: machine
+      outputHash: 39e93da7909a
     paths./api/v1/tools/pdf/pdf-to-word.post.summary:
       sourceHash: 283553b063ad
       provenance: machine
@@ -31427,6 +32795,14 @@ x-i18n:
       sourceHash: 6ed58f7ca5ac
       provenance: machine
       outputHash: 69fddaefc2c5
+    paths./api/v1/tools/files/csv-to-sql.post.summary:
+      sourceHash: 382ee88fb747
+      provenance: human
+      outputHash: 30d2bc50f259
+    paths./api/v1/tools/files/csv-to-sql.post.description:
+      sourceHash: a21e4252c70d
+      provenance: human
+      outputHash: 43126327010d
     paths./api/v1/tools/files/json-xml.post.summary:
       sourceHash: 0e374572749d
       provenance: machine
@@ -31456,9 +32832,9 @@ x-i18n:
       provenance: machine
       outputHash: 5676db6f6e64
     paths./api/v1/tools/files/merge-text.post.description:
-      sourceHash: eb21d6096cf1
+      sourceHash: 8c8b25d3fe82
       provenance: machine
-      outputHash: c2a7bbb2a33f
+      outputHash: d688f0d20065
     paths./api/v1/tools/files/yaml-json.post.summary:
       sourceHash: cd3e06c3d51d
       provenance: machine
@@ -31579,6 +32955,14 @@ x-i18n:
       sourceHash: f3d5b592526a
       provenance: machine
       outputHash: 83c13ccf20ba
+    paths./api/v1/tools/image/image-dpi.post.summary:
+      sourceHash: d8401e99a8d3
+      provenance: machine
+      outputHash: 49285f156062
+    paths./api/v1/tools/image/image-dpi.post.description:
+      sourceHash: c429059c41c2
+      provenance: machine
+      outputHash: a34d77f75565
     paths./api/v1/tools/image/image-pad.post.summary:
       sourceHash: 7cbc7ca5de5b
       provenance: machine
@@ -33215,6 +34599,10 @@ x-i18n:
       sourceHash: 21ec0cb68617
       provenance: machine
       outputHash: 0a5996e3b873
+    ptr:/components/responses/ServiceUnavailable/description:
+      sourceHash: 5bf85ab8827f
+      provenance: machine
+      outputHash: 1eee7ccad46f
     ptr:/components/responses/PdfBatchArchive/description:
       sourceHash: 9032c5d54f18
       provenance: machine
@@ -33312,9 +34700,9 @@ x-i18n:
       provenance: machine
       outputHash: fd3e9709774e
     ptr:/paths/~1api~1v1~1tools~1image~1resize/post/requestBody/content/multipart~1form-data/schema/properties/settings/description:
-      sourceHash: b1d409050286
+      sourceHash: c14d29f40add
       provenance: machine
-      outputHash: 0cac72e9124a
+      outputHash: 01a8c9223a3a
     ptr:/paths/~1api~1v1~1tools~1image~1resize/post/responses/200/description:
       sourceHash: 82f006c19be1
       provenance: machine
@@ -33375,6 +34763,26 @@ x-i18n:
       sourceHash: 0fcfb12dfad0
       provenance: machine
       outputHash: 3f38a45f6f11
+    ptr:/paths/~1api~1v1~1tools~1image~1document-scanner/post/requestBody/content/multipart~1form-data/schema/properties/file/description:
+      sourceHash: 98a38389e6c1
+      provenance: machine
+      outputHash: fd3e9709774e
+    ptr:/paths/~1api~1v1~1tools~1image~1document-scanner/post/requestBody/content/multipart~1form-data/schema/properties/settings/description:
+      sourceHash: 3eb0b4fa9f3c
+      provenance: machine
+      outputHash: 88aafd295a28
+    ptr:/paths/~1api~1v1~1tools~1image~1document-scanner/post/responses/200/description:
+      sourceHash: 82f006c19be1
+      provenance: machine
+      outputHash: 4ee0158bfac9
+    ptr:/paths/~1api~1v1~1tools~1image~1document-scanner/post/responses/400/description:
+      sourceHash: c9bbbe834722
+      provenance: machine
+      outputHash: a65096e342c8
+    ptr:/paths/~1api~1v1~1tools~1image~1document-scanner/post/responses/401/description:
+      sourceHash: 0fcfb12dfad0
+      provenance: machine
+      outputHash: 3f38a45f6f11
     ptr:/paths/~1api~1v1~1tools~1image~1rotate/post/requestBody/content/multipart~1form-data/schema/properties/file/description:
       sourceHash: 98a38389e6c1
       provenance: machine
@@ -33420,9 +34828,9 @@ x-i18n:
       provenance: machine
       outputHash: fd3e9709774e
     ptr:/paths/~1api~1v1~1tools~1image~1compress/post/requestBody/content/multipart~1form-data/schema/properties/settings/description:
-      sourceHash: 73df9dc51433
+      sourceHash: 72588c0c365a
       provenance: machine
-      outputHash: 1da5a9bb34e7
+      outputHash: a3550e9ba07e
     ptr:/paths/~1api~1v1~1tools~1image~1compress/post/responses/200/description:
       sourceHash: 82f006c19be1
       provenance: machine
@@ -33434,6 +34842,26 @@ x-i18n:
     ptr:/paths/~1api~1v1~1tools~1image~1compress/post/responses/401/description:
       sourceHash: 0fcfb12dfad0
       provenance: machine
+      outputHash: 3f38a45f6f11
+    ptr:/paths/~1api~1v1~1tools~1image~1signature-for-forms/post/requestBody/content/multipart~1form-data/schema/properties/file/description:
+      sourceHash: 93b9ed34e675
+      provenance: human
+      outputHash: b3ca9a6188c7
+    ptr:/paths/~1api~1v1~1tools~1image~1signature-for-forms/post/requestBody/content/multipart~1form-data/schema/properties/settings/description:
+      sourceHash: 8fd8edfe6996
+      provenance: human
+      outputHash: c5868166c5c2
+    ptr:/paths/~1api~1v1~1tools~1image~1signature-for-forms/post/responses/200/description:
+      sourceHash: b7099b74ef88
+      provenance: human
+      outputHash: 5ccbbed4fc79
+    ptr:/paths/~1api~1v1~1tools~1image~1signature-for-forms/post/responses/400/description:
+      sourceHash: c9bbbe834722
+      provenance: human
+      outputHash: a65096e342c8
+    ptr:/paths/~1api~1v1~1tools~1image~1signature-for-forms/post/responses/401/description:
+      sourceHash: 0fcfb12dfad0
+      provenance: human
       outputHash: 3f38a45f6f11
     ptr:/paths/~1api~1v1~1tools~1image~1compress-image-to-20kb/post/requestBody/content/multipart~1form-data/schema/properties/file/description:
       sourceHash: fc096ef1c0b6
@@ -35108,9 +36536,9 @@ x-i18n:
       provenance: machine
       outputHash: 593e7bbc0801
     ptr:/paths/~1api~1v1~1tools~1image~1ocr/post/responses/503/description:
-      sourceHash: 8577793223fe
+      sourceHash: b49382a17f77
       provenance: machine
-      outputHash: ee8f3a9bdf36
+      outputHash: 8961a51a3f66
     ptr:/paths/~1api~1v1~1tools~1image~1info/post/requestBody/content/multipart~1form-data/schema/properties/file/description:
       sourceHash: 9c9522ae2cb1
       provenance: machine
@@ -36968,9 +38396,9 @@ x-i18n:
       provenance: machine
       outputHash: 17fd224bba8f
     ptr:/paths/~1api~1v1~1tools~1video~1aspect-pad/post/requestBody/content/multipart~1form-data/schema/properties/settings/description:
-      sourceHash: 064a86637c24
+      sourceHash: f0c79d9245f1
       provenance: machine
-      outputHash: 85cf501e5399
+      outputHash: b7b74988857d
     ptr:/paths/~1api~1v1~1tools~1video~1aspect-pad/post/responses/200/description:
       sourceHash: fb43034e42ed
       provenance: machine
@@ -38172,9 +39600,9 @@ x-i18n:
       provenance: machine
       outputHash: c9249d8d549f
     ptr:/paths/~1api~1v1~1tools~1pdf~1nup-pdf/post/requestBody/content/multipart~1form-data/schema/properties/settings/description:
-      sourceHash: 1ad8d1cc5e4a
+      sourceHash: c25566e04a28
       provenance: machine
-      outputHash: 45e751bc56ca
+      outputHash: 1aa309581528
     ptr:/paths/~1api~1v1~1tools~1pdf~1nup-pdf/post/responses/200/description:
       sourceHash: 779949cba319
       provenance: machine
@@ -38551,6 +39979,26 @@ x-i18n:
       sourceHash: 0fcfb12dfad0
       provenance: machine
       outputHash: 3f38a45f6f11
+    ptr:/paths/~1api~1v1~1tools~1pdf~1fill-pdf-form/post/requestBody/content/multipart~1form-data/schema/properties/file/description:
+      sourceHash: 93d61a6c9184
+      provenance: human
+      outputHash: 5e74293bcc18
+    ptr:/paths/~1api~1v1~1tools~1pdf~1fill-pdf-form/post/requestBody/content/multipart~1form-data/schema/properties/settings/description:
+      sourceHash: 5ff3c8ff9c83
+      provenance: human
+      outputHash: 86b5dd4cab3d
+    ptr:/paths/~1api~1v1~1tools~1pdf~1fill-pdf-form/post/responses/200/description:
+      sourceHash: 0b75e25d209a
+      provenance: human
+      outputHash: 65471a519654
+    ptr:/paths/~1api~1v1~1tools~1pdf~1fill-pdf-form/post/responses/400/description:
+      sourceHash: c9bbbe834722
+      provenance: human
+      outputHash: a65096e342c8
+    ptr:/paths/~1api~1v1~1tools~1pdf~1fill-pdf-form/post/responses/401/description:
+      sourceHash: 0fcfb12dfad0
+      provenance: human
+      outputHash: 3f38a45f6f11
     ptr:/paths/~1api~1v1~1tools~1pdf~1redact-pdf/post/requestBody/content/multipart~1form-data/schema/properties/file/description:
       sourceHash: b1a16c108fff
       provenance: machine
@@ -38619,6 +40067,62 @@ x-i18n:
       sourceHash: 0fcfb12dfad0
       provenance: machine
       outputHash: 3f38a45f6f11
+    ptr:/paths/~1api~1v1~1tools~1pdf~1pdf-to-excel/post/requestBody/content/multipart~1form-data/schema/properties/file/description:
+      sourceHash: b1a16c108fff
+      provenance: machine
+      outputHash: 612434be3282
+    ptr:/paths/~1api~1v1~1tools~1pdf~1pdf-to-excel/post/requestBody/content/multipart~1form-data/schema/properties/settings/description:
+      sourceHash: 8a78506d40bf
+      provenance: machine
+      outputHash: 36a93ef3b748
+    ptr:/paths/~1api~1v1~1tools~1pdf~1pdf-to-excel/post/requestBody/content/multipart~1form-data/schema/properties/clientJobId/description:
+      sourceHash: 9e6b02fdac57
+      provenance: machine
+      outputHash: 3eb524f67cf4
+    ptr:/paths/~1api~1v1~1tools~1pdf~1pdf-to-excel/post/responses/200/description:
+      sourceHash: edd1340c01aa
+      provenance: machine
+      outputHash: 3e62c05c72fe
+    ptr:/paths/~1api~1v1~1tools~1pdf~1pdf-to-excel/post/responses/200/content/application~1json/schema/allOf/1/properties/sheets/description:
+      sourceHash: 2fde8986d083
+      provenance: machine
+      outputHash: 6c3ff6220870
+    ptr:/paths/~1api~1v1~1tools~1pdf~1pdf-to-excel/post/responses/200/content/application~1json/schema/allOf/1/properties/tables/description:
+      sourceHash: 063bd55a9d54
+      provenance: machine
+      outputHash: 0f0b44dee02a
+    ptr:/paths/~1api~1v1~1tools~1pdf~1pdf-to-excel/post/responses/200/content/application~1json/schema/allOf/1/properties/pages/description:
+      sourceHash: cdbff05472c9
+      provenance: machine
+      outputHash: 74696da0bc6e
+    ptr:/paths/~1api~1v1~1tools~1pdf~1pdf-to-excel/post/responses/200/content/application~1json/schema/allOf/1/properties/scannedPages/description:
+      sourceHash: 1b9feead5849
+      provenance: machine
+      outputHash: 8b503fe0ada8
+    ptr:/paths/~1api~1v1~1tools~1pdf~1pdf-to-excel/post/responses/200/content/application~1json/schema/allOf/1/properties/scannedPages/properties/count/description:
+      sourceHash: c3fcf2e9899a
+      provenance: machine
+      outputHash: 7bf7078379d8
+    ptr:/paths/~1api~1v1~1tools~1pdf~1pdf-to-excel/post/responses/200/content/application~1json/schema/allOf/1/properties/scannedPages/properties/total/description:
+      sourceHash: cdbff05472c9
+      provenance: machine
+      outputHash: 74696da0bc6e
+    ptr:/paths/~1api~1v1~1tools~1pdf~1pdf-to-excel/post/responses/202/description:
+      sourceHash: 2480a3a6861c
+      provenance: machine
+      outputHash: 9d141b18482d
+    ptr:/paths/~1api~1v1~1tools~1pdf~1pdf-to-excel/post/responses/202/headers/Location/description:
+      sourceHash: e4b6285b4516
+      provenance: machine
+      outputHash: 518ec26a4f6d
+    ptr:/paths/~1api~1v1~1tools~1pdf~1pdf-to-excel/post/responses/400/description:
+      sourceHash: c9bbbe834722
+      provenance: machine
+      outputHash: a65096e342c8
+    ptr:/paths/~1api~1v1~1tools~1pdf~1pdf-to-excel/post/responses/401/description:
+      sourceHash: 0fcfb12dfad0
+      provenance: machine
+      outputHash: 3f38a45f6f11
     ptr:/paths/~1api~1v1~1tools~1pdf~1pdf-to-markdown/post/requestBody/content/multipart~1form-data/schema/properties/file/description:
       sourceHash: 7fd4d9226639
       provenance: machine
@@ -38651,6 +40155,78 @@ x-i18n:
       sourceHash: 0fcfb12dfad0
       provenance: machine
       outputHash: 3f38a45f6f11
+    ptr:/paths/~1api~1v1~1tools~1pdf~1extract-pdf-images/post/requestBody/content/multipart~1form-data/schema/properties/file/description:
+      sourceHash: b1a16c108fff
+      provenance: machine
+      outputHash: 612434be3282
+    ptr:/paths/~1api~1v1~1tools~1pdf~1extract-pdf-images/post/requestBody/content/multipart~1form-data/schema/properties/settings/description:
+      sourceHash: 8e0df35344f3
+      provenance: machine
+      outputHash: 3fcddbc448a7
+    ptr:/paths/~1api~1v1~1tools~1pdf~1extract-pdf-images/post/responses/200/description:
+      sourceHash: 597adfd1171e
+      provenance: machine
+      outputHash: d4a7f64c8818
+    ptr:/paths/~1api~1v1~1tools~1pdf~1extract-pdf-images/post/responses/200/content/application~1json/schema/allOf/1/properties/count/description:
+      sourceHash: a9b4ae3e22e0
+      provenance: machine
+      outputHash: f1ad41c642b8
+    ptr:/paths/~1api~1v1~1tools~1pdf~1extract-pdf-images/post/responses/200/content/application~1json/schema/allOf/1/properties/pages/description:
+      sourceHash: 6acab2454785
+      provenance: machine
+      outputHash: 5af997d4e2f1
+    ptr:/paths/~1api~1v1~1tools~1pdf~1extract-pdf-images/post/responses/200/content/application~1json/schema/allOf/1/properties/format/description:
+      sourceHash: 282efab44eb4
+      provenance: machine
+      outputHash: 7db2fd264797
+    ptr:/paths/~1api~1v1~1tools~1pdf~1extract-pdf-images/post/responses/200/content/application~1json/schema/allOf/1/properties/images/description:
+      sourceHash: b7db6e34f7c0
+      provenance: machine
+      outputHash: 7f948f2261a9
+    ptr:/paths/~1api~1v1~1tools~1pdf~1extract-pdf-images/post/responses/200/content/application~1json/schema/allOf/1/properties/images/items/properties/page/description:
+      sourceHash: 7d7881791f81
+      provenance: machine
+      outputHash: d0926a8cf800
+    ptr:/paths/~1api~1v1~1tools~1pdf~1extract-pdf-images/post/responses/200/content/application~1json/schema/allOf/1/properties/images/items/properties/name/description:
+      sourceHash: 6e12645f3b8b
+      provenance: machine
+      outputHash: cecf978a170f
+    ptr:/paths/~1api~1v1~1tools~1pdf~1extract-pdf-images/post/responses/200/content/application~1json/schema/allOf/1/properties/images/items/properties/width/description:
+      sourceHash: 1fed10bb0048
+      provenance: machine
+      outputHash: 00afdef30990
+    ptr:/paths/~1api~1v1~1tools~1pdf~1extract-pdf-images/post/responses/200/content/application~1json/schema/allOf/1/properties/images/items/properties/height/description:
+      sourceHash: d9f7067cd52d
+      provenance: machine
+      outputHash: 67fd31d71590
+    ptr:/paths/~1api~1v1~1tools~1pdf~1extract-pdf-images/post/responses/200/content/application~1json/schema/allOf/1/properties/images/items/properties/size/description:
+      sourceHash: 5e0e571e608b
+      provenance: machine
+      outputHash: 419a2c882e48
+    ptr:/paths/~1api~1v1~1tools~1pdf~1extract-pdf-images/post/responses/200/content/application~1json/schema/allOf/1/properties/images/items/properties/ext/description:
+      sourceHash: 56151aed72d7
+      provenance: machine
+      outputHash: 867eaf26c898
+    ptr:/paths/~1api~1v1~1tools~1pdf~1extract-pdf-images/post/responses/200/content/application~1json/schema/allOf/1/properties/skippedSmall/description:
+      sourceHash: 20d7a2f4b997
+      provenance: machine
+      outputHash: c0ba0e244f37
+    ptr:/paths/~1api~1v1~1tools~1pdf~1extract-pdf-images/post/responses/200/content/application~1json/schema/allOf/1/properties/skippedLarge/description:
+      sourceHash: bc77c275d86a
+      provenance: machine
+      outputHash: fe54b22d447f
+    ptr:/paths/~1api~1v1~1tools~1pdf~1extract-pdf-images/post/responses/200/content/application~1json/schema/allOf/1/properties/duplicates/description:
+      sourceHash: 0b8f15f0f5d1
+      provenance: machine
+      outputHash: b2c9d650060e
+    ptr:/paths/~1api~1v1~1tools~1pdf~1extract-pdf-images/post/responses/400/description:
+      sourceHash: 4890004e099d
+      provenance: machine
+      outputHash: 8f604cd3dc83
+    ptr:/paths/~1api~1v1~1tools~1pdf~1extract-pdf-images/post/responses/401/description:
+      sourceHash: 0fcfb12dfad0
+      provenance: machine
+      outputHash: 416974a2b8ff
     ptr:/paths/~1api~1v1~1tools~1pdf~1pdf-to-word/post/requestBody/content/multipart~1form-data/schema/properties/file/description:
       sourceHash: 7fd4d9226639
       provenance: machine
@@ -38720,9 +40296,9 @@ x-i18n:
       provenance: machine
       outputHash: 612434be3282
     ptr:/paths/~1api~1v1~1tools~1pdf~1ocr-pdf/post/requestBody/content/multipart~1form-data/schema/properties/settings/description:
-      sourceHash: 05930896f904
+      sourceHash: 7306bbe22b2d
       provenance: machine
-      outputHash: e86f326ac00d
+      outputHash: f5447ec1785f
     ptr:/paths/~1api~1v1~1tools~1pdf~1ocr-pdf/post/requestBody/content/multipart~1form-data/schema/properties/clientJobId/description:
       sourceHash: 9e6b02fdac57
       provenance: machine
@@ -38760,9 +40336,9 @@ x-i18n:
       provenance: machine
       outputHash: 593e7bbc0801
     ptr:/paths/~1api~1v1~1tools~1pdf~1ocr-pdf/post/responses/503/description:
-      sourceHash: 88465ae2500b
+      sourceHash: e0cd30e33d15
       provenance: machine
-      outputHash: 3f349ae2841f
+      outputHash: 9bd1920fb1e4
     ptr:/paths/~1api~1v1~1tools~1files~1chart-maker/post/requestBody/content/multipart~1form-data/schema/properties/file/description:
       sourceHash: 3ed997a967f0
       provenance: machine
@@ -38823,6 +40399,26 @@ x-i18n:
       sourceHash: 0fcfb12dfad0
       provenance: machine
       outputHash: 3f38a45f6f11
+    ptr:/paths/~1api~1v1~1tools~1files~1csv-to-sql/post/requestBody/content/multipart~1form-data/schema/properties/file/description:
+      sourceHash: e0b78ba2123c
+      provenance: human
+      outputHash: a6c1e718ed5a
+    ptr:/paths/~1api~1v1~1tools~1files~1csv-to-sql/post/requestBody/content/multipart~1form-data/schema/properties/settings/description:
+      sourceHash: 2e92db15f289
+      provenance: human
+      outputHash: ea40e0b47b48
+    ptr:/paths/~1api~1v1~1tools~1files~1csv-to-sql/post/responses/200/description:
+      sourceHash: 507eb46c1c3c
+      provenance: human
+      outputHash: 4ebf02bb230e
+    ptr:/paths/~1api~1v1~1tools~1files~1csv-to-sql/post/responses/400/description:
+      sourceHash: c9bbbe834722
+      provenance: human
+      outputHash: a65096e342c8
+    ptr:/paths/~1api~1v1~1tools~1files~1csv-to-sql/post/responses/401/description:
+      sourceHash: 0fcfb12dfad0
+      provenance: human
+      outputHash: 416974a2b8ff
     ptr:/paths/~1api~1v1~1tools~1files~1json-xml/post/requestBody/content/multipart~1form-data/schema/properties/file/description:
       sourceHash: 1c5b282e1a27
       provenance: machine
@@ -38880,9 +40476,9 @@ x-i18n:
       provenance: machine
       outputHash: 3f38a45f6f11
     ptr:/paths/~1api~1v1~1tools~1files~1merge-text/post/requestBody/content/multipart~1form-data/schema/properties/file/description:
-      sourceHash: edb6ac1bcc24
+      sourceHash: aefa71238708
       provenance: machine
-      outputHash: 707b5d1465bc
+      outputHash: bb267409e81e
     ptr:/paths/~1api~1v1~1tools~1files~1merge-text/post/requestBody/content/multipart~1form-data/schema/properties/settings/description:
       sourceHash: 26b420f88b74
       provenance: machine
@@ -39268,6 +40864,26 @@ x-i18n:
       provenance: machine
       outputHash: a65096e342c8
     ptr:/paths/~1api~1v1~1tools~1image~1duotone/post/responses/401/description:
+      sourceHash: 0fcfb12dfad0
+      provenance: machine
+      outputHash: 3f38a45f6f11
+    ptr:/paths/~1api~1v1~1tools~1image~1image-dpi/post/requestBody/content/multipart~1form-data/schema/properties/file/description:
+      sourceHash: 98a38389e6c1
+      provenance: machine
+      outputHash: fd3e9709774e
+    ptr:/paths/~1api~1v1~1tools~1image~1image-dpi/post/requestBody/content/multipart~1form-data/schema/properties/settings/description:
+      sourceHash: 343fff413cee
+      provenance: machine
+      outputHash: 34d09c62299c
+    ptr:/paths/~1api~1v1~1tools~1image~1image-dpi/post/responses/200/description:
+      sourceHash: 82f006c19be1
+      provenance: machine
+      outputHash: 4ee0158bfac9
+    ptr:/paths/~1api~1v1~1tools~1image~1image-dpi/post/responses/400/description:
+      sourceHash: c9bbbe834722
+      provenance: machine
+      outputHash: a65096e342c8
+    ptr:/paths/~1api~1v1~1tools~1image~1image-dpi/post/responses/401/description:
       sourceHash: 0fcfb12dfad0
       provenance: machine
       outputHash: 3f38a45f6f11

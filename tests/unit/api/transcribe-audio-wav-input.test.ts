@@ -9,8 +9,10 @@ import type { ToolProcessCtx } from "../../../apps/api/src/routes/tool-factory.j
 import { fixtures } from "../../fixtures/index.js";
 
 const aiMocks = vi.hoisted(() => ({ transcribeAudio: vi.fn() }));
+const cloudMocks = vi.hoisted(() => ({ transcribeWithOpenAi: vi.fn() }));
 
 vi.mock("@snapotter/ai", () => aiMocks);
+vi.mock("../../../apps/api/src/lib/openai-transcription.js", () => cloudMocks);
 vi.mock("@snapotter/media-engine", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@snapotter/media-engine")>();
   return { ...actual, runFfmpeg: vi.fn(actual.runFfmpeg) };
@@ -69,10 +71,50 @@ describe("transcribe-audio decodes the upload with ffmpeg first", () => {
     );
     expect(transcribeAudio).toHaveBeenCalledWith(
       wavPath,
-      { language: "auto", signal: ctx.signal, toolId: "transcribe-audio" },
+      { language: "auto", model: "small", signal: ctx.signal, toolId: "transcribe-audio" },
       expect.any(Function),
     );
     expect(result.filename).toBe("speech.txt");
+  });
+
+  it("forwards a selected model size", async () => {
+    vi.mocked(runFfmpeg).mockResolvedValueOnce("");
+
+    await runAiToolJob(
+      {
+        ...job("speech.ogg"),
+        settings: { language: "auto", model: "medium", outputFormat: "txt" },
+      },
+      Buffer.from("ogg bytes"),
+      ctx,
+    );
+
+    expect(transcribeAudio).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ model: "medium" }),
+      expect.any(Function),
+    );
+  });
+
+  it("leaves remote transcription to the provider without local WAV conversion", async () => {
+    cloudMocks.transcribeWithOpenAi.mockResolvedValueOnce(TRANSCRIPT);
+    const result = await runAiToolJob(
+      {
+        ...job("speech.ogg"),
+        settings: { language: "en", model: "medium", outputFormat: "srt", provider: "openai" },
+      },
+      Buffer.from("ogg bytes"),
+      ctx,
+    );
+
+    expect(cloudMocks.transcribeWithOpenAi).toHaveBeenCalledWith(
+      join(scratchDir, "audio", "speech.ogg"),
+      { language: "en", timed: true, startProgress: 10 },
+      ctx,
+    );
+    expect(runFfmpeg).not.toHaveBeenCalled();
+    expect(transcribeAudio).not.toHaveBeenCalled();
+    expect(result.filename).toBe("speech.srt");
   });
 
   it("never writes the WAV over an upload that is itself named audio-16k.wav", async () => {

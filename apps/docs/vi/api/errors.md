@@ -1,9 +1,9 @@
 ---
 title: "Mã lỗi"
 description: "Cấu trúc nội dung lỗi, các mã ổn định và cách xử lý từng mã."
-i18n_source_hash: fc63c2358d4c
+i18n_source_hash: f6040e3fd3b7
 i18n_provenance: machine
-i18n_output_hash: 9a6acfec9f48
+i18n_output_hash: 41dca8ff8a46
 i18n_hash_version: 2
 ---
 
@@ -151,10 +151,24 @@ Các công cụ, lần chạy hàng loạt và pipeline cần một gói AI tùy
 | `FEATURE_NOT_INSTALLED` | 409, hoặc 400 từ chế độ khuôn mặt của Smart Crop | Công cụ, hoặc một bước của pipeline hay lần chạy hàng loạt, cần một gói chưa được cài đặt. Nội dung phản hồi gồm `feature` (ID của gói) và `featureName`. | Cài đặt gói trong Cài đặt, rồi thử lại. |
 | `FEATURE_CPU_UNSUPPORTED` | 409 | Việc cài đặt hoặc nhập ngoại tuyến bị từ chối vì các thư viện x86-64 của gói cần AVX mà CPU của máy chủ này không có. Chưa có gì được tải xuống hay cài đặt. Nội dung phản hồi gồm `feature` (ID của gói) và `reason` (`cpu-no-avx`). `GET /api/v1/features` báo cáo cùng gói đó với `compatibility: "incompatible"` và `compatibilityReason: "cpu-no-avx"`. | Chạy SnapOtter trên CPU có AVX, hoặc trên arm64. Các gói khác vẫn cài đặt được. |
 | `FEATURE_INSTALL_BUSY` | 409 | Yêu cầu hủy bị từ chối vì trình cài đặt đang ghi vào môi trường AI dùng chung, và việc dừng nó ở đó sẽ làm hỏng mọi công cụ AI đã cài đặt. | Chờ việc cài đặt hoàn tất, rồi gỡ cài đặt gói nếu bạn không muốn dùng nó. |
+| `install-lock-perms` | 503 | Tệp khóa cài đặt AI trên ổ dữ liệu thuộc về người dùng khác và mọi người đều truy cập được, nên trình cài đặt không lấy khóa. | Quản trị viên sửa quyền sở hữu ổ dữ liệu để `PUID` và `PGID` khớp với người dùng ứng dụng, hoặc xóa `<data>/ai/install.flock`, rồi thử lại. |
 | `FEATURE_INCOMPATIBLE` | 501, hoặc 400 khi Fast OCR nhận một ngôn ngữ mà nó không đọc được | Tính năng đã cài đặt không thể thực hiện chất lượng hoặc ngôn ngữ được yêu cầu. | Đổi thiết lập, hoặc cài đặt một gói hỗ trợ nó. |
+| `TOOL_UNAVAILABLE` | 404 | Bản triển khai hiện tại không thể chạy tác vụ công cụ đã được đưa vào hàng đợi trước đó. | Dùng công cụ được bản triển khai hỗ trợ. |
 | `ENGINE_UNAVAILABLE` | 503 | Một engine cần thiết không thể khởi động, hoặc runtime OCR đã bị gỡ sau khi yêu cầu được xác thực. | Thử lại sau khi quản trị viên sửa chữa hoặc cài đặt lại tính năng. |
 | `BROWSER_NOT_AVAILABLE` | 503 | Chromium chưa được cài đặt, nên HTML sang ảnh không thể chạy. | Nhờ quản trị viên cài đặt trình duyệt. |
 | `BROWSER_CRASHED` | 503 | Trình duyệt chụp màn hình bị lỗi trong lúc kết xuất. | Thử lại yêu cầu. |
+| `AI_PROVIDER_NOT_REMOTE` | 409 | Chỉ có phần cài đặt nhà cung cấp AI cho quản trị viên khi dùng `AI_PROVIDER=openai`. | Chạy bản triển khai với `AI_PROVIDER=openai` hoặc bỏ qua cài đặt nhà cung cấp từ xa. |
+| `AI_PROVIDER_ERROR` | 502 | Nhà cung cấp AI từ xa báo lỗi khi lấy danh sách mô hình. | Kiểm tra URL cơ sở, khóa API và kết nối mạng đi ra rồi thử lại. |
+| `AI_PROVIDER_UNREACHABLE` | 500 | Máy chủ không kết nối được với nhà cung cấp ảnh AI từ xa hoặc yêu cầu đã hết thời gian chờ. | Thử lại sau hoặc kiểm tra URL nhà cung cấp và kết nối mạng đi ra. |
+| `AI_PROVIDER_INVALID_RESPONSE` | 500 | Nhà cung cấp ảnh AI từ xa trả về phản hồi không hợp lệ hoặc ngoài dự kiến. | Kiểm tra xem định dạng yêu cầu, đường dẫn điểm cuối và mô hình ảnh đã chọn có tương thích không. |
+| `AI_PROVIDER_UNSUPPORTED_IMAGE_EDIT` | Tác vụ thất bại | Định dạng yêu cầu không giữ được mặt nạ hoặc độ trong suốt cần thiết. Ảnh chưa được gửi. | Dùng trình sửa ảnh tương thích hoặc gửi ảnh không trong suốt nếu không cần độ trong suốt. |
+| `UNSUPPORTED_OPENAI_IMAGE_TOOL` | 500 | Bộ điều hợp ảnh OpenAI nhận ID công cụ không được hỗ trợ. | Báo lỗi kèm `requestId` và ID công cụ. |
+| `CLOUD_OCR_UNAVAILABLE` | 503 | Cloud OCR chưa được bật hoặc chưa cấu hình khóa API. | Chọn Fast OCR hoặc nhờ quản trị viên bật Cloud OCR và đặt khóa API trong Cài đặt > Nhà cung cấp AI. |
+| `CLOUD_OCR_TIMEOUT` | 504 | Yêu cầu Cloud OCR hết thời gian chờ trước khi nhà cung cấp phản hồi. | Thử lại, gửi ít trang hơn hoặc chọn Fast OCR. |
+| `CLOUD_OCR_UNREACHABLE` | 502 | Máy chủ không kết nối được với nhà cung cấp Cloud OCR. | Thử lại sau hoặc nhờ quản trị viên kiểm tra URL và kết nối mạng đi ra. |
+| `CLOUD_OCR_FAILED` | 502 | Nhà cung cấp Cloud OCR không xử lý được yêu cầu. | Thử lại sau hoặc kiểm tra mô hình Cloud OCR và khóa API đã cấu hình. |
+| `CLOUD_OCR_INVALID_RESPONSE` | 502 | Không thể phân tích phản hồi của nhà cung cấp Cloud OCR. | Thử lại sau hoặc kiểm tra xem mô hình có hỗ trợ hoàn thành hội thoại bằng đầu vào hình ảnh không. |
+| `CLOUD_OCR_INCOMPLETE` | 502 | Nhà cung cấp Cloud OCR trả kết quả bị cắt hoặc không đầy đủ. | Thử lại hoặc chia đầu vào thành các trang nhỏ hơn. |
 
 ## Công cụ {#tool-codes}
 
@@ -170,12 +184,16 @@ Các công cụ, lần chạy hàng loạt và pipeline cần một gói AI tùy
 | `IMAGE_TOO_LARGE` | 400 | Ảnh có nhiều điểm ảnh hơn mức bộ giải mã chấp nhận. | Gửi ảnh nhỏ hơn. |
 | `SVG_TOO_COMPLEX` | 400 | SVG không hoàn tất việc rasterize trong vòng `JOB_TIMEOUT_FAST_S`. Nguyên nhân thường gặp là các bộ lọc trên những hình mà `<use>` lặp lại, vì mỗi bản sao vẽ lại bộ lọc. | Đơn giản hóa các bộ lọc hoặc hình lặp lại, hoặc nhờ quản trị viên nâng giới hạn. |
 | `RESULT_TOO_LARGE` | 400 | Các thiết lập sẽ tạo ra ảnh lớn hơn mức bộ mã hóa hoặc giới hạn điểm ảnh cho phép. | Dùng ảnh nhỏ hơn hoặc các thiết lập cho kết quả nhỏ hơn. |
+| `DPI_UNSUPPORTED_FORMAT` | 400 | Đặt DPI cho ảnh nhận được tệp WebP, GIF, AVIF hoặc JXL, và các vùng chứa này không lưu được độ phân giải in. | Hãy chuyển ảnh sang PNG, JPEG hoặc TIFF trước, rồi đặt DPI. |
 | `PROCESSING_TIMEOUT` | 422 | Content-aware resize vượt quá giới hạn thời gian của công cụ xử lý cho ảnh này. | Hãy thử ảnh nhỏ hơn hoặc kích thước đích lớn hơn. |
 | `DOCUMENT_UNREADABLE` | 400 | LibreOffice hoặc pandoc không mở được tài liệu. Tài liệu có thể bị hỏng, được bảo vệ bằng mật khẩu, hoặc không đúng định dạng như phần mở rộng cho biết. | Kiểm tra tệp mở được trong ứng dụng văn phòng, rồi gửi lại. |
 | `PDF_DAMAGED` | 400 | Engine PDF phát hiện cấu trúc tài liệu bị hỏng. | Chạy tệp qua Repair PDF, rồi thử lại. |
 | `PDF_PASSWORD_PROTECTED` | 400 | PDF bị mã hóa và công cụ này không mở được. | Hãy mở khóa bằng Unlock PDF trước. |
 | `NO_AUDIO_TRACK` | 400 | Tệp không có luồng âm thanh để công cụ âm thanh sử dụng. | Gửi tệp có âm thanh. |
 | `MEDIA_UNDECODABLE` | 400 | ffmpeg không đọc được âm thanh hoặc video: không tìm thấy gói dữ liệu, không có tham số codec, không có atom `moov`, hoặc dữ liệu không phân tích được. | Kiểm tra tệp phát được trong trình phát media, hoặc xuất lại, rồi thử lại. |
+| `AUDIO_DURATION_UNKNOWN` | 400 | Không đọc được độ dài âm thanh, nên không thể lên kế hoạch kích thước tệp mục tiêu. | Hãy dùng chế độ bitrate thay thế, hoặc xuất lại tệp rồi thử lại. |
+| `AUDIO_TARGET_FORMAT_UNSUPPORTED` | 400 | Kích thước mục tiêu được yêu cầu cho định dạng đầu ra có kích thước tệp không theo bitrate: Vorbis là VBR ở đây, còn FLAC và WAV là không mất dữ liệu. | Chọn đầu ra MP3 hoặc M4A, hoặc chuyển sang chế độ bitrate. |
+| `AUDIO_TARGET_UNREACHABLE` | 400 | Mục tiêu nhỏ hơn mức âm thanh có thể đạt ở bitrate thấp nhất được hỗ trợ. | Chọn mục tiêu lớn hơn, hoặc cắt đoạn trước. |
 | `ENCODED_TEXT_INVALID` | 400 | Base64 Encode / Decode nhận đầu vào không phải Base64. Khoảng trắng bị bỏ qua và chấp nhận cả bảng chữ cái chuẩn lẫn an toàn cho URL. | Kiểm tra văn bản xem có ký tự lạ hoặc phần cuối bị cắt không. |
 | `DECODED_DATA_NOT_TEXT` | 400 | Base64 hợp lệ nhưng giải mã ra dữ liệu nhị phân, không phải văn bản UTF-8. | Giải mã bằng công cụ lưu thành tệp thay vì hiển thị văn bản. |
 | `PAGE_OUT_OF_RANGE` | 400 | Phạm vi trang nêu một trang mà PDF không có. | Kiểm tra số trang và gửi phạm vi nằm trong đó. |
@@ -189,8 +207,10 @@ Các công cụ, lần chạy hàng loạt và pipeline cần một gói AI tùy
 | `TARGET_SIZE_UNREACHABLE` | 400 | Nén ảnh, hoặc giới hạn kích thước của ảnh hộ chiếu, không thể đưa tệp xuống dưới kích thước yêu cầu, ngay cả sau khi thu nhỏ. | Yêu cầu kích thước mục tiêu lớn hơn, hoặc cắt ảnh trước. |
 | `TOO_MANY_PAGES` | 400 | OCR được yêu cầu xử lý nhiều trang hơn mức nó xử lý trong một tác vụ. | Chọn ít trang hơn bằng phạm vi trang. |
 | `OCR_OUTPUT_TOO_LARGE` | 500 | OCR trên TIFF nhiều trang đọc hơn 1,000,000 byte văn bản qua các trang của nó, nhiều hơn mức một kết quả có thể lưu. | Tách TIFF thành các tệp nhỏ hơn và chạy OCR trên từng tệp. |
+| `OCR_QUEUE_FAILED` | 503 | Máy chủ không thể thêm tác vụ OCR vào hàng đợi, thường là do Redis hoặc dịch vụ hàng đợi không thể truy cập. | Hãy thử lại sau ít phút. Nếu vẫn tiếp diễn, hãy kiểm tra Redis có đang chạy và truy cập được không. |
 | `METADATA_DAMAGED` | 400 | Edit Metadata phát hiện dữ liệu EXIF hiện có của ảnh bị hỏng, nên không thể ghi lại an toàn. | Xóa metadata bằng Remove Image Metadata trước, rồi chỉnh sửa. |
 | `REMOTE_RESOURCES_DISABLED` | 400 | HTML hoặc Markdown sang PDF phát hiện tham chiếu đến ảnh, stylesheet hoặc phông chữ trên mạng, mà máy chủ không tải về. | Nhúng tài nguyên vào tệp (ví dụ dưới dạng URI `data:`), rồi thử lại. |
+| `CONTENT_POLICY_REJECTED` | 400 | Nhà cung cấp ảnh từ chối chỉnh sửa theo chính sách an toàn nội dung. | Điều chỉnh ảnh hoặc lời nhắc cho phù hợp với chính sách rồi thử lại. |
 
 ## Tệp {#file-codes}
 
@@ -199,9 +219,28 @@ Các công cụ, lần chạy hàng loạt và pipeline cần một gói AI tùy
 | `STORAGE_QUOTA_EXCEEDED` | 413 | Lưu vào Files sẽ vượt quá hạn mức dung lượng của người dùng. | Xóa bớt tệp, hoặc nhờ quản trị viên cấp thêm dung lượng. |
 | `INVALID_STORED_NAME` | 400 | Máy chủ từ chối tên của một tệp đã lưu. | Tải tệp lên lại. |
 
+## Lưu trữ {#storage-codes}
+
+Một route của công cụ hoặc tải lên trả về 503 khi máy chủ không thể lưu tệp tải lên hoặc kết quả. `code` cho biết tình trạng lưu trữ. Phản hồi 503 cũng có thể mang `ENGINE_UNAVAILABLE`, được liệt kê trong [Tính năng và gói AI](#feature-codes).
+
+| `code` | Trạng thái | Ý nghĩa | Cần làm gì |
+|--------|--------|---------|------------|
+| `workspace-cap` | 503 | Các tệp tải lên và kết quả đã lưu đã đạt `MAX_WORKSPACE_SIZE_GB`. Chúng được tính vào hạn mức cho đến khi hết hạn sau `FILE_MAX_AGE_HOURS`, nên hoàn tất một job không trả lại dung lượng. | Xóa các tệp đã lưu, hoặc nhờ quản trị viên tăng `MAX_WORKSPACE_SIZE_GB`. Đặt thành `0` sẽ bỏ hạn mức. |
+| `disk-free-floor` | 503 | Đĩa của máy chủ có ít dung lượng trống hơn ngưỡng tối thiểu, nên nó từ chối các lần ghi mới trước khi thử. | Giải phóng dung lượng trên ổ lưu trữ của máy chủ, rồi thử lại. |
+| `storage-full` | 503 | Lần ghi cục bộ thất bại vì nơi lưu trữ báo đã đầy: `ENOSPC` hoặc `EDQUOT`. | Giải phóng dung lượng trên ổ lưu trữ của máy chủ, rồi thử lại. |
+| `storage-not-writable` | 503 | Lần ghi cục bộ thất bại vì nơi lưu trữ chỉ đọc hoặc máy chủ không được phép ghi ở đó: `EROFS`, `EACCES` hoặc `EPERM`. | Nhờ quản trị viên sửa điểm gắn kết hoặc quyền của ổ, rồi thử lại. |
+| `storage-write-failed` | 503 | Một lần ghi cục bộ khác thất bại, chẳng hạn do hết thời gian chờ hoặc lỗi không thuộc điều kiện nào ở trên. | Thử lại. Nếu vẫn thất bại, quản trị viên kiểm tra ổ lưu trữ. |
+| `storage-unavailable` | 503 | Không thể kết nối tới dịch vụ lưu trữ. Hệ thống tệp cục bộ trả về lỗi I/O, hoặc điểm cuối S3 không phản hồi. | Thử lại sau một lát. Nếu vẫn thất bại, quản trị viên kiểm tra điểm cuối và thông tin đăng nhập S3. |
+
 ## Pipeline và hàng loạt {#pipeline-codes}
 
 Yêu cầu pipeline và hàng loạt trả về các mã tính năng ở trên cho từng bước cần một gói. Một ID tác vụ đã được dùng sẽ trả về `CONFLICT` với trạng thái 409. Hãy gửi ID tác vụ mới.
+
+Một lô chạy xong nhưng không tìm thấy một trong các tệp đã xử lý khi đóng gói sẽ làm tác vụ hoàn tất thất bại, và không có tệp ZIP nào được tạo.
+
+| `code` | Trạng thái | Ý nghĩa | Cần làm gì |
+|--------|--------|---------|------------|
+| `batch-output-missing` | 500 | Một tệp đã xử lý biến mất trước khi lô được đóng gói, thường là do bị xóa khi lô vẫn đang chạy. | Chạy lại lô. |
 
 ## Thiết lập {#settings-codes}
 

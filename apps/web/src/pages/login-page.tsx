@@ -97,6 +97,7 @@ function mfaFailureMessage(
   bodyRetryAfter: unknown,
   header: string | null,
   t: TranslationKeys,
+  locale: string,
   enrolling = false,
 ): { message: string; clearCode: boolean; restart: boolean } {
   if (code === "USER_DISABLED") {
@@ -127,7 +128,7 @@ function mfaFailureMessage(
       message:
         minutes === null
           ? t.auth.mfaThrottledUnknownWait
-          : format(plural(minutes, t.auth.mfaThrottled, t.auth.mfaThrottledPlural), { minutes }),
+          : format(plural(minutes, t.auth.mfaThrottled, locale), { minutes }),
       clearCode: false,
       restart: false,
     };
@@ -307,7 +308,7 @@ function LanguageSelector() {
 }
 
 export function LoginPage() {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const {
     loading: authLoading = false,
     aiProvider,
@@ -447,7 +448,7 @@ export function LoginPage() {
           setError(
             minutes === null
               ? t.auth.loginThrottledUnknownWait
-              : format(plural(minutes, t.auth.loginThrottled, t.auth.loginThrottledPlural), {
+              : format(plural(minutes, t.auth.loginThrottled, locale), {
                   minutes,
                 }),
           );
@@ -537,6 +538,7 @@ export function LoginPage() {
           failure?.retryAfter,
           res.headers.get("Retry-After"),
           t,
+          locale,
         );
         if (restart) {
           restartLogin(message);
@@ -580,6 +582,7 @@ export function LoginPage() {
           failure?.retryAfter,
           res.headers.get("Retry-After"),
           t,
+          locale,
           true,
         );
         if (restart) {

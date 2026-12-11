@@ -14,32 +14,44 @@ export interface SearchableTool {
 
 /**
  * Query words too common to require a match for ("fill and sign", "pdf for
- * print"), plus the "to", "from" and "into" of our Latin-script locales, since
- * people type "png till ico" (sv) or "jpg naar png" (nl) into the English
- * catalog. Words of one or two letters are never required, so "zu", "en" or
- * "do" don't need listing. "file" and "files" pad a query ("merge pdf files")
- * without naming a task, and few tools spell them out (#5190).
+ * print"), plus the "from" and "of" words of our Latin-script locales, since
+ * people type "png von ico" (de) or "pdf dari word" (id) into the English
+ * catalog. The "to" connectives ("nach", "till", "naar", ...) are not here: the
+ * normalizer turns them into "to", which `requiredOf` drops (#5857). Words of
+ * one or two letters are never required, so "zu", "en" or "do" don't need
+ * listing. "file" and "files" pad a query ("merge pdf files") without naming a
+ * task, and few tools spell them out (#5190).
  */
 const STOP_WORDS = new Set([
   ...["and", "or", "with", "for", "my", "of", "in", "on", "by", "at", "how"],
   ...["file", "files"],
-  ...[
-    "nach",
-    "von",
-    "aus",
-    "als",
-    "para",
-    "vers",
-    "menjadi",
-    "dari",
-    "naar",
-    "van",
-    "till",
-    "sang",
-  ],
+  ...["von", "aus", "als", "dari", "van", "sang"],
 ]);
 
-const splitWords = (text: string) => text.split(/[^a-z0-9]+/).filter(Boolean);
+/** A word made only of Latin letters, marks and numbers, where the marks are diacritics. */
+const isLatinWord = (word: string) => !/[^\p{Script=Latin}\p{M}\p{N}]/u.test(word);
+
+/**
+ * Split on anything that is not a Unicode letter, mark or number, so a word
+ * with a diacritic ("größe") or in another script ("画像") stays whole instead
+ * of leaving fragments too short to require (#5856). Marks stay with their base
+ * letter, since removing them from the split would break Devanagari and Thai
+ * words at every vowel sign. Latin diacritics then fold to their base letter
+ * and the German ß to "ss", so "größe" and "grosse" read alike; other scripts
+ * keep their marks because a vowel sign or tone changes the word.
+ */
+const splitWords = (text: string): string[] =>
+  text
+    .split(/[^\p{L}\p{M}\p{N}]+/u)
+    .filter(Boolean)
+    .map((word) =>
+      isLatinWord(word)
+        ? word
+            .normalize("NFD")
+            .replace(/\p{M}+/gu, "")
+            .replace(/ß/g, "ss")
+        : word,
+    );
 
 /**
  * Every word a tool can be found by, both as written ("spreadsheet") and as the
@@ -77,7 +89,20 @@ function requiredWords(query: string, locale: string): string[] {
 }
 
 function requiredOf(words: string[]): string[] {
-  return words.filter((word) => word !== "to" && word.length > 2 && !STOP_WORDS.has(word));
+  return words.filter((word) => word !== "to" && !STOP_WORDS.has(word) && !isShortConnective(word));
+}
+
+/**
+ * A word too short to require a match for. One- and two-letter ASCII words are
+ * the "zu", "en" and "do" of our Latin-script locales, and a single other
+ * character is usually a Japanese particle ("の"), so none of them gates a
+ * result. A two-character CJK word names a whole task ("圧縮", "画像"), so it
+ * does (#5856).
+ */
+function isShortConnective(word: string): boolean {
+  if (word.length > 2) return false;
+  if (word.length === 1) return true;
+  return /^\p{ASCII}+$/u.test(word);
 }
 
 /** Whether a and b are at most one insertion, deletion, substitution or adjacent swap apart. */
@@ -208,20 +233,22 @@ export function filterRelevantTools<T extends SearchableTool>(
 }
 
 /**
- * A bare modality query ("image", "photo") asks for the modality's general
- * tools, not one narrow variant of them. The compress-image size presets repeat
- * the word across name, keywords and description, so "Compress Image to 100 KB"
- * scores level with "Convert Image" and the five presets fill the top of the
- * list (#1365). Move locked size presets behind the general tools for a bare
+ * A bare modality query ("image", "photo", "Bild") asks for the modality's
+ * general tools, not one narrow variant of them. The compress-image size presets
+ * repeat the word across name, keywords and description, so "Compress Image to
+ * 100 KB" scores level with "Convert Image" and the five presets fill the top of
+ * the list (#1365). Move locked size presets behind the general tools for a bare
  * modality query only, so a sized query ("compress image to 50kb") keeps its
- * preset first.
+ * preset first. `locale` knows the native word for the modality, so a German
+ * "Bild" gets the same rule as "image" (#5857).
  */
 export function preferGeneralToolsForBareModality<T>(
   query: string,
   results: T[],
   toolOf: (result: T) => SearchableTool,
+  locale = "en",
 ): T[] {
-  if (!isBareModalityQuery(query)) return results;
+  if (!isBareModalityQuery(query, locale)) return results;
   const general: T[] = [];
   const presets: T[] = [];
   for (const result of results) {

@@ -19,7 +19,7 @@ import { useSettingsStore } from "@/stores/settings-store";
  * that navigates, so the page underneath and any work on it survive the open.
  */
 export function CommandPalette() {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const navigate = useNavigate();
   const { open, closePalette } = useCommandPaletteStore();
   const disabledTools = useSettingsStore((s) => s.disabledTools);
@@ -56,7 +56,7 @@ export function CommandPalette() {
     [disabledTools, deploymentDisabledTools, experimentalEnabled],
   );
 
-  const results = useFuseSearch(visibleTools, query);
+  const results = useFuseSearch(visibleTools, query, locale, t);
   const isSearching = query.length > 0;
   const activeTool = results[activeIndex];
 

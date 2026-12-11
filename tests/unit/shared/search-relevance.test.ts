@@ -144,6 +144,38 @@ describe("filterRelevantTools", () => {
     const compress = tool("compress", { name: "Compress Image", keywords: ["compress"] });
     expect(filterRelevantTools(query, [compress], [], locale)).toEqual([compress]);
   });
+
+  // #5856: splitting on [^a-z0-9] left "größe" as ["gr", "e"], so neither
+  // fragment was required and every fuzzy hit survived.
+  it("keeps a diacritic query word whole and folds it for matching", () => {
+    const resize = tool("resize", { name: "Größe ändern" });
+    const crop = tool("crop");
+    expect(filterRelevantTools("größe", [resize, crop], [], "de")).toEqual([resize]);
+    expect(filterRelevantTools("größe", [crop], [], "de")).toEqual([]);
+    expect(filterRelevantTools("grosse", [resize], [], "de")).toEqual([resize]);
+  });
+
+  // #5856: a two-character CJK word names a whole task, so it gates a result
+  // even though a Latin connective of the same length never does.
+  it("requires a two-character Japanese word", () => {
+    const imageInfo = tool("image-info", { keywords: ["画像"] });
+    const crop = tool("crop");
+    expect(filterRelevantTools("画像", [imageInfo, crop], [], "ja")).toEqual([imageInfo]);
+    expect(filterRelevantTools("画像", [crop], [], "ja")).toEqual([]);
+  });
+
+  it("ignores a one-character Japanese particle", () => {
+    const merge = tool("merge-pdf", { keywords: ["結合"] });
+    const crop = tool("crop");
+    expect(filterRelevantTools("の 結合", [merge, crop], [], "ja")).toEqual([merge]);
+  });
+
+  it("leaves scripts whose vowel signs are combining marks alone", () => {
+    // Stripping Devanagari marks would reduce "हिंदी" and "हद" to the same word.
+    const hindi = tool("hindi-info", { keywords: ["हिंदी"] });
+    const other = tool("other", { keywords: ["हद"] });
+    expect(filterRelevantTools("हिंदी", [hindi, other], [], "hi")).toEqual([hindi]);
+  });
 });
 
 describe("withConverterFallback", () => {
@@ -170,6 +202,21 @@ describe("withConverterFallback", () => {
       tool("favicon", { keywords: ["jpg to ico"] }),
     ];
     expect(withConverterFallback("jpg to ico", [], withKeyword)).toEqual([]);
+  });
+
+  // #5857: the pair regex only knows "to", so a native connective has to reach
+  // the fallback through the normalizer.
+  it.each([
+    "mp3 nach ogg",
+    "mp3 zu ogg",
+    "mp3 till ogg",
+    "mp3 naar ogg",
+    "mp3 tot ogg",
+    "mp3 vers ogg",
+    "mp3 para ogg",
+    "mp3 a ogg",
+  ])("reads the native connective in %j", (query) => {
+    expect(withConverterFallback(query, [oggToMp3], all)).toEqual([convertAudio, oggToMp3]);
   });
 
   it("offers nothing when no converter takes both formats", () => {
@@ -200,6 +247,28 @@ describe("preferGeneralToolsForBareModality", () => {
       convert,
       to20,
     ]);
+  });
+
+  // #5857: the word only counts in its own locale, so "Bild" gets the rule and
+  // an English "Bild" does not.
+  it.each([
+    ["Bild", "de"],
+    ["Bilder", "de"],
+    ["Foto", "de"],
+    ["Afbeelding", "nl"],
+    ["bild", "sv"],
+    ["画像", "ja"],
+  ])("reads %j as a bare image query in %s", (query, locale) => {
+    expect(preferGeneralToolsForBareModality(query, [to20, convert], identity, locale)).toEqual([
+      convert,
+      to20,
+    ]);
+  });
+
+  it("leaves a German task query alone so its preset still leads", () => {
+    expect(
+      preferGeneralToolsForBareModality("Bild komprimieren", [to20, convert], identity, "de"),
+    ).toEqual([to20, convert]);
   });
 
   it("leaves a sized query alone so its preset still leads", () => {

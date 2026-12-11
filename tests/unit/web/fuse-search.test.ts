@@ -223,12 +223,13 @@ describe("a remove query doesn't rank the tools that add the thing (#4818)", () 
 
 describe("a query with no real match reaches the empty state (#4818)", () => {
   // Tools we don't have: the empty state's feedback prompt is how we hear about them.
-  it.each(["email", "discord", "youtube", "curve text", "text to audio"])(
-    "%s finds nothing",
-    (q) => {
-      expect(search(q)).toEqual([]);
-    },
-  );
+  it.each(["discord", "youtube", "curve text", "text to audio"])("%s finds nothing", (q) => {
+    expect(search(q)).toEqual([]);
+  });
+
+  it("email finds merge-text now that it accepts .eml", () => {
+    expect(search("email")[0]).toBe("merge-text");
+  });
 
   it.each([
     ["crp image", "crop"],
@@ -245,6 +246,10 @@ describe("a query with no real match reaches the empty state (#4818)", () => {
     ["make pdf smaller", "compress-pdf"],
     ["make video smaller", "compress-video"],
     ["jpg naar png", "jpg-to-png"],
+    // #5857: the connective mapping is locale-independent, so the English
+    // catalog answers a native "x to y" too.
+    ["jpg nach bmp", "convert"],
+    ["jpg naar bmp", "convert"],
     ["ttf to otf", "convert-font"],
     ["base64 decode", "base64"],
   ])("a typo or synonym like %s still finds %s", (q, id) => {

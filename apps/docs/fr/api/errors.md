@@ -1,9 +1,9 @@
 ---
 title: "Codes d'erreur"
 description: "La forme du corps d'erreur, les codes stables et la marche à suivre pour chacun."
-i18n_source_hash: fc63c2358d4c
+i18n_source_hash: f6040e3fd3b7
 i18n_provenance: machine
-i18n_output_hash: ec81873da353
+i18n_output_hash: 1a681a043d3f
 i18n_hash_version: 2
 ---
 
@@ -151,10 +151,24 @@ Les outils, les exécutions par lot et les pipelines qui nécessitent un bundle 
 | `FEATURE_NOT_INSTALLED` | 409, ou 400 depuis le mode visage de Smart Crop | L'outil, ou une étape d'un pipeline ou d'un lot, nécessite un bundle qui n'est pas installé. Le corps inclut `feature` (l'ID du bundle) et `featureName`. | Installez le bundle dans les Paramètres, puis réessayez. |
 | `FEATURE_CPU_UNSUPPORTED` | 409 | Une installation ou un import hors ligne a été refusé car les bibliothèques x86-64 du bundle nécessitent AVX et le CPU de ce serveur ne l'a pas. Rien n'a été téléchargé ni installé. Le corps inclut `feature` (l'ID du bundle) et `reason` (`cpu-no-avx`). `GET /api/v1/features` signale le même bundle avec `compatibility: "incompatible"` et `compatibilityReason: "cpu-no-avx"`. | Exécutez SnapOtter sur un CPU avec AVX, ou sur arm64. Les autres bundles s'installent normalement. |
 | `FEATURE_INSTALL_BUSY` | 409 | Une annulation a été refusée parce que l'installateur écrit dans l'environnement IA partagé, et l'arrêter à ce moment-là casserait tous les outils IA installés. | Attendez la fin de l'installation, puis désinstallez le bundle si vous n'en voulez pas. |
+| `install-lock-perms` | 503 | Le fichier de verrouillage de l'installation IA sur le volume de données appartient à un autre utilisateur et est accessible à tous, donc l'installateur ne prend pas le verrou. | Un administrateur corrige la propriété du volume de données pour que `PUID` et `PGID` correspondent à l'utilisateur de l'application, ou supprime `<data>/ai/install.flock`, puis réessaie. |
 | `FEATURE_INCOMPATIBLE` | 501, ou 400 quand Fast OCR reçoit une langue qu'il ne sait pas lire | La fonctionnalité installée ne peut pas fournir la qualité ou la langue demandée. | Modifiez le paramètre, ou installez un bundle qui le prend en charge. |
+| `TOOL_UNAVAILABLE` | 404 | Ce déploiement ne peut pas exécuter une tâche d’outil déjà mise en file d’attente. | Utilisez un outil pris en charge par le déploiement. |
 | `ENGINE_UNAVAILABLE` | 503 | Un moteur requis n'a pas pu démarrer, ou un runtime OCR a été supprimé après la validation de la requête. | Réessayez après la réparation ou la réinstallation de la fonctionnalité par un administrateur. |
 | `BROWSER_NOT_AVAILABLE` | 503 | Chromium n'est pas installé, donc HTML vers image ne peut pas s'exécuter. | Demandez à un administrateur d'installer le navigateur. |
 | `BROWSER_CRASHED` | 503 | Le navigateur de capture d'écran a planté pendant le rendu. | Réessayez la requête. |
+| `AI_PROVIDER_NOT_REMOTE` | 409 | Les paramètres d’administration du fournisseur d’IA ne sont disponibles qu’avec `AI_PROVIDER=openai`. | Lancez l’instance avec `AI_PROVIDER=openai` ou ignorez les paramètres du fournisseur distant. |
+| `AI_PROVIDER_ERROR` | 502 | Le fournisseur d’IA distant a renvoyé une erreur lors du listage des modèles. | Vérifiez l’URL de base du fournisseur, la clé API et l’accès réseau sortant, puis réessayez. |
+| `AI_PROVIDER_UNREACHABLE` | 500 | Le serveur n’a pas pu joindre le fournisseur d’images IA distant ou la requête a expiré. | Réessayez plus tard ou vérifiez l’URL du fournisseur et l’accès réseau sortant. |
+| `AI_PROVIDER_INVALID_RESPONSE` | 500 | Le fournisseur d’images IA distant a renvoyé une réponse invalide ou inattendue. | Vérifiez que le format de requête choisi, le chemin du point de terminaison et le modèle d’image correspondent. |
+| `AI_PROVIDER_UNSUPPORTED_IMAGE_EDIT` | Échec de la tâche | Le format de requête ne permet pas de conserver le masque ou la transparence requis. L’image n’a pas été envoyée. | Utilisez un éditeur compatible ou envoyez une image opaque si la transparence n’est pas nécessaire. |
+| `UNSUPPORTED_OPENAI_IMAGE_TOOL` | 500 | Un identifiant d’outil non pris en charge a été transmis à l’adaptateur d’images OpenAI. | Signalez le problème avec le `requestId` et l’identifiant de l’outil. |
+| `CLOUD_OCR_UNAVAILABLE` | 503 | Cloud OCR n’est pas activé sur ce déploiement ou aucune clé API n’est configurée. | Choisissez Fast OCR ou demandez à un administrateur d’activer Cloud OCR et de configurer une clé API dans Paramètres > Fournisseur d’IA. |
+| `CLOUD_OCR_TIMEOUT` | 504 | La requête Cloud OCR a expiré avant la réponse du fournisseur. | Réessayez, utilisez moins de pages ou choisissez Fast OCR. |
+| `CLOUD_OCR_UNREACHABLE` | 502 | Le serveur n’a pas pu joindre le fournisseur Cloud OCR. | Réessayez plus tard ou demandez à un administrateur de vérifier l’URL du fournisseur et l’accès réseau sortant. |
+| `CLOUD_OCR_FAILED` | 502 | Le fournisseur Cloud OCR n’a pas pu traiter la requête. | Réessayez plus tard ou vérifiez le modèle Cloud OCR et la clé API configurés. |
+| `CLOUD_OCR_INVALID_RESPONSE` | 502 | La réponse du fournisseur Cloud OCR n’a pas pu être analysée. | Réessayez plus tard ou vérifiez que le modèle Cloud OCR prend en charge les complétions de chat avec des images. |
+| `CLOUD_OCR_INCOMPLETE` | 502 | Le fournisseur Cloud OCR a renvoyé un résultat tronqué ou incomplet. | Réessayez ou divisez l’entrée en pages plus petites. |
 
 ## Outils {#tool-codes}
 
@@ -170,12 +184,16 @@ Les outils, les exécutions par lot et les pipelines qui nécessitent un bundle 
 | `IMAGE_TOO_LARGE` | 400 | L'image a plus de pixels que le décodeur n'en accepte. | Envoyez une image plus petite. |
 | `SVG_TOO_COMPLEX` | 400 | Le SVG n'a pas fini d'être rastérisé dans le délai `JOB_TIMEOUT_FAST_S`. La cause habituelle est un filtre appliqué à des formes que `<use>` répète, car chaque copie repeint le filtre. | Simplifiez les filtres ou les formes répétées, ou demandez à un administrateur d'augmenter la limite. |
 | `RESULT_TOO_LARGE` | 400 | Les paramètres produiraient une image plus grande que ne le permet la limite de l'encodeur ou de pixels. | Utilisez une image plus petite ou des paramètres qui donnent un résultat plus petit. |
+| `DPI_UNSUPPORTED_FORMAT` | 400 | Définir la résolution DPI a reçu un fichier WebP, GIF, AVIF ou JXL, et ces conteneurs ne peuvent pas stocker de résolution d'impression. | Convertissez d'abord l'image en PNG, JPEG ou TIFF, puis définissez la DPI. |
 | `PROCESSING_TIMEOUT` | 422 | Content-aware resize a dépassé la limite de temps du moteur pour cette image. | Essayez une image plus petite ou une taille cible plus grande. |
 | `DOCUMENT_UNREADABLE` | 400 | LibreOffice ou pandoc n'a pas pu ouvrir le document. Il est peut-être endommagé, protégé par mot de passe, ou n'est pas au format indiqué par son extension. | Vérifiez que le fichier s'ouvre dans une application bureautique, puis renvoyez-le. |
 | `PDF_DAMAGED` | 400 | Le moteur PDF a trouvé une structure de document corrompue. | Passez le fichier dans Repair PDF, puis réessayez. |
 | `PDF_PASSWORD_PROTECTED` | 400 | Le PDF est chiffré et cet outil ne peut pas l'ouvrir. | Déverrouillez-le d'abord avec Unlock PDF. |
 | `NO_AUDIO_TRACK` | 400 | Le fichier n'a pas de flux audio utilisable par un outil audio. | Envoyez un fichier qui contient de l'audio. |
 | `MEDIA_UNDECODABLE` | 400 | ffmpeg n'a pas pu lire l'audio ou la vidéo : il n'a trouvé aucun paquet, aucun paramètre de codec, aucun atome `moov`, ou des données qu'il ne sait pas analyser. | Vérifiez que le fichier se lit dans un lecteur multimédia, ou réexportez-le, puis réessayez. |
+| `AUDIO_DURATION_UNKNOWN` | 400 | La durée de l'audio n'a pas pu être lue, donc une taille de fichier cible ne peut pas être planifiée. | Utilisez plutôt le mode débit, ou réexportez le fichier puis réessayez. |
+| `AUDIO_TARGET_FORMAT_UNSUPPORTED` | 400 | Une taille cible a été demandée pour un format de sortie dont la taille de fichier ne suit pas son débit : Vorbis est en VBR ici, et FLAC et WAV sont sans perte. | Choisissez une sortie MP3 ou M4A, ou passez en mode débit. |
+| `AUDIO_TARGET_UNREACHABLE` | 400 | La cible est plus petite que ce que l'audio peut atteindre au débit le plus bas pris en charge. | Choisissez une cible plus grande, ou coupez d'abord le clip. |
 | `ENCODED_TEXT_INVALID` | 400 | Base64 Encode / Decode a reçu une entrée qui n'est pas du Base64. Les espaces sont ignorés et l'alphabet standard comme l'alphabet compatible URL sont acceptés. | Vérifiez que le texte ne contient pas de caractères parasites ou une fin tronquée. |
 | `DECODED_DATA_NOT_TEXT` | 400 | Le Base64 est valide mais se décode en données binaires, pas en texte UTF-8. | Décodez-le avec un outil qui enregistre un fichier au lieu d'afficher du texte. |
 | `PAGE_OUT_OF_RANGE` | 400 | La plage de pages désigne une page que le PDF n'a pas. | Vérifiez le nombre de pages et envoyez une plage qui y est contenue. |
@@ -189,8 +207,10 @@ Les outils, les exécutions par lot et les pipelines qui nécessitent un bundle 
 | `TARGET_SIZE_UNREACHABLE` | 400 | La compression, ou la limite de taille d'une photo d'identité, ne peut pas amener le fichier sous la taille demandée, même après réduction. | Demandez une taille cible plus grande, ou recadrez d'abord l'image. |
 | `TOO_MANY_PAGES` | 400 | L'OCR a reçu la demande de traiter plus de pages qu'il n'en traite en une tâche. | Sélectionnez moins de pages avec la plage de pages. |
 | `OCR_OUTPUT_TOO_LARGE` | 500 | L'OCR d'un TIFF multipage a lu plus de 1 000 000 d'octets de texte sur l'ensemble de ses pages, ce qui dépasse ce qu'un résultat peut stocker. | Découpez le TIFF en fichiers plus petits et lancez l'OCR sur chacun. |
+| `OCR_QUEUE_FAILED` | 503 | Le serveur n'a pas pu ajouter la tâche OCR à sa file d'attente, généralement parce que Redis ou le service de file d'attente est inaccessible. | Réessayez sous peu. Si le problème persiste, vérifiez que Redis est en cours d'exécution et accessible. |
 | `METADATA_DAMAGED` | 400 | Edit Metadata a constaté que les données EXIF existantes de l'image sont endommagées, donc il ne peut pas les réécrire en toute sécurité. | Supprimez d'abord les métadonnées avec Remove Image Metadata, puis modifiez. |
 | `REMOTE_RESOURCES_DISABLED` | 400 | HTML ou Markdown vers PDF a trouvé une référence à une image, une feuille de style ou une police sur le réseau, que le serveur ne récupère pas. | Intégrez la ressource dans le fichier (par exemple sous forme d'URI `data:`), puis réessayez. |
+| `CONTENT_POLICY_REJECTED` | 400 | Le fournisseur d’images a refusé la modification en vertu de sa politique de sécurité des contenus. | Adaptez l’image ou la consigne à cette politique, puis réessayez. |
 
 ## Fichiers {#file-codes}
 
@@ -199,9 +219,28 @@ Les outils, les exécutions par lot et les pipelines qui nécessitent un bundle 
 | `STORAGE_QUOTA_EXCEEDED` | 413 | L'enregistrement dans Fichiers dépasserait le quota de stockage de l'utilisateur. | Supprimez des fichiers, ou demandez plus d'espace à un administrateur. |
 | `INVALID_STORED_NAME` | 400 | Le serveur a rejeté un nom de fichier stocké. | Téléversez à nouveau le fichier. |
 
+## Stockage {#storage-codes}
+
+Une route d'outil ou de téléversement répond 503 lorsque le serveur ne peut pas stocker le téléversement ou le résultat. `code` nomme la condition de stockage. Un 503 peut aussi porter `ENGINE_UNAVAILABLE`, listé sous [Fonctionnalités et bundles d'IA](#feature-codes).
+
+| `code` | Statut | Signification | Que faire |
+|--------|--------|---------|------------|
+| `workspace-cap` | 503 | Les téléversements et résultats stockés ont atteint `MAX_WORKSPACE_SIZE_GB`. Ils comptent dans la limite jusqu'à leur expiration après `FILE_MAX_AGE_HOURS`, donc terminer une tâche ne rend pas l'espace. | Supprimez des fichiers stockés, ou demandez à un administrateur d'augmenter `MAX_WORKSPACE_SIZE_GB`. La valeur `0` supprime la limite. |
+| `disk-free-floor` | 503 | Le disque du serveur a moins d'espace libre que son seuil, il refuse donc les nouvelles écritures avant de les tenter. | Libérez de l'espace sur le volume de stockage du serveur, puis réessayez. |
+| `storage-full` | 503 | L'écriture locale a échoué parce que le stockage a signalé qu'il est plein : `ENOSPC` ou `EDQUOT`. | Libérez de l'espace sur le volume de stockage du serveur, puis réessayez. |
+| `storage-not-writable` | 503 | L'écriture locale a échoué parce que le stockage est en lecture seule ou que le serveur n'a pas le droit d'y écrire : `EROFS`, `EACCES` ou `EPERM`. | Demandez à un administrateur de corriger le montage ou les permissions du volume, puis réessayez. |
+| `storage-write-failed` | 503 | Une autre écriture locale a échoué, par exemple un délai d'attente ou une erreur qui ne relève d'aucune condition ci-dessus. | Réessayez. Si l'échec persiste, un administrateur vérifie le volume de stockage. |
+| `storage-unavailable` | 503 | Le service de stockage est injoignable. Le système de fichiers local a renvoyé une erreur d'E/S, ou le point de terminaison S3 n'a pas répondu. | Réessayez après un court délai. Si l'échec persiste, un administrateur vérifie le point de terminaison et les identifiants S3. |
+
 ## Pipelines et lots {#pipeline-codes}
 
 Les requêtes de pipeline et de lot renvoient les codes de fonctionnalité ci-dessus pour chaque étape qui nécessite un bundle. Un ID de tâche déjà utilisé renvoie `CONFLICT` avec le statut 409. Envoyez un nouvel ID de tâche.
+
+Un lot qui se termine sans retrouver l'un de ses fichiers traités au moment de l'empaquetage fait échouer la tâche de finalisation, et aucun ZIP n'est produit.
+
+| `code` | Statut | Signification | Que faire |
+|--------|--------|---------|------------|
+| `batch-output-missing` | 500 | Un fichier traité a disparu avant l'empaquetage du lot, souvent parce qu'il a été supprimé pendant que le lot tournait encore. | Relancez le lot. |
 
 ## Paramètres {#settings-codes}
 

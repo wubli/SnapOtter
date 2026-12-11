@@ -1,8 +1,8 @@
 ---
 description: "すべての SnapOtter 環境変数とデフォルト値。認証、ストレージ、AI モデル、分析などを設定します。"
-i18n_source_hash: 0e2d19103f7b
+i18n_source_hash: c5e535b934b0
 i18n_provenance: machine
-i18n_output_hash: 9940f73828ae
+i18n_output_hash: 0ba50b02ea8e
 i18n_hash_version: 2
 ---
 
@@ -175,6 +175,8 @@ SnapOtter は各処理バイナリをコンテナ内の `$PATH` から探すた�
 | `PDFCPU_PATH` | （空） | `pdfcpu` のパス。一部の PDF ツールで使用されます。 |
 | `GS_PATH` | （空） | PDF ツールと PDF OCR が使用する Ghostscript の `gs` へのパスです。 |
 | `PANDOC_PATH` | （空） | ドキュメント変換で使用する `pandoc` へのパスです。 |
+| `TESSERACT_PATH` | （空） | OCR ツールと PDF OCR で使用する `tesseract` へのパスです。 |
+| `CAIRE_PATH` | （空） | コンテンツに応じたリサイズで使用する `caire` へのパスです。 |
 | `SNAPOTTER_FONT_FILE` | （空） | 動画に描画するテキスト（字幕の焼き込み、動画の透かし）に使うフォントファイルです。空の場合は、イメージが最初に見つけたフォントを使用します。 |
 | `SNAPOTTER_FONT_FAMILY` | （空） | `SNAPOTTER_FONT_FILE` のフォントファミリー名です。空の場合は `Sans` になります。 |
 | `SNAPOTTER_HW_ACCEL` | （空） | ハードウェア ビデオ エンコーダーのファミリー。`nvenc` または `vaapi`。空の場合はソフトウェア エンコードになります。 |
