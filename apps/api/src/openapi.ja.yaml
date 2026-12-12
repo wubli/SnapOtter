@@ -129,6 +129,7 @@ components:
           schema:
             type: string
             format: binary
+          example: (binary data)
   schemas:
     Error:
       type: object
@@ -423,6 +424,159 @@ components:
               type: string
             plan:
               type: string
+    ScimUser:
+      type: object
+      required:
+        - schemas
+        - id
+        - userName
+        - active
+        - emails
+        - name
+        - groups
+        - meta
+      properties:
+        schemas:
+          type: array
+          items:
+            type: string
+        id:
+          type: string
+        userName:
+          type: string
+        externalId:
+          type: string
+        active:
+          type: boolean
+        emails:
+          type: array
+          items:
+            type: object
+            required:
+              - value
+              - primary
+            properties:
+              value:
+                type: string
+              primary:
+                type: boolean
+        name:
+          type: object
+          required:
+            - formatted
+          properties:
+            formatted:
+              type: string
+        groups:
+          type: array
+          items:
+            type: object
+            required:
+              - value
+              - display
+            properties:
+              value:
+                type: string
+              display:
+                type: string
+        meta:
+          type: object
+          required:
+            - resourceType
+          properties:
+            resourceType:
+              type: string
+            created:
+              type: string
+              format: date-time
+            lastModified:
+              type: string
+              format: date-time
+    ScimGroup:
+      type: object
+      required:
+        - schemas
+        - id
+        - displayName
+        - members
+        - meta
+      properties:
+        schemas:
+          type: array
+          items:
+            type: string
+        id:
+          type: string
+        displayName:
+          type: string
+        members:
+          type: array
+          items:
+            type: object
+            required:
+              - value
+              - display
+            properties:
+              value:
+                type: string
+              display:
+                type: string
+        meta:
+          type: object
+          required:
+            - resourceType
+          properties:
+            resourceType:
+              type: string
+            created:
+              type: string
+              format: date-time
+    ScimUserListResponse:
+      type: object
+      required:
+        - schemas
+        - totalResults
+        - startIndex
+        - itemsPerPage
+        - Resources
+      properties:
+        schemas:
+          type: array
+          items:
+            type: string
+        totalResults:
+          type: integer
+        startIndex:
+          type: integer
+        itemsPerPage:
+          type: integer
+        Resources:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScimUser'
+    ScimGroupListResponse:
+      type: object
+      required:
+        - schemas
+        - totalResults
+        - startIndex
+        - itemsPerPage
+        - Resources
+      properties:
+        schemas:
+          type: array
+          items:
+            type: string
+        totalResults:
+          type: integer
+        startIndex:
+          type: integer
+        itemsPerPage:
+          type: integer
+        Resources:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScimGroup'
 security:
   - bearerAuth: []
 paths:
@@ -476,8 +630,10 @@ paths:
                   type: string
                   description: |
                     オプションを含む JSON 文字列:
-                    - `width` (number, 省略可) - 目標の幅（ピクセル）
-                    - `height` (number, 省略可) - 目標の高さ（ピクセル）
+                    - `width` (number, 省略可) - 目標の幅。`unit` が `px` の場合はピクセル（整数）、それ以外は選択した単位の物理サイズ
+                    - `height` (number, 省略可) - 目標の高さ。`unit` が `px` の場合はピクセル（整数）、それ以外は選択した単位の物理サイズ
+                    - `unit` (string, デフォルト "px") - 次のいずれか: px, cm, mm, in。cm、mm、in は `dpi` で幅と高さをピクセルに変換します。`percentage` や `preset` とは併用できません
+                    - `dpi` (整数, デフォルト 300, 最大 2400) - 物理単位の変換に使う印刷解像度。出力にも書き込まれます。物理モードはアニメーション APNG、複数ページ TIFF、密度を保存できない形式（WebP、GIF、AVIF、JXL）では拒否されます
                     - `fit` (string, デフォルト "contain"、プリセット使用時は "cover") - 次のいずれか: contain, cover, fill, inside, outside
                     - `withoutEnlargement` (boolean, デフォルト false) - 拡大を防止
                     - `percentage` (number, 省略可) - 固定サイズの代わりに割合で拡大縮小
@@ -1025,7 +1181,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -1100,7 +1256,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -1175,7 +1331,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -1250,7 +1406,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -1325,7 +1481,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -1818,7 +1974,7 @@ paths:
                   description: メインの optimize-for-web エンドポイントと同じ設定
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
       responses:
         '200':
           description: 最適化された画像のバイナリ
@@ -2724,6 +2880,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/colorize:
     post:
       operationId: colorizeImage
@@ -3713,7 +3871,7 @@ paths:
             example:
               file:
                 - photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -6381,6 +6539,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UnauthorizedError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/html-to-image:
     post:
       operationId: captureWebpage
@@ -6514,7 +6674,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
         '503':
-          description: ブラウザサービスが利用できません
+          description: ブラウザサービスが利用できない（Chromium がインストールされていない場合は `BROWSER_NOT_AVAILABLE`、レンダリングのクラッシュが繰り返されてブラウザが恒久的に無効化された場合、または一時的に利用できなくなった場合は `BROWSER_CRASHED`）か、サーバーがキャプチャの入力または結果を保存できません（`workspace-cap`、`disk-free-floor`、`storage-full`、`storage-not-writable`、`storage-write-failed`、または `storage-unavailable`）。しばらく待ってから再試行してください。ストレージ障害は容量が解放されるかストレージサービスが復旧すると解消されます。
           content:
             application/json:
               schema:
@@ -10962,7 +11122,7 @@ paths:
       tags:
         - Video
       summary: 動画の圧縮
-      description: 品質を制御しながら動画のファイルサイズを縮小します。
+      description: 品質を制御しながら、または目標のファイルサイズに合わせて動画のファイルサイズを縮小します。
       security:
         - bearerAuth: []
       requestBody:
@@ -10982,8 +11142,10 @@ paths:
                   type: string
                   description: |
                     オプションを含む JSON 文字列:
-                    - `quality` (string, デフォルト "balanced") - 次のいずれか: light, balanced, strong
+                    - `mode` (string, デフォルト "quality") - 次のいずれか: quality, targetSize
+                    - `quality` (string, デフォルト "balanced") - 次のいずれか: light, balanced, strong。モードが "quality" のときに使用
                     - `resolution` (string, デフォルト "original") - 次のいずれか: original, 1080p, 720p, 480p
+                    - `targetSizeKb` (number, モード "targetSize" で必須) - KB 単位の目標ファイルサイズ（1 KB = 1000 バイト）。ターゲットモードは常に H.264 MP4 を書き出し、検出した再生時間から音声トラック分を差し引いて動画ビットレートを算出し、それでも目標を超える場合は低いレートで一度だけ再試行します。その場合レスポンスに `targetKb` と `targetMet` が追加されます。視聴に耐える画質を確保できないほど小さい目標は TARGET_SIZE_EXCEEDED で拒否されます
                 clientJobId:
                   type: string
                   pattern: ^(?!\d+$)(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$
@@ -12985,7 +13147,7 @@ paths:
       tags:
         - Audio
       summary: 音声の変換
-      description: MP3、WAV、OGG などの間で音声を変換します。
+      description: MP3、WAV、OGG などの間で音声を変換するか、目標のファイルサイズに圧縮します。
       security:
         - bearerAuth: []
       requestBody:
@@ -13006,7 +13168,10 @@ paths:
                   description: |
                     オプションを含む JSON 文字列:
                     - `format` (string, デフォルト "mp3") - 次のいずれか: mp3, wav, ogg, flac, m4a
-                    - `bitrateKbps` (integer 32-320, デフォルト 192) - 出力のビットレート（kbps）
+                    - `mode` (string, デフォルト "bitrate") - 次のいずれか: bitrate, targetSize
+                    - `bitrateKbps` (integer 32-320, デフォルト 192) - 出力のビットレート（kbps）。モードが "bitrate" のときに使用
+                    - `targetSizeKb` (number, モード "targetSize" で必須) - KB 単位の目標ファイルサイズ（1 KB = 1000 バイト）。ターゲットモードには mp3 または m4a の出力が必要で、検出した再生時間から固定ビットレートを算出します（32 kbps を下回りません）。その場合レスポンスに `targetKb`、`targetMet`、選択された `bitrateKbps` が追加されます。他の形式は AUDIO_TARGET_FORMAT_UNSUPPORTED で、下限を下回る目標は AUDIO_TARGET_UNREACHABLE で拒否されます
+                    - `sampleRate` (integer, 8000, 16000, 22050, 32000, 44100, 48000, 96000 のいずれか; デフォルトは元のレート) - 出力サンプルレート（Hz）。96000 は mp3 以外の形式で利用できます。mp3 は最大 48000 です。省略すると元のレートが維持されます
             example:
               file: photo.png
               settings: '{}'
@@ -14263,7 +14428,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -14348,7 +14513,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -14433,7 +14598,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -14518,7 +14683,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -14603,7 +14768,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -18111,8 +18276,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UnauthorizedError'
-        '413':
-          $ref: '#/components/responses/PayloadTooLarge'
   /api/v1/tools/files/convert-font:
     post:
       operationId: convertFont
@@ -18265,8 +18428,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UnauthorizedError'
-        '413':
-          $ref: '#/components/responses/PayloadTooLarge'
   /api/v1/tools/files/base64:
     post:
       operationId: base64Text
@@ -18342,8 +18503,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UnauthorizedError'
-        '413':
-          $ref: '#/components/responses/PayloadTooLarge'
   /api/v1/tools/files/create-zip:
     post:
       operationId: createZip
@@ -18725,6 +18884,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UnauthorizedError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/aspect-ratio-calculator:
     post:
       operationId: calculateAspectRatio
@@ -19905,7 +20066,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -19979,7 +20140,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -20053,7 +20214,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -20127,7 +20288,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -20201,7 +20362,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -20275,7 +20436,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -20349,7 +20510,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -20423,7 +20584,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -20497,7 +20658,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -20571,7 +20732,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -20645,7 +20806,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -20719,7 +20880,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -20793,7 +20954,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -20867,7 +21028,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -20941,7 +21102,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -21015,7 +21176,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -21089,7 +21250,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -21163,7 +21324,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -21237,7 +21398,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -21311,7 +21472,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -21385,7 +21546,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -21459,7 +21620,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -21533,7 +21694,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -21607,7 +21768,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -21681,7 +21842,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -21755,7 +21916,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -21829,7 +21990,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -21903,7 +22064,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -21977,7 +22138,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -22051,7 +22212,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -22125,7 +22286,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -22199,7 +22360,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -22268,7 +22429,7 @@ paths:
                     省略可能な設定: quality（number 1-100）。出力形式はエンドポイントで固定されています。
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
       responses:
         '200':
           description: 処理済みファイル
@@ -22336,7 +22497,7 @@ paths:
                     省略可能な設定: quality（number 1-100）。出力形式はエンドポイントで固定されています。
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
       responses:
         '200':
           description: 処理済みファイル
@@ -22407,7 +22568,7 @@ paths:
             example:
               file:
                 - photo.png
-              settings: example
+              settings: '{}'
       responses:
         '200':
           description: 処理済みファイル
@@ -22478,7 +22639,7 @@ paths:
             example:
               file:
                 - photo.png
-              settings: example
+              settings: '{}'
       responses:
         '200':
           description: 処理済みファイル
@@ -22549,7 +22710,7 @@ paths:
             example:
               file:
                 - photo.png
-              settings: example
+              settings: '{}'
       responses:
         '200':
           description: 処理済みファイル
@@ -22620,7 +22781,7 @@ paths:
             example:
               file:
                 - photo.png
-              settings: example
+              settings: '{}'
       responses:
         '200':
           description: 処理済みファイル
@@ -22691,7 +22852,7 @@ paths:
             example:
               file:
                 - photo.png
-              settings: example
+              settings: '{}'
       responses:
         '200':
           description: 処理済みファイル
@@ -22762,7 +22923,7 @@ paths:
             example:
               file:
                 - photo.png
-              settings: example
+              settings: '{}'
       responses:
         '200':
           description: 処理済みファイル
@@ -22833,7 +22994,7 @@ paths:
             example:
               file:
                 - photo.png
-              settings: example
+              settings: '{}'
       responses:
         '200':
           description: 処理済みファイル
@@ -22901,7 +23062,7 @@ paths:
                     出力形式はエンドポイントで固定されています。
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
       responses:
         '200':
           description: 処理済みファイル
@@ -23045,7 +23206,7 @@ paths:
                     出力形式はエンドポイントで固定されています。
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
       responses:
         '200':
           description: 処理済みファイル
@@ -23189,7 +23350,7 @@ paths:
                     出力形式はエンドポイントで固定されています。
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
       responses:
         '200':
           description: 処理済みファイル
@@ -23338,7 +23499,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -23427,7 +23588,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -23516,7 +23677,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -23605,7 +23766,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -23694,7 +23855,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -23783,7 +23944,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -23872,7 +24033,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -23961,7 +24122,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -24050,7 +24211,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -24139,7 +24300,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -24228,7 +24389,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -24317,7 +24478,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -24406,7 +24567,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -24495,7 +24656,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -24584,7 +24745,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -24673,7 +24834,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -24762,7 +24923,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -24851,7 +25012,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -24925,7 +25086,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -24999,7 +25160,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -25073,7 +25234,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -25147,7 +25308,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -25221,7 +25382,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -25295,7 +25456,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -25369,7 +25530,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -25443,7 +25604,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -25517,7 +25678,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -25591,7 +25752,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -25665,7 +25826,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -25739,7 +25900,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -25813,7 +25974,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -25887,7 +26048,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -25961,7 +26122,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -26035,7 +26196,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -26109,7 +26270,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -26183,7 +26344,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -26257,7 +26418,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -26331,7 +26492,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -26405,7 +26566,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -26479,7 +26640,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -26553,7 +26714,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -26627,7 +26788,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -26701,7 +26862,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -26775,7 +26936,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -26849,7 +27010,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -26923,7 +27084,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -26997,7 +27158,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -27071,7 +27232,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -27145,7 +27306,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -27219,7 +27380,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -27293,7 +27454,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -27367,7 +27528,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -27441,7 +27602,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -27515,7 +27676,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -27589,7 +27750,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -27663,7 +27824,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -27737,7 +27898,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -27811,7 +27972,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -27885,7 +28046,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -27959,7 +28120,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -28033,7 +28194,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -28107,7 +28268,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -28181,7 +28342,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -28255,7 +28416,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -28329,7 +28490,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -28403,7 +28564,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -28477,7 +28638,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -28551,7 +28712,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -28625,7 +28786,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -28699,7 +28860,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -28773,7 +28934,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -28847,7 +29008,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -28921,7 +29082,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -29010,7 +29171,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -29084,7 +29245,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -29158,7 +29319,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -29232,7 +29393,7 @@ paths:
                   description: SSE による進捗追跡用にクライアントが指定するジョブ ID
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -29281,6 +29442,33 @@ paths:
       responses:
         '200':
           description: インスタンスはトラフィックを受け付ける準備ができています
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                  - postgres
+                  - redis
+                  - disk
+                  - s3
+                properties:
+                  ok:
+                    type: boolean
+                  postgres:
+                    type: boolean
+                  redis:
+                    type: boolean
+                  disk:
+                    type: boolean
+                  s3:
+                    type: boolean
+              example:
+                ok: true
+                postgres: true
+                redis: true
+                disk: true
+                s3: true
         '503':
           description: インスタンスはトラフィックを受け付ける準備ができていません
   /api/v1/jobs/{jobId}/cancel:
@@ -29302,6 +29490,17 @@ paths:
       responses:
         '200':
           description: キャンセル要求の結果
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - canceled
+                properties:
+                  canceled:
+                    type: boolean
+              example:
+                canceled: true
         '401':
           description: 認証が必要です
         '429':
@@ -29318,6 +29517,18 @@ paths:
       responses:
         '200':
           description: 設定のマップ
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - preferences
+                properties:
+                  preferences:
+                    type: object
+                    additionalProperties: true
+              example:
+                preferences: {}
         '401':
           description: 認証が必要です
         '429':
@@ -29340,6 +29551,17 @@ paths:
       responses:
         '200':
           description: 設定を更新しました
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                properties:
+                  ok:
+                    type: boolean
+              example:
+                ok: true
         '400':
           description: 環境設定の本文が無効です
         '401':
@@ -29358,6 +29580,24 @@ paths:
       responses:
         '200':
           description: 登録用 URI とリカバリーコード
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - uri
+                  - recoveryCodes
+                properties:
+                  uri:
+                    type: string
+                  recoveryCodes:
+                    type: array
+                    items:
+                      type: string
+              example:
+                uri: example
+                recoveryCodes:
+                  - example
         '401':
           description: 認証が必要です
         '403':
@@ -29389,6 +29629,17 @@ paths:
       responses:
         '200':
           description: MFA を有効にしました
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                properties:
+                  ok:
+                    type: boolean
+              example:
+                ok: true
         '400':
           description: 保留中の登録がないか、本文が無効です
         '401':
@@ -29478,6 +29729,51 @@ paths:
       responses:
         '200':
           description: セッショントークンとユーザープロフィール
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - token
+                  - user
+                properties:
+                  token:
+                    type: string
+                  user:
+                    type: object
+                    required:
+                      - id
+                      - username
+                      - role
+                    properties:
+                      id:
+                        type: string
+                      username:
+                        type: string
+                      role:
+                        type: string
+                      mustChangePassword:
+                        type: boolean
+                      permissions:
+                        type: array
+                        items:
+                          type: string
+                      teamName:
+                        type: string
+                  expiresAt:
+                    type: string
+                    format: date-time
+              example:
+                token: example
+                user:
+                  id: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                  username: example
+                  role: example
+                  mustChangePassword: true
+                  permissions:
+                    - example
+                  teamName: example
+                expiresAt: '2026-11-04T09:00:00.000Z'
         '400':
           description: リクエストの本文が無効です
         '401':
@@ -29507,6 +29803,17 @@ paths:
       responses:
         '200':
           description: MFA を無効にしました
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                properties:
+                  ok:
+                    type: boolean
+              example:
+                ok: true
         '400':
           description: MFA が有効になっていないか、本文が無効です
         '401':
@@ -29531,6 +29838,17 @@ paths:
       responses:
         '200':
           description: MFA をリセットしました
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                properties:
+                  ok:
+                    type: boolean
+              example:
+                ok: true
         '401':
           description: 認証が必要です
         '403':
@@ -29548,6 +29866,12 @@ paths:
       responses:
         '302':
           description: ID プロバイダーへリダイレクト
+          headers:
+            Location:
+              schema:
+                type: string
+                format: uri
+              example: https://example.com/
         '500':
           description: OIDC プロバイダーの検出に失敗しました
   /api/auth/oidc/callback:
@@ -29561,6 +29885,12 @@ paths:
       responses:
         '302':
           description: アプリケーションへリダイレクト
+          headers:
+            Location:
+              schema:
+                type: string
+                format: uri
+              example: https://example.com/
   /api/auth/saml/metadata:
     get:
       operationId: samlMetadata
@@ -29572,6 +29902,11 @@ paths:
       responses:
         '200':
           description: SAML メタデータの XML
+          content:
+            application/xml:
+              schema:
+                type: string
+              example: example
   /api/auth/saml/login:
     get:
       operationId: samlLogin
@@ -29583,6 +29918,12 @@ paths:
       responses:
         '302':
           description: ID プロバイダーへリダイレクト
+          headers:
+            Location:
+              schema:
+                type: string
+                format: uri
+              example: https://example.com/
   /api/auth/saml/callback:
     post:
       operationId: samlCallback
@@ -29591,9 +29932,31 @@ paths:
       summary: SAML コールバック
       description: SAML ログインのアサーションコンシューマーサービスエンドポイント。
       security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required:
+                - SAMLResponse
+              properties:
+                SAMLResponse:
+                  type: string
+                RelayState:
+                  type: string
+            example:
+              SAMLResponse: PHNhbWxwOlJlc3BvbnNlPjwvc2FtbHA6UmVzcG9uc2U+
+              RelayState: example-state
       responses:
         '302':
           description: アプリケーションへリダイレクト
+          headers:
+            Location:
+              schema:
+                type: string
+                format: uri
+              example: https://example.com/
   /api/v1/files/{id}/preview:
     get:
       operationId: getFilePreview
@@ -29613,6 +29976,22 @@ paths:
       responses:
         '200':
           description: プレビューのバイナリ
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+              example: (binary data)
+            video/mp4:
+              schema:
+                type: string
+                format: binary
+              example: (binary data)
+            audio/mpeg:
+              schema:
+                type: string
+                format: binary
+              example: (binary data)
         '400':
           description: プレビューはサポートされていません
         '401':
@@ -29649,6 +30028,17 @@ paths:
       responses:
         '200':
           description: プレビューのバイナリ
+          content:
+            video/mp4:
+              schema:
+                type: string
+                format: binary
+              example: (binary data)
+            audio/mpeg:
+              schema:
+                type: string
+                format: binary
+              example: (binary data)
         '400':
           description: サポートされていないファイル形式か、ファイルがありません
         '413':
@@ -29671,6 +30061,25 @@ paths:
       responses:
         '200':
           description: 現在のログレベル
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - level
+                properties:
+                  level:
+                    type: string
+                    enum:
+                      - fatal
+                      - error
+                      - warn
+                      - info
+                      - debug
+                      - trace
+                      - silent
+              example:
+                level: fatal
         '403':
           description: 権限が不足しています
     post:
@@ -29705,6 +30114,25 @@ paths:
       responses:
         '200':
           description: 新しいログレベル
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - level
+                properties:
+                  level:
+                    type: string
+                    enum:
+                      - fatal
+                      - error
+                      - warn
+                      - info
+                      - debug
+                      - trace
+                      - silent
+              example:
+                level: fatal
         '400':
           description: ログレベルが無効です
         '403':
@@ -29721,6 +30149,11 @@ paths:
       responses:
         '200':
           description: Prometheus のテキスト形式
+          content:
+            text/plain:
+              schema:
+                type: string
+              example: example
         '403':
           description: 権限が不足しています
   /api/v1/admin/support-bundle:
@@ -29735,6 +30168,12 @@ paths:
       responses:
         '200':
           description: サポートバンドルの ZIP
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
+              example: (binary data)
         '403':
           description: 権限が不足しています
   /api/v1/admin/usage:
@@ -29756,6 +30195,137 @@ paths:
       responses:
         '200':
           description: 利用状況ダッシュボードのデータ
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - days
+                  - jobsPerDay
+                  - topTools
+                  - perUser
+                  - durations
+                  - storage
+                  - teamStorage
+                properties:
+                  days:
+                    type: integer
+                  jobsPerDay:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - day
+                        - total
+                        - completed
+                        - failed
+                      properties:
+                        day:
+                          type: string
+                        total:
+                          type: integer
+                        completed:
+                          type: integer
+                        failed:
+                          type: integer
+                  topTools:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - toolId
+                        - runs
+                      properties:
+                        toolId:
+                          type: string
+                        runs:
+                          type: integer
+                  perUser:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - username
+                        - runs
+                        - bytesIn
+                      properties:
+                        username:
+                          type:
+                            - string
+                            - 'null'
+                        runs:
+                          type: integer
+                        bytesIn:
+                          type: string
+                  durations:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - pool
+                        - p50Ms
+                        - p95Ms
+                      properties:
+                        pool:
+                          type: string
+                        p50Ms:
+                          type:
+                            - integer
+                            - 'null'
+                        p95Ms:
+                          type:
+                            - integer
+                            - 'null'
+                  storage:
+                    type: object
+                    required:
+                      - libraryBytes
+                      - libraryFiles
+                    properties:
+                      libraryBytes:
+                        type: string
+                      libraryFiles:
+                        type: integer
+                  teamStorage:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - teamName
+                        - totalBytes
+                        - userCount
+                      properties:
+                        teamName:
+                          type: string
+                        totalBytes:
+                          type: string
+                        userCount:
+                          type: integer
+              example:
+                days: 1
+                jobsPerDay:
+                  - day: example
+                    total: 1
+                    completed: 1
+                    failed: 1
+                topTools:
+                  - toolId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                    runs: 1
+                perUser:
+                  - username: example
+                    runs: 1
+                    bytesIn: example
+                durations:
+                  - pool: example
+                    p50Ms: 1
+                    p95Ms: 1
+                storage:
+                  libraryBytes: example
+                  libraryFiles: 1
+                teamStorage:
+                  - teamName: example
+                    totalBytes: example
+                    userCount: 1
         '400':
           description: クエリパラメータが無効です
         '403':
@@ -29772,6 +30342,49 @@ paths:
       responses:
         '200':
           description: バックアップの状態
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - lastBackup
+                  - status
+                  - ageHours
+                properties:
+                  lastBackup:
+                    type:
+                      - object
+                      - 'null'
+                    properties:
+                      timestamp:
+                        type: string
+                        format: date-time
+                      type:
+                        type: string
+                      sizeBytes:
+                        type:
+                          - integer
+                          - 'null'
+                      notes:
+                        type: string
+                  status:
+                    type: string
+                    enum:
+                      - ok
+                      - warning
+                      - critical
+                  ageHours:
+                    type:
+                      - number
+                      - 'null'
+              example:
+                lastBackup:
+                  timestamp: '2026-11-04T09:00:00.000Z'
+                  type: example
+                  sizeBytes: 1
+                  notes: example
+                status: ok
+                ageHours: 1
         '403':
           description: 権限が不足しています
     post:
@@ -29804,6 +30417,22 @@ paths:
       responses:
         '200':
           description: バックアップの状態を記録しました
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - timestamp
+                properties:
+                  success:
+                    type: boolean
+                  timestamp:
+                    type: string
+                    format: date-time
+              example:
+                success: true
+                timestamp: '2026-11-04T09:00:00.000Z'
         '400':
           description: バックアップの状態が無効です
         '403':
@@ -29853,6 +30482,21 @@ paths:
       responses:
         '200':
           description: バンドルを検証、インポート、有効化しました
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - bundleId
+                  - version
+                properties:
+                  bundleId:
+                    type: string
+                  version:
+                    type: string
+              example:
+                bundleId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                version: example
         '400':
           description: アーカイブが無効です
         '403':
@@ -29880,6 +30524,21 @@ paths:
       responses:
         '201':
           description: SCIM トークンを作成しました
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - token
+                  - message
+                properties:
+                  token:
+                    type: string
+                  message:
+                    type: string
+              example:
+                token: example
+                message: example
         '403':
           description: SCIM 機能はライセンスされていないか、権限が不足しています
     delete:
@@ -29907,6 +30566,140 @@ paths:
       responses:
         '200':
           description: SCIM サービスプロバイダーの機能
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - schemas
+                  - documentationUri
+                  - patch
+                  - bulk
+                  - filter
+                  - changePassword
+                  - sort
+                  - etag
+                  - authenticationSchemes
+                  - meta
+                properties:
+                  schemas:
+                    type: array
+                    items:
+                      type: string
+                  documentationUri:
+                    type: string
+                    format: uri
+                  patch:
+                    type: object
+                    required:
+                      - supported
+                    properties:
+                      supported:
+                        type: boolean
+                  bulk:
+                    type: object
+                    required:
+                      - supported
+                      - maxOperations
+                      - maxPayloadSize
+                    properties:
+                      supported:
+                        type: boolean
+                      maxOperations:
+                        type: integer
+                      maxPayloadSize:
+                        type: integer
+                  filter:
+                    type: object
+                    required:
+                      - supported
+                      - maxResults
+                    properties:
+                      supported:
+                        type: boolean
+                      maxResults:
+                        type: integer
+                  changePassword:
+                    type: object
+                    required:
+                      - supported
+                    properties:
+                      supported:
+                        type: boolean
+                  sort:
+                    type: object
+                    required:
+                      - supported
+                    properties:
+                      supported:
+                        type: boolean
+                  etag:
+                    type: object
+                    required:
+                      - supported
+                    properties:
+                      supported:
+                        type: boolean
+                  authenticationSchemes:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - type
+                        - name
+                        - description
+                        - specUri
+                        - primary
+                      properties:
+                        type:
+                          type: string
+                        name:
+                          type: string
+                        description:
+                          type: string
+                        specUri:
+                          type: string
+                          format: uri
+                        primary:
+                          type: boolean
+                  meta:
+                    type: object
+                    required:
+                      - resourceType
+                      - location
+                    properties:
+                      resourceType:
+                        type: string
+                      location:
+                        type: string
+              example:
+                schemas:
+                  - example
+                documentationUri: https://example.com/
+                patch:
+                  supported: true
+                bulk:
+                  supported: true
+                  maxOperations: 1
+                  maxPayloadSize: 1
+                filter:
+                  supported: true
+                  maxResults: 1
+                changePassword:
+                  supported: true
+                sort:
+                  supported: true
+                etag:
+                  supported: true
+                authenticationSchemes:
+                  - type: example
+                    name: example
+                    description: example
+                    specUri: https://example.com/
+                    primary: true
+                meta:
+                  resourceType: example
+                  location: example
   /api/v1/scim/v2/Schemas:
     get:
       operationId: getScimSchemas
@@ -29918,6 +30711,40 @@ paths:
       responses:
         '200':
           description: SCIM スキーマ
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - schemas
+                  - totalResults
+                  - startIndex
+                  - itemsPerPage
+                  - Resources
+                properties:
+                  schemas:
+                    type: array
+                    items:
+                      type: string
+                  totalResults:
+                    type: integer
+                  startIndex:
+                    type: integer
+                  itemsPerPage:
+                    type: integer
+                  Resources:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+              example:
+                schemas:
+                  - example
+                totalResults: 1
+                startIndex: 1
+                itemsPerPage: 1
+                Resources:
+                  - {}
   /api/v1/scim/v2/ResourceTypes:
     get:
       operationId: getScimResourceTypes
@@ -29929,6 +30756,40 @@ paths:
       responses:
         '200':
           description: SCIM リソースの種類
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - schemas
+                  - totalResults
+                  - startIndex
+                  - itemsPerPage
+                  - Resources
+                properties:
+                  schemas:
+                    type: array
+                    items:
+                      type: string
+                  totalResults:
+                    type: integer
+                  startIndex:
+                    type: integer
+                  itemsPerPage:
+                    type: integer
+                  Resources:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+              example:
+                schemas:
+                  - example
+                totalResults: 1
+                startIndex: 1
+                itemsPerPage: 1
+                Resources:
+                  - {}
   /api/v1/scim/v2/Users:
     get:
       operationId: listScimUsers
@@ -29941,6 +30802,35 @@ paths:
       responses:
         '200':
           description: SCIM ユーザーの一覧
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScimUserListResponse'
+              example:
+                schemas:
+                  - example
+                totalResults: 1
+                startIndex: 1
+                itemsPerPage: 1
+                Resources:
+                  - schemas:
+                      - example
+                    id: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                    userName: example
+                    externalId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                    active: true
+                    emails:
+                      - value: example
+                        primary: true
+                    name:
+                      formatted: example
+                    groups:
+                      - value: example
+                        display: example
+                    meta:
+                      resourceType: example
+                      created: '2026-11-04T09:00:00.000Z'
+                      lastModified: '2026-11-04T09:00:00.000Z'
         '429':
           $ref: '#/components/responses/RateLimited'
     post:
@@ -29951,9 +30841,67 @@ paths:
         - Enterprise
       summary: SCIM ユーザーの作成
       description: SCIM ユーザーを作成します。SCIM ベアラートークンが必要です。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - userName
+              properties:
+                userName:
+                  type: string
+                externalId:
+                  type:
+                    - string
+                    - 'null'
+                active:
+                  type: boolean
+                emails:
+                  type: array
+                  items:
+                    type: object
+                    required:
+                      - value
+                    properties:
+                      value:
+                        type: string
+                      primary:
+                        type: boolean
+            example:
+              userName: jane.doe
+              externalId: okta-12345
+              active: true
+              emails:
+                - value: jane.doe@example.com
+                  primary: true
       responses:
         '201':
           description: SCIM ユーザーを作成しました
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScimUser'
+              example:
+                schemas:
+                  - example
+                id: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                userName: example
+                externalId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                active: true
+                emails:
+                  - value: example
+                    primary: true
+                name:
+                  formatted: example
+                groups:
+                  - value: example
+                    display: example
+                meta:
+                  resourceType: example
+                  created: '2026-11-04T09:00:00.000Z'
+                  lastModified: '2026-11-04T09:00:00.000Z'
         '429':
           $ref: '#/components/responses/RateLimited'
   /api/v1/scim/v2/Users/{id}:
@@ -29975,6 +30923,29 @@ paths:
       responses:
         '200':
           description: SCIM ユーザー
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScimUser'
+              example:
+                schemas:
+                  - example
+                id: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                userName: example
+                externalId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                active: true
+                emails:
+                  - value: example
+                    primary: true
+                name:
+                  formatted: example
+                groups:
+                  - value: example
+                    display: example
+                meta:
+                  resourceType: example
+                  created: '2026-11-04T09:00:00.000Z'
+                  lastModified: '2026-11-04T09:00:00.000Z'
         '429':
           $ref: '#/components/responses/RateLimited'
     put:
@@ -29995,6 +30966,29 @@ paths:
       responses:
         '200':
           description: SCIM ユーザーを更新しました
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScimUser'
+              example:
+                schemas:
+                  - example
+                id: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                userName: example
+                externalId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                active: true
+                emails:
+                  - value: example
+                    primary: true
+                name:
+                  formatted: example
+                groups:
+                  - value: example
+                    display: example
+                meta:
+                  resourceType: example
+                  created: '2026-11-04T09:00:00.000Z'
+                  lastModified: '2026-11-04T09:00:00.000Z'
         '429':
           $ref: '#/components/responses/RateLimited'
     delete:
@@ -30013,8 +31007,8 @@ paths:
             type: string
           example: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
-        '200':
-          description: SCIM ユーザーを無効化しました
+        '204':
+          description: SCIM ユーザーを無効にしました
         '429':
           $ref: '#/components/responses/RateLimited'
     patch:
@@ -30103,6 +31097,27 @@ paths:
       responses:
         '200':
           description: SCIM グループの一覧
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScimGroupListResponse'
+              example:
+                schemas:
+                  - example
+                totalResults: 1
+                startIndex: 1
+                itemsPerPage: 1
+                Resources:
+                  - schemas:
+                      - example
+                    id: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                    displayName: example
+                    members:
+                      - value: example
+                        display: example
+                    meta:
+                      resourceType: example
+                      created: '2026-11-04T09:00:00.000Z'
         '429':
           $ref: '#/components/responses/RateLimited'
     post:
@@ -30113,9 +31128,51 @@ paths:
         - Enterprise
       summary: SCIM グループの作成
       description: SCIM グループを作成します。SCIM ベアラートークンが必要です。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - displayName
+              properties:
+                displayName:
+                  type: string
+                members:
+                  type: array
+                  items:
+                    type: object
+                    required:
+                      - value
+                    properties:
+                      value:
+                        type: string
+                      display:
+                        type: string
+            example:
+              displayName: Engineering
+              members:
+                - value: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                  display: Jane Doe
       responses:
         '201':
           description: SCIM グループを作成しました
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScimGroup'
+              example:
+                schemas:
+                  - example
+                id: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                displayName: example
+                members:
+                  - value: example
+                    display: example
+                meta:
+                  resourceType: example
+                  created: '2026-11-04T09:00:00.000Z'
         '429':
           $ref: '#/components/responses/RateLimited'
   /api/v1/scim/v2/Groups/{id}:
@@ -30137,6 +31194,21 @@ paths:
       responses:
         '200':
           description: SCIM グループ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScimGroup'
+              example:
+                schemas:
+                  - example
+                id: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                displayName: example
+                members:
+                  - value: example
+                    display: example
+                meta:
+                  resourceType: example
+                  created: '2026-11-04T09:00:00.000Z'
         '429':
           $ref: '#/components/responses/RateLimited'
     put:
@@ -30157,6 +31229,21 @@ paths:
       responses:
         '200':
           description: SCIM グループを更新しました
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScimGroup'
+              example:
+                schemas:
+                  - example
+                id: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                displayName: example
+                members:
+                  - value: example
+                    display: example
+                meta:
+                  resourceType: example
+                  created: '2026-11-04T09:00:00.000Z'
         '429':
           $ref: '#/components/responses/RateLimited'
     delete:
@@ -30265,6 +31352,53 @@ paths:
       responses:
         '200':
           description: 監査ログのエクスポート
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required:
+                    - id
+                    - action
+                    - createdAt
+                  properties:
+                    id:
+                      type: string
+                    actorId:
+                      type: string
+                    actorUsername:
+                      type: string
+                    action:
+                      type: string
+                    targetType:
+                      type: string
+                    targetId:
+                      type: string
+                    details:
+                      type: string
+                    ipAddress:
+                      type: string
+                    requestId:
+                      type: string
+                    createdAt:
+                      type: string
+                      format: date-time
+              example:
+                - id: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                  actorId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                  actorUsername: example
+                  action: example
+                  targetType: example
+                  targetId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                  details: example
+                  ipAddress: example
+                  requestId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                  createdAt: '2026-11-04T09:00:00.000Z'
+            text/csv:
+              schema:
+                type: string
+              example: example
         '400':
           description: クエリパラメータが無効です
         '403':
@@ -30282,6 +31416,77 @@ paths:
       responses:
         '200':
           description: 設定のエクスポート
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - configSchemaVersion
+                  - appVersion
+                  - exportedAt
+                  - settings
+                  - roles
+                  - teams
+                properties:
+                  configSchemaVersion:
+                    type: integer
+                  appVersion:
+                    type: string
+                  exportedAt:
+                    type: string
+                    format: date-time
+                  settings:
+                    type: object
+                    additionalProperties:
+                      type: string
+                  roles:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        name:
+                          type: string
+                        description:
+                          type: string
+                        permissions:
+                          type: array
+                          items:
+                            type: string
+                        toolPermissions:
+                          type:
+                            - object
+                            - 'null'
+                          additionalProperties: true
+                  teams:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        name:
+                          type: string
+                        storageQuota:
+                          type:
+                            - integer
+                            - 'null'
+                        retentionHours:
+                          type:
+                            - integer
+                            - 'null'
+              example:
+                configSchemaVersion: 1
+                appVersion: example
+                exportedAt: '2026-11-04T09:00:00.000Z'
+                settings: {}
+                roles:
+                  - name: example
+                    description: example
+                    permissions:
+                      - example
+                    toolPermissions: {}
+                teams:
+                  - name: example
+                    storageQuota: 1
+                    retentionHours: 1
         '403':
           description: 機能はライセンスされていないか、権限が不足しています
   /api/v1/enterprise/config/import:
@@ -30294,9 +31499,122 @@ paths:
         インスタンス設定、カスタムロール、チームをインポートします。完全かつ実効的な組み込み管理者権限が必要です。カスタムロールは対象外であり、管理者権限が一つでも欠けている API キーも対象外です。
       security:
         - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - config
+              properties:
+                dryRun:
+                  type: boolean
+                config:
+                  type: object
+                  required:
+                    - configSchemaVersion
+                  properties:
+                    configSchemaVersion:
+                      type: integer
+                    settings:
+                      type: object
+                      additionalProperties:
+                        type: string
+                    roles:
+                      type: array
+                      items:
+                        type: object
+                        required:
+                          - name
+                          - permissions
+                        properties:
+                          name:
+                            type: string
+                          description:
+                            type: string
+                          permissions:
+                            type: array
+                            items:
+                              type: string
+                    teams:
+                      type: array
+                      items:
+                        type: object
+                        required:
+                          - name
+                        properties:
+                          name:
+                            type: string
+                          storageQuota:
+                            type: integer
+            example:
+              dryRun: true
+              config:
+                configSchemaVersion: 1
+                settings:
+                  DEFAULT_LOCALE: en
+                roles:
+                  - name: support
+                    description: Read every file, change none of the settings
+                    permissions:
+                      - files:all
+                teams:
+                  - name: Support
+                    storageQuota: 1073741824
       responses:
         '200':
           description: インポートの結果
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  applied:
+                    type: boolean
+                  dryRun:
+                    type: boolean
+                  changes:
+                    type: object
+                    properties:
+                      settings:
+                        type: integer
+                      roles:
+                        type: integer
+                      teams:
+                        type: integer
+                  details:
+                    type: object
+                    properties:
+                      settings:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: true
+                      roles:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: true
+                      teams:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: true
+              example:
+                applied: true
+                dryRun: true
+                changes:
+                  settings: 1
+                  roles: 1
+                  teams: 1
+                details:
+                  settings:
+                    - {}
+                  roles:
+                    - {}
+                  teams:
+                    - {}
         '400':
           description: インポートのペイロードが無効です
         '403':
@@ -30313,6 +31631,20 @@ paths:
       responses:
         '200':
           description: IP の許可リスト
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - cidrs
+                properties:
+                  cidrs:
+                    type: array
+                    items:
+                      type: string
+              example:
+                cidrs:
+                  - example
         '403':
           description: 機能はライセンスされていないか、権限が不足しています
     put:
@@ -30326,6 +31658,21 @@ paths:
       responses:
         '200':
           description: IP の許可リストを更新しました
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                  - count
+                properties:
+                  ok:
+                    type: boolean
+                  count:
+                    type: integer
+              example:
+                ok: true
+                count: 1
         '400':
           description: CIDR のエントリが無効です
         '403':
@@ -30342,6 +31689,45 @@ paths:
       responses:
         '200':
           description: リーガルホールド
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - users
+                  - teams
+                properties:
+                  users:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - id
+                        - username
+                      properties:
+                        id:
+                          type: string
+                        username:
+                          type: string
+                  teams:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - id
+                        - name
+                      properties:
+                        id:
+                          type: string
+                        name:
+                          type: string
+              example:
+                users:
+                  - id: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                    username: example
+                teams:
+                  - id: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                    name: example
         '403':
           description: 機能はライセンスされていないか、権限が不足しています
     put:
@@ -30355,6 +31741,29 @@ paths:
       responses:
         '200':
           description: リーガルホールドを更新しました
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - targetType
+                  - targetId
+                  - hold
+                properties:
+                  success:
+                    type: boolean
+                  targetType:
+                    type: string
+                  targetId:
+                    type: string
+                  hold:
+                    type: boolean
+              example:
+                success: true
+                targetType: example
+                targetId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                hold: true
         '400':
           description: リクエストの本文が無効です
         '403':
@@ -30371,6 +31780,29 @@ paths:
       responses:
         '200':
           description: SIEM の設定
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - webhookUrl
+                  - authHeader
+                  - flushIntervalSeconds
+                  - enabled
+                properties:
+                  webhookUrl:
+                    type: string
+                  authHeader:
+                    type: string
+                  flushIntervalSeconds:
+                    type: integer
+                  enabled:
+                    type: boolean
+              example:
+                webhookUrl: example
+                authHeader: example
+                flushIntervalSeconds: 1
+                enabled: true
         '403':
           description: 機能はライセンスされていないか、権限が不足しています
     put:
@@ -30384,6 +31816,17 @@ paths:
       responses:
         '200':
           description: SIEM の設定を更新しました
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                properties:
+                  ok:
+                    type: boolean
+              example:
+                ok: true
         '400':
           description: SIEM の設定が無効です
         '403':
@@ -30400,6 +31843,50 @@ paths:
       responses:
         '200':
           description: Webhook の送信先
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - destinations
+                properties:
+                  destinations:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - name
+                        - url
+                      properties:
+                        name:
+                          type: string
+                        url:
+                          type: string
+                        authHeader:
+                          type: string
+                        eventFilter:
+                          type: array
+                          items:
+                            type: string
+                        batchIntervalSeconds:
+                          type: integer
+                        enabled:
+                          type: boolean
+                        type:
+                          type: string
+                          enum:
+                            - siem
+                            - alerts
+              example:
+                destinations:
+                  - name: example
+                    url: example
+                    authHeader: example
+                    eventFilter:
+                      - example
+                    batchIntervalSeconds: 1
+                    enabled: true
+                    type: siem
         '403':
           description: 機能はライセンスされていないか、権限が不足しています
     post:
@@ -30410,9 +31897,67 @@ paths:
       description: Webhook の宛先を作成します。webhooks:manage 権限が必要です。
       security:
         - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - url
+              properties:
+                name:
+                  type: string
+                  maxLength: 100
+                url:
+                  type: string
+                  format: uri
+                authHeader:
+                  type: string
+                eventFilter:
+                  type: array
+                  items:
+                    type: string
+                batchIntervalSeconds:
+                  type: integer
+                  minimum: 10
+                  maximum: 3600
+                enabled:
+                  type: boolean
+                type:
+                  type: string
+                  enum:
+                    - siem
+                    - alerts
+            example:
+              name: SIEM collector
+              url: https://siem.example.com/ingest
+              authHeader: Bearer example-token
+              eventFilter:
+                - audit
+                - auth
+              batchIntervalSeconds: 30
+              enabled: true
+              type: siem
       responses:
         '201':
           description: Webhook を作成しました
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                  - index
+                properties:
+                  ok:
+                    type: boolean
+                  index:
+                    type: integer
+              example:
+                ok: true
+                index: 1
         '400':
           description: Webhook の送信先が無効です
         '403':
@@ -30436,6 +31981,17 @@ paths:
       responses:
         '200':
           description: Webhook を更新しました
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                properties:
+                  ok:
+                    type: boolean
+              example:
+                ok: true
         '400':
           description: インデックスまたは送信先が無効です
         '404':
@@ -30458,6 +32014,17 @@ paths:
       responses:
         '200':
           description: Webhook を削除しました
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                properties:
+                  ok:
+                    type: boolean
+              example:
+                ok: true
         '400':
           description: インデックスが無効です
         '404':
@@ -30481,6 +32048,27 @@ paths:
       responses:
         '200':
           description: テスト結果
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                properties:
+                  ok:
+                    type: boolean
+                  statusCode:
+                    type:
+                      - integer
+                      - 'null'
+                  error:
+                    type:
+                      - string
+                      - 'null'
+              example:
+                ok: true
+                statusCode: 1
+                error: example
         '400':
           description: インデックスが無効です
         '404':
@@ -30559,6 +32147,24 @@ paths:
       responses:
         '200':
           description: エクスポートの状態
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                  downloadUrl:
+                    type: string
+                  error:
+                    type: string
+                  progress:
+                    type: number
+              example:
+                status: example
+                downloadUrl: example
+                error: example
+                progress: 1
         '404':
           description: エクスポートジョブが見つかりません
   /api/v1/enterprise/users/{id}/purge:
@@ -30581,6 +32187,21 @@ paths:
       responses:
         '200':
           description: ユーザーを完全に削除しました
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - purgedUserId
+                properties:
+                  success:
+                    type: boolean
+                  purgedUserId:
+                    type: string
+              example:
+                success: true
+                purgedUserId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
         '400':
           description: 確認が必要です
         '403':
@@ -30607,6 +32228,25 @@ paths:
       responses:
         '200':
           description: チームを完全に削除しました
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - purgedTeamId
+                  - purgedUsers
+                properties:
+                  success:
+                    type: boolean
+                  purgedTeamId:
+                    type: string
+                  purgedUsers:
+                    type: integer
+              example:
+                success: true
+                purgedTeamId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                purgedUsers: 1
         '400':
           description: 確認が必要です
         '403':
@@ -30625,6 +32265,35 @@ paths:
       responses:
         '200':
           description: バージョンのメタデータ
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - version
+                  - nodeVersion
+                  - pendingMigrations
+                properties:
+                  version:
+                    type: string
+                  buildDate:
+                    type:
+                      - string
+                      - 'null'
+                  nodeVersion:
+                    type: string
+                  schemaVersion:
+                    type:
+                      - string
+                      - 'null'
+                  pendingMigrations:
+                    type: integer
+              example:
+                version: example
+                buildDate: example
+                nodeVersion: example
+                schemaVersion: example
+                pendingMigrations: 1
         '403':
           description: 機能はライセンスされていないか、権限が不足しています
   /api/v1/admin/migrations/pending:
@@ -30639,6 +32308,45 @@ paths:
       responses:
         '200':
           description: マイグレーションの状態
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - migrations
+                  - appliedCount
+                  - totalCount
+                properties:
+                  migrations:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - idx
+                        - tag
+                        - when
+                        - applied
+                      properties:
+                        idx:
+                          type: integer
+                        tag:
+                          type: string
+                        when:
+                          type: number
+                        applied:
+                          type: boolean
+                  appliedCount:
+                    type: integer
+                  totalCount:
+                    type: integer
+              example:
+                migrations:
+                  - idx: 1
+                    tag: example
+                    when: 1
+                    applied: true
+                appliedCount: 1
+                totalCount: 1
         '403':
           description: 機能はライセンスされていないか、権限が不足しています
   /api/v1/admin/upgrade-check:
@@ -30653,6 +32361,71 @@ paths:
       responses:
         '200':
           description: アップグレードの準備状況の結果
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ready
+                  - checks
+                properties:
+                  ready:
+                    type: boolean
+                  checks:
+                    type: object
+                    required:
+                      - diskSpace
+                      - inFlightJobs
+                      - databaseConnected
+                      - redisConnected
+                    properties:
+                      diskSpace:
+                        type: object
+                        required:
+                          - ok
+                          - freeGb
+                        properties:
+                          ok:
+                            type: boolean
+                          freeGb:
+                            type: number
+                      inFlightJobs:
+                        type: object
+                        required:
+                          - ok
+                          - activeCount
+                        properties:
+                          ok:
+                            type: boolean
+                          activeCount:
+                            type: integer
+                      databaseConnected:
+                        type: object
+                        required:
+                          - ok
+                        properties:
+                          ok:
+                            type: boolean
+                      redisConnected:
+                        type: object
+                        required:
+                          - ok
+                        properties:
+                          ok:
+                            type: boolean
+              example:
+                ready: true
+                checks:
+                  diskSpace:
+                    ok: true
+                    freeGb: 1
+                  inFlightJobs:
+                    ok: true
+                    activeCount: 1
+                  databaseConnected:
+                    ok: true
+                  redisConnected:
+                    ok: true
         '403':
           description: 機能はライセンスされていないか、権限が不足しています
         '429':
@@ -31961,9 +33734,9 @@ x-i18n:
       provenance: machine
       outputHash: 73f520b8b207
     paths./api/v1/tools/video/compress-video.post.description:
-      sourceHash: 7f517e885483
+      sourceHash: a9fd1f70ba7c
       provenance: machine
-      outputHash: 6c198c932692
+      outputHash: 6cc5a3d0dde5
     paths./api/v1/tools/video/trim-video.post.summary:
       sourceHash: af6ed946e090
       provenance: machine
@@ -32201,9 +33974,9 @@ x-i18n:
       provenance: machine
       outputHash: 1ebe4bc39177
     paths./api/v1/tools/audio/convert-audio.post.description:
-      sourceHash: db7c32326757
+      sourceHash: c870f1799a58
       provenance: machine
-      outputHash: 198ac78deff2
+      outputHash: 0407de5d4fda
     paths./api/v1/tools/audio/trim-audio.post.summary:
       sourceHash: 6fdc83d79136
       provenance: machine
@@ -34637,9 +36410,9 @@ x-i18n:
       provenance: machine
       outputHash: dd6fb5b4a9b3
     ptr:/paths/~1api~1v1~1tools~1image~1resize/post/requestBody/content/multipart~1form-data/schema/properties/settings/description:
-      sourceHash: c14d29f40add
-      provenance: machine
-      outputHash: 2e4fdadc2635
+      sourceHash: 39acd2434691
+      provenance: human
+      outputHash: 7308dc4d5c70
     ptr:/paths/~1api~1v1~1tools~1image~1resize/post/responses/200/description:
       sourceHash: 82f006c19be1
       provenance: machine
@@ -36629,9 +38402,9 @@ x-i18n:
       provenance: machine
       outputHash: 687cdf386c50
     ptr:/paths/~1api~1v1~1tools~1image~1html-to-image/post/responses/503/description:
-      sourceHash: 319b4e97866a
+      sourceHash: fd6729df65d2
       provenance: machine
-      outputHash: d8323d02e555
+      outputHash: 13dcc570d55a
     ptr:/paths/~1api~1v1~1tools~1image~1html-to-image/post/responses/504/description:
       sourceHash: 46ded5d3e23e
       provenance: machine
@@ -38081,9 +39854,9 @@ x-i18n:
       provenance: machine
       outputHash: 7e9661215f66
     ptr:/paths/~1api~1v1~1tools~1video~1compress-video/post/requestBody/content/multipart~1form-data/schema/properties/settings/description:
-      sourceHash: 132511a1447c
+      sourceHash: 0c35012a35f5
       provenance: machine
-      outputHash: bb844110bb48
+      outputHash: 36ab4ed629f5
     ptr:/paths/~1api~1v1~1tools~1video~1compress-video/post/requestBody/content/multipart~1form-data/schema/properties/clientJobId/description:
       sourceHash: 9e6b02fdac57
       provenance: machine
@@ -38749,9 +40522,9 @@ x-i18n:
       provenance: machine
       outputHash: 36fbc584f5b9
     ptr:/paths/~1api~1v1~1tools~1audio~1convert-audio/post/requestBody/content/multipart~1form-data/schema/properties/settings/description:
-      sourceHash: 1443e470de03
+      sourceHash: 25507cd888bf
       provenance: machine
-      outputHash: a6143df63ddb
+      outputHash: 1671d25d234b
     ptr:/paths/~1api~1v1~1tools~1audio~1convert-audio/post/responses/200/description:
       sourceHash: 5b9e86bbf8f0
       provenance: machine
@@ -44924,10 +46697,10 @@ x-i18n:
       sourceHash: 4764472d1b77
       provenance: machine
       outputHash: a1949463d5ec
-    ptr:/paths/~1api~1v1~1scim~1v2~1Users~1{id}/delete/responses/200/description:
+    ptr:/paths/~1api~1v1~1scim~1v2~1Users~1{id}/delete/responses/204/description:
       sourceHash: f4dea73b29b6
       provenance: machine
-      outputHash: b0ab9c41dc42
+      outputHash: bce56f157e1b
     ptr:/paths/~1api~1v1~1scim~1v2~1Users~1{id}/patch/responses/200/description:
       sourceHash: 7466a3557c38
       provenance: machine

@@ -1,8 +1,8 @@
 ---
 description: "เอกสารอ้างอิง REST API ฉบับสมบูรณ์ เอนด์พอยต์ของเครื่องมือ การประมวลผลแบบแบตช์ ไปป์ไลน์ คลังไฟล์ การยืนยันตัวตน ทีม และการดำเนินงานของผู้ดูแลระบบ"
-i18n_source_hash: 49e0694d73ce
+i18n_source_hash: 8bc28a13ec5e
 i18n_provenance: human
-i18n_output_hash: fa78e9d9974a
+i18n_output_hash: ac004b704fbc
 i18n_hash_version: 2
 ---
 
@@ -168,7 +168,7 @@ curl -X POST http://localhost:1349/api/v1/tools/image/resize/batch \
 
 | Tool ID | ชื่อ | การตั้งค่าหลัก |
 |---------|------|-------------|
-| `resize` | ปรับขนาด | `width`, `height`, `fit` (cover/contain/fill/inside/outside), `percentage`, `withoutEnlargement`, `preset` (ID แคนวาสโซเชียลมีเดีย 23 รายการ), `background` (สีเติมขอบแบบ hex สำหรับ contain) |
+| `resize` | ปรับขนาด | `width`, `height` (พิกเซล หรือขนาดทางกายภาพเมื่อ `unit` เป็น `cm`/`mm`/`in`), `unit` (`px`/`cm`/`mm`/`in`), `dpi` (1-2400 ค่าเริ่มต้น 300), `fit` (cover/contain/fill/inside/outside), `percentage`, `withoutEnlargement`, `preset` (ID แคนวาสโซเชียลมีเดีย 23 รายการ), `background` (สีเติมขอบแบบ hex สำหรับ contain) |
 | `crop` | ครอป | `left`, `top`, `width`, `height`, `unit` (px/percent) |
 | `document-scanner` | สแกนเอกสาร | `corners` (percent), `mode` (color/grayscale/black-white), `maxDimension` |
 | `rotate` | หมุนและพลิก | `angle`, `horizontal` (bool), `vertical` (bool), `transparent` (bool; เฉพาะ PNG/WebP/AVIF/TIFF/JXL ส่วน JPEG/GIF ยังเป็นสีดำ) |
@@ -282,7 +282,7 @@ curl -X POST http://localhost:1349/api/v1/tools/image/resize/batch \
 | Tool ID | ชื่อ | การตั้งค่าหลัก |
 |---------|------|-------------|
 | `convert-video` | แปลงวิดีโอ | `format` (mp4/mov/webm/avi/mkv), `quality` (high/balanced/small) |
-| `compress-video` | บีบอัดวิดีโอ | `quality` (light/balanced/strong), `resolution` (original/1080p/720p/480p) |
+| `compress-video` | บีบอัดวิดีโอ | `mode` (quality/targetSize), `quality` (light/balanced/strong), `resolution` (original/1080p/720p/480p), `targetSizeKb` |
 | `trim-video` | ตัดวิดีโอ | `mode` (range/ends), `startS`, `endS`, `cutStartS`, `cutEndS`, `precise` (bool, ตัดแบบแม่นยำระดับเฟรม) |
 | `mute-video` | ปิดเสียงวิดีโอ | - |
 | `video-to-gif` | วิดีโอเป็น GIF | `fps` (1-30), `width`, `startS`, `durationS` (สูงสุด 60 วินาที) |
@@ -317,7 +317,7 @@ curl -X POST http://localhost:1349/api/v1/tools/image/resize/batch \
 
 | Tool ID | ชื่อ | การตั้งค่าหลัก |
 |---------|------|-------------|
-| `convert-audio` | แปลงเสียง | `format` (mp3/wav/ogg/flac/m4a), `bitrateKbps` (32-320) |
+| `convert-audio` | แปลงเสียง | `format` (mp3/wav/ogg/flac/m4a), `mode` (bitrate/targetSize), `bitrateKbps` (32-320), `targetSizeKb`, `sampleRate` |
 | `trim-audio` | ตัดเสียง | `mode` (range/ends), `startS`, `endS`, `cutStartS`, `cutEndS` |
 | `volume-adjust` | ปรับระดับเสียง | `gainDb` (-30 ถึง 30) |
 | `normalize-audio` | ปรับระดับเสียงให้เท่ากัน | - (EBU R128, -16 LUFS) |

@@ -1,8 +1,8 @@
 ---
 description: "完整的 REST API 參考。工具端點、批次處理、管線、檔案庫、驗證、團隊與管理操作。"
-i18n_source_hash: 49e0694d73ce
+i18n_source_hash: 8bc28a13ec5e
 i18n_provenance: human
-i18n_output_hash: 3a17c7ffa0c3
+i18n_output_hash: e6c1b866ea6d
 i18n_hash_version: 2
 ---
 
@@ -168,7 +168,7 @@ curl -X POST http://localhost:1349/api/v1/tools/image/resize/batch \
 
 | Tool ID | 名稱 | 主要設定 |
 |---------|------|-------------|
-| `resize` | 調整大小 | `width`、`height`、`fit`（cover/contain/fill/inside/outside）、`percentage`、`withoutEnlargement`、`preset`（23 個社群媒體畫布 ID）、`background`（contain 用的十六進位填充顏色） |
+| `resize` | 調整大小 | `width`、`height`（像素，或當 `unit` 為 `cm`/`mm`/`in` 時的實體尺寸）、`unit`（`px`/`cm`/`mm`/`in`）、`dpi`（1-2400，預設 300）、`fit`（cover/contain/fill/inside/outside）、`percentage`、`withoutEnlargement`、`preset`（23 個社群媒體畫布 ID）、`background`（contain 用的十六進位填充顏色） |
 | `crop` | 裁切 | `left`、`top`、`width`、`height`、`unit`（px/percent） |
 | `document-scanner` | 掃描文件 | `corners` (percent), `mode` (color/grayscale/black-white), `maxDimension` |
 | `rotate` | 旋轉與翻轉 | `angle`、`horizontal`（bool）、`vertical`（bool）、`transparent`（bool；僅 PNG/WebP/AVIF/TIFF/JXL，JPEG/GIF 保持黑色） |
@@ -282,7 +282,7 @@ curl -X POST http://localhost:1349/api/v1/tools/image/resize/batch \
 | Tool ID | 名稱 | 主要設定 |
 |---------|------|-------------|
 | `convert-video` | 轉換影片 | `format`（mp4/mov/webm/avi/mkv）、`quality`（high/balanced/small） |
-| `compress-video` | 壓縮影片 | `quality`（light/balanced/strong）、`resolution`（original/1080p/720p/480p） |
+| `compress-video` | 壓縮影片 | `mode`（quality/targetSize）、`quality`（light/balanced/strong）、`resolution`（original/1080p/720p/480p）、`targetSizeKb` |
 | `trim-video` | 修剪影片 | `mode`（range/ends）、`startS`、`endS`、`cutStartS`、`cutEndS`、`precise`（bool，影格精確剪輯） |
 | `mute-video` | 靜音影片 | - |
 | `video-to-gif` | 影片轉 GIF | `fps`（1-30）、`width`、`startS`、`durationS`（最多 60 秒） |
@@ -317,7 +317,7 @@ curl -X POST http://localhost:1349/api/v1/tools/image/resize/batch \
 
 | Tool ID | 名稱 | 主要設定 |
 |---------|------|-------------|
-| `convert-audio` | 轉換音訊 | `format`（mp3/wav/ogg/flac/m4a）、`bitrateKbps`（32-320） |
+| `convert-audio` | 轉換音訊 | `format`（mp3/wav/ogg/flac/m4a）、`mode`（bitrate/targetSize）、`bitrateKbps`（32-320）、`targetSizeKb`、`sampleRate` |
 | `trim-audio` | 修剪音訊 | `mode`（range/ends）、`startS`、`endS`、`cutStartS`、`cutEndS` |
 | `volume-adjust` | 音量調整 | `gainDb`（-30 至 30） |
 | `normalize-audio` | 正規化音訊 | - （EBU R128，-16 LUFS） |

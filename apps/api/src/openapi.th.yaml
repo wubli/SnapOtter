@@ -129,6 +129,7 @@ components:
           schema:
             type: string
             format: binary
+          example: (binary data)
   schemas:
     Error:
       type: object
@@ -423,6 +424,159 @@ components:
               type: string
             plan:
               type: string
+    ScimUser:
+      type: object
+      required:
+        - schemas
+        - id
+        - userName
+        - active
+        - emails
+        - name
+        - groups
+        - meta
+      properties:
+        schemas:
+          type: array
+          items:
+            type: string
+        id:
+          type: string
+        userName:
+          type: string
+        externalId:
+          type: string
+        active:
+          type: boolean
+        emails:
+          type: array
+          items:
+            type: object
+            required:
+              - value
+              - primary
+            properties:
+              value:
+                type: string
+              primary:
+                type: boolean
+        name:
+          type: object
+          required:
+            - formatted
+          properties:
+            formatted:
+              type: string
+        groups:
+          type: array
+          items:
+            type: object
+            required:
+              - value
+              - display
+            properties:
+              value:
+                type: string
+              display:
+                type: string
+        meta:
+          type: object
+          required:
+            - resourceType
+          properties:
+            resourceType:
+              type: string
+            created:
+              type: string
+              format: date-time
+            lastModified:
+              type: string
+              format: date-time
+    ScimGroup:
+      type: object
+      required:
+        - schemas
+        - id
+        - displayName
+        - members
+        - meta
+      properties:
+        schemas:
+          type: array
+          items:
+            type: string
+        id:
+          type: string
+        displayName:
+          type: string
+        members:
+          type: array
+          items:
+            type: object
+            required:
+              - value
+              - display
+            properties:
+              value:
+                type: string
+              display:
+                type: string
+        meta:
+          type: object
+          required:
+            - resourceType
+          properties:
+            resourceType:
+              type: string
+            created:
+              type: string
+              format: date-time
+    ScimUserListResponse:
+      type: object
+      required:
+        - schemas
+        - totalResults
+        - startIndex
+        - itemsPerPage
+        - Resources
+      properties:
+        schemas:
+          type: array
+          items:
+            type: string
+        totalResults:
+          type: integer
+        startIndex:
+          type: integer
+        itemsPerPage:
+          type: integer
+        Resources:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScimUser'
+    ScimGroupListResponse:
+      type: object
+      required:
+        - schemas
+        - totalResults
+        - startIndex
+        - itemsPerPage
+        - Resources
+      properties:
+        schemas:
+          type: array
+          items:
+            type: string
+        totalResults:
+          type: integer
+        startIndex:
+          type: integer
+        itemsPerPage:
+          type: integer
+        Resources:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScimGroup'
 security:
   - bearerAuth: []
 paths:
@@ -476,8 +630,10 @@ paths:
                   type: string
                   description: |
                     สตริง JSON พร้อมตัวเลือก:
-                    - `width` (ตัวเลข, ไม่บังคับ) - ความกว้างเป้าหมาย (พิกเซล)
-                    - `height` (ตัวเลข, ไม่บังคับ) - ความสูงเป้าหมาย (พิกเซล)
+                    - `width` (ตัวเลข, ไม่บังคับ) - ความกว้างเป้าหมาย เป็นพิกเซลเมื่อ `unit` เป็น `px` (จำนวนเต็ม) หรือขนาดจริงในหน่วยที่เลือก
+                    - `height` (ตัวเลข, ไม่บังคับ) - ความสูงเป้าหมาย เป็นพิกเซลเมื่อ `unit` เป็น `px` (จำนวนเต็ม) หรือขนาดจริงในหน่วยที่เลือก
+                    - `unit` (สตริง, ค่าเริ่มต้น "px") - หนึ่งใน: px, cm, mm, in โดย cm, mm และ in จะแปลงความกว้างและความสูงเป็นพิกเซลที่ `dpi` และใช้ร่วมกับ `percentage` หรือ `preset` ไม่ได้
+                    - `dpi` (จำนวนเต็ม, ค่าเริ่มต้น 300, สูงสุด 2400) - ความละเอียดการพิมพ์ที่ใช้แปลงหน่วยจริงและเขียนลงในผลลัพธ์ โหมดขนาดจริงจะถูกปฏิเสธสำหรับ APNG แบบเคลื่อนไหว TIFF หลายหน้า และรูปแบบที่ไม่สามารถเก็บความหนาแน่นได้ (WebP, GIF, AVIF, JXL)
                     - `fit` (สตริง, ค่าเริ่มต้น "contain" หรือ "cover" เมื่อใช้พรีเซ็ต) - หนึ่งใน: contain, cover, fill, inside, outside
                     - `withoutEnlargement` (boolean, ค่าเริ่มต้น false) - ป้องกันการขยายภาพ
                     - `percentage` (ตัวเลข, ไม่บังคับ) - ปรับขนาดตามเปอร์เซ็นต์แทนขนาดคงที่
@@ -1025,7 +1181,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -1100,7 +1256,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -1175,7 +1331,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -1250,7 +1406,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -1325,7 +1481,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -1818,7 +1974,7 @@ paths:
                   description: การตั้งค่าเหมือนกับ endpoint optimize-for-web หลัก
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
       responses:
         '200':
           description: ไบนารีของภาพที่ปรับให้เหมาะกับเว็บแล้ว
@@ -2724,6 +2880,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/colorize:
     post:
       operationId: colorizeImage
@@ -3713,7 +3871,7 @@ paths:
             example:
               file:
                 - photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -6380,6 +6538,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UnauthorizedError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/html-to-image:
     post:
       operationId: captureWebpage
@@ -6513,7 +6673,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
         '503':
-          description: บริการเบราว์เซอร์ไม่พร้อมใช้งาน
+          description: บริการเบราว์เซอร์ไม่พร้อมใช้งาน (`BROWSER_NOT_AVAILABLE` เมื่อไม่ได้ติดตั้ง Chromium, `BROWSER_CRASHED` เมื่อเบราว์เซอร์ถูกปิดใช้งานอย่างถาวรหรือไม่พร้อมใช้งานชั่วคราวหลังการขัดข้องของการเรนเดอร์ซ้ำ ๆ) หรือเซิร์ฟเวอร์ไม่สามารถจัดเก็บข้อมูลนำเข้าหรือผลลัพธ์ของการจับภาพได้ (`workspace-cap`, `disk-free-floor`, `storage-full`, `storage-not-writable`, `storage-write-failed` หรือ `storage-unavailable`) ลองอีกครั้งหลังจากรอสักครู่ ความผิดพลาดด้านพื้นที่จัดเก็บจะหายไปเมื่อมีพื้นที่ว่างหรือบริการพื้นที่จัดเก็บกลับมาทำงาน
           content:
             application/json:
               schema:
@@ -10960,7 +11120,7 @@ paths:
       tags:
         - Video
       summary: บีบอัดวิดีโอ
-      description: ลดขนาดไฟล์วิดีโอพร้อมควบคุมคุณภาพ
+      description: ลดขนาดไฟล์วิดีโอพร้อมควบคุมคุณภาพ หรือบีบอัดให้ได้ตามขนาดไฟล์เป้าหมาย
       security:
         - bearerAuth: []
       requestBody:
@@ -10980,8 +11140,10 @@ paths:
                   type: string
                   description: |
                     สตริง JSON พร้อมตัวเลือก:
-                    - `quality` (สตริง, ค่าเริ่มต้น "balanced") - หนึ่งใน: light, balanced, strong
+                    - `mode` (สตริง, ค่าเริ่มต้น "quality") - หนึ่งใน: quality, targetSize
+                    - `quality` (สตริง, ค่าเริ่มต้น "balanced") - หนึ่งใน: light, balanced, strong ใช้เมื่อโหมดเป็น "quality"
                     - `resolution` (สตริง, ค่าเริ่มต้น "original") - หนึ่งใน: original, 1080p, 720p, 480p
+                    - `targetSizeKb` (ตัวเลข, จำเป็นเมื่อโหมดเป็น "targetSize") - ขนาดไฟล์เป้าหมายเป็น KB โดย 1 KB = 1000 ไบต์ โหมดเป้าหมายจะเขียน MP4 แบบ H.264 เสมอ คำนวณบิตเรตวิดีโอจากความยาวที่ตรวจพบหักลบแทร็กเสียง และลองอีกครั้งด้วยบิตเรตที่ต่ำกว่าหนึ่งครั้งหากไฟล์ยังเกินเป้าหมาย จากนั้นผลลัพธ์จะเพิ่ม `targetKb` และ `targetMet` เป้าหมายที่เล็กเกินกว่าจะรองรับภาพที่ดูได้จะถูกปฏิเสธด้วย TARGET_SIZE_EXCEEDED
                 clientJobId:
                   type: string
                   pattern: ^(?!\d+$)(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$
@@ -12983,7 +13145,7 @@ paths:
       tags:
         - Audio
       summary: แปลงเสียง
-      description: แปลงเสียงระหว่าง MP3, WAV, OGG และอื่นๆ
+      description: แปลงเสียงระหว่าง MP3, WAV, OGG และอื่นๆ หรือบีบอัดให้ได้ตามขนาดไฟล์เป้าหมาย
       security:
         - bearerAuth: []
       requestBody:
@@ -13004,7 +13166,10 @@ paths:
                   description: |
                     สตริง JSON พร้อมตัวเลือก:
                     - `format` (สตริง, ค่าเริ่มต้น "mp3") - หนึ่งใน: mp3, wav, ogg, flac, m4a
-                    - `bitrateKbps` (จำนวนเต็ม 32-320, ค่าเริ่มต้น 192) - บิตเรตของผลลัพธ์เป็น kbps
+                    - `mode` (สตริง, ค่าเริ่มต้น "bitrate") - หนึ่งใน: bitrate, targetSize
+                    - `bitrateKbps` (จำนวนเต็ม 32-320, ค่าเริ่มต้น 192) - บิตเรตของผลลัพธ์เป็น kbps ใช้เมื่อโหมดเป็น "bitrate"
+                    - `targetSizeKb` (ตัวเลข, จำเป็นเมื่อโหมดเป็น "targetSize") - ขนาดไฟล์เป้าหมายเป็น KB โดย 1 KB = 1000 ไบต์ โหมดเป้าหมายต้องใช้เอาต์พุต mp3 หรือ m4a และคำนวณบิตเรตคงที่จากความยาวที่ตรวจพบ โดยไม่ต่ำกว่า 32 kbps จากนั้นผลลัพธ์จะเพิ่ม `targetKb`, `targetMet` และ `bitrateKbps` ที่เลือก รูปแบบอื่นจะถูกปฏิเสธด้วย AUDIO_TARGET_FORMAT_UNSUPPORTED และเป้าหมายที่ต่ำกว่าขีดจำกัดจะถูกปฏิเสธด้วย AUDIO_TARGET_UNREACHABLE
+                    - `sampleRate` (จำนวนเต็ม, หนึ่งใน 8000, 16000, 22050, 32000, 44100, 48000, 96000; ค่าเริ่มต้นคืออัตราเดิม) - อัตราสุ่มตัวอย่างเอาต์พุตเป็น Hz 96000 ใช้ได้กับรูปแบบอื่นที่ไม่ใช่ mp3 ส่วน mp3 สูงสุดที่ 48000 ละไว้เพื่อคงอัตราเดิม
             example:
               file: photo.png
               settings: '{}'
@@ -14261,7 +14426,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -14346,7 +14511,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -14431,7 +14596,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -14516,7 +14681,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -14601,7 +14766,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -18109,8 +18274,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UnauthorizedError'
-        '413':
-          $ref: '#/components/responses/PayloadTooLarge'
   /api/v1/tools/files/convert-font:
     post:
       operationId: convertFont
@@ -18263,8 +18426,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UnauthorizedError'
-        '413':
-          $ref: '#/components/responses/PayloadTooLarge'
   /api/v1/tools/files/base64:
     post:
       operationId: base64Text
@@ -18340,8 +18501,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UnauthorizedError'
-        '413':
-          $ref: '#/components/responses/PayloadTooLarge'
   /api/v1/tools/files/create-zip:
     post:
       operationId: createZip
@@ -18723,6 +18882,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UnauthorizedError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/aspect-ratio-calculator:
     post:
       operationId: calculateAspectRatio
@@ -19903,7 +20064,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -19977,7 +20138,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -20051,7 +20212,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -20125,7 +20286,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -20199,7 +20360,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -20273,7 +20434,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -20347,7 +20508,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -20421,7 +20582,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -20495,7 +20656,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -20569,7 +20730,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -20643,7 +20804,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -20717,7 +20878,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -20791,7 +20952,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -20865,7 +21026,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -20939,7 +21100,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -21013,7 +21174,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -21087,7 +21248,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -21161,7 +21322,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -21235,7 +21396,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -21309,7 +21470,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -21383,7 +21544,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -21457,7 +21618,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -21531,7 +21692,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -21605,7 +21766,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -21679,7 +21840,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -21753,7 +21914,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -21827,7 +21988,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -21901,7 +22062,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -21975,7 +22136,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -22049,7 +22210,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -22123,7 +22284,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -22197,7 +22358,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -22266,7 +22427,7 @@ paths:
                     ตัวเลือกเพิ่มเติม: quality (ตัวเลข 1-100) endpoint ล็อกรูปแบบผลลัพธ์
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
       responses:
         '200':
           description: ไฟล์ที่ประมวลผลแล้ว
@@ -22334,7 +22495,7 @@ paths:
                     ตัวเลือกเพิ่มเติม: quality (ตัวเลข 1-100) endpoint ล็อกรูปแบบผลลัพธ์
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
       responses:
         '200':
           description: ไฟล์ที่ประมวลผลแล้ว
@@ -22405,7 +22566,7 @@ paths:
             example:
               file:
                 - photo.png
-              settings: example
+              settings: '{}'
       responses:
         '200':
           description: ไฟล์ที่ประมวลผลแล้ว
@@ -22476,7 +22637,7 @@ paths:
             example:
               file:
                 - photo.png
-              settings: example
+              settings: '{}'
       responses:
         '200':
           description: ไฟล์ที่ประมวลผลแล้ว
@@ -22547,7 +22708,7 @@ paths:
             example:
               file:
                 - photo.png
-              settings: example
+              settings: '{}'
       responses:
         '200':
           description: ไฟล์ที่ประมวลผลแล้ว
@@ -22618,7 +22779,7 @@ paths:
             example:
               file:
                 - photo.png
-              settings: example
+              settings: '{}'
       responses:
         '200':
           description: ไฟล์ที่ประมวลผลแล้ว
@@ -22689,7 +22850,7 @@ paths:
             example:
               file:
                 - photo.png
-              settings: example
+              settings: '{}'
       responses:
         '200':
           description: ไฟล์ที่ประมวลผลแล้ว
@@ -22760,7 +22921,7 @@ paths:
             example:
               file:
                 - photo.png
-              settings: example
+              settings: '{}'
       responses:
         '200':
           description: ไฟล์ที่ประมวลผลแล้ว
@@ -22831,7 +22992,7 @@ paths:
             example:
               file:
                 - photo.png
-              settings: example
+              settings: '{}'
       responses:
         '200':
           description: ไฟล์ที่ประมวลผลแล้ว
@@ -22899,7 +23060,7 @@ paths:
                     endpoint ล็อกรูปแบบผลลัพธ์
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
       responses:
         '200':
           description: ไฟล์ที่ประมวลผลแล้ว
@@ -23043,7 +23204,7 @@ paths:
                     endpoint ล็อกรูปแบบผลลัพธ์
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
       responses:
         '200':
           description: ไฟล์ที่ประมวลผลแล้ว
@@ -23187,7 +23348,7 @@ paths:
                     endpoint ล็อกรูปแบบผลลัพธ์
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
       responses:
         '200':
           description: ไฟล์ที่ประมวลผลแล้ว
@@ -23336,7 +23497,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -23425,7 +23586,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -23514,7 +23675,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -23603,7 +23764,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -23692,7 +23853,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -23781,7 +23942,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -23870,7 +24031,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -23959,7 +24120,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -24048,7 +24209,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -24137,7 +24298,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -24226,7 +24387,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -24315,7 +24476,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -24404,7 +24565,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -24493,7 +24654,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -24582,7 +24743,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -24671,7 +24832,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -24760,7 +24921,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -24849,7 +25010,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -24923,7 +25084,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -24997,7 +25158,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -25071,7 +25232,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -25145,7 +25306,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -25219,7 +25380,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -25293,7 +25454,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -25367,7 +25528,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -25441,7 +25602,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -25515,7 +25676,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -25589,7 +25750,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -25663,7 +25824,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -25737,7 +25898,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -25811,7 +25972,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -25885,7 +26046,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -25959,7 +26120,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -26033,7 +26194,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -26107,7 +26268,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -26181,7 +26342,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -26255,7 +26416,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -26329,7 +26490,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -26403,7 +26564,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -26477,7 +26638,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -26551,7 +26712,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -26625,7 +26786,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -26699,7 +26860,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -26773,7 +26934,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -26847,7 +27008,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -26921,7 +27082,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -26995,7 +27156,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -27069,7 +27230,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -27143,7 +27304,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -27217,7 +27378,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -27291,7 +27452,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -27365,7 +27526,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -27439,7 +27600,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -27513,7 +27674,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -27587,7 +27748,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -27661,7 +27822,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -27735,7 +27896,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -27809,7 +27970,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -27883,7 +28044,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -27957,7 +28118,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -28031,7 +28192,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -28105,7 +28266,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -28179,7 +28340,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -28253,7 +28414,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -28327,7 +28488,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -28401,7 +28562,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -28475,7 +28636,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -28549,7 +28710,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -28623,7 +28784,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -28697,7 +28858,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -28771,7 +28932,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -28845,7 +29006,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -28919,7 +29080,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -29008,7 +29169,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -29082,7 +29243,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -29156,7 +29317,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -29230,7 +29391,7 @@ paths:
                   description: รหัสงานที่ไคลเอนต์กำหนดเองสำหรับติดตามความคืบหน้า SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -29279,6 +29440,33 @@ paths:
       responses:
         '200':
           description: อินสแตนซ์พร้อมรับทราฟฟิก
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                  - postgres
+                  - redis
+                  - disk
+                  - s3
+                properties:
+                  ok:
+                    type: boolean
+                  postgres:
+                    type: boolean
+                  redis:
+                    type: boolean
+                  disk:
+                    type: boolean
+                  s3:
+                    type: boolean
+              example:
+                ok: true
+                postgres: true
+                redis: true
+                disk: true
+                s3: true
         '503':
           description: อินสแตนซ์ยังไม่พร้อมรับทราฟฟิก
   /api/v1/jobs/{jobId}/cancel:
@@ -29300,6 +29488,17 @@ paths:
       responses:
         '200':
           description: ผลการยกเลิกคำขอ
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - canceled
+                properties:
+                  canceled:
+                    type: boolean
+              example:
+                canceled: true
         '401':
           description: ต้องยืนยันตัวตน
         '429':
@@ -29316,6 +29515,18 @@ paths:
       responses:
         '200':
           description: แผนที่การตั้งค่า
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - preferences
+                properties:
+                  preferences:
+                    type: object
+                    additionalProperties: true
+              example:
+                preferences: {}
         '401':
           description: ต้องยืนยันตัวตน
         '429':
@@ -29338,6 +29549,17 @@ paths:
       responses:
         '200':
           description: อัปเดตการตั้งค่าแล้ว
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                properties:
+                  ok:
+                    type: boolean
+              example:
+                ok: true
         '400':
           description: เนื้อหาการตั้งค่าไม่ถูกต้อง
         '401':
@@ -29356,6 +29578,24 @@ paths:
       responses:
         '200':
           description: URI สำหรับลงทะเบียนและรหัสกู้คืน
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - uri
+                  - recoveryCodes
+                properties:
+                  uri:
+                    type: string
+                  recoveryCodes:
+                    type: array
+                    items:
+                      type: string
+              example:
+                uri: example
+                recoveryCodes:
+                  - example
         '401':
           description: ต้องยืนยันตัวตน
         '403':
@@ -29387,6 +29627,17 @@ paths:
       responses:
         '200':
           description: เปิดใช้งาน MFA แล้ว
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                properties:
+                  ok:
+                    type: boolean
+              example:
+                ok: true
         '400':
           description: ไม่มีการลงทะเบียนที่รออยู่หรือเนื้อหาไม่ถูกต้อง
         '401':
@@ -29476,6 +29727,51 @@ paths:
       responses:
         '200':
           description: โทเคนเซสชันและโปรไฟล์ผู้ใช้
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - token
+                  - user
+                properties:
+                  token:
+                    type: string
+                  user:
+                    type: object
+                    required:
+                      - id
+                      - username
+                      - role
+                    properties:
+                      id:
+                        type: string
+                      username:
+                        type: string
+                      role:
+                        type: string
+                      mustChangePassword:
+                        type: boolean
+                      permissions:
+                        type: array
+                        items:
+                          type: string
+                      teamName:
+                        type: string
+                  expiresAt:
+                    type: string
+                    format: date-time
+              example:
+                token: example
+                user:
+                  id: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                  username: example
+                  role: example
+                  mustChangePassword: true
+                  permissions:
+                    - example
+                  teamName: example
+                expiresAt: '2026-11-04T09:00:00.000Z'
         '400':
           description: เนื้อหาคำขอไม่ถูกต้อง
         '401':
@@ -29505,6 +29801,17 @@ paths:
       responses:
         '200':
           description: ปิดใช้งาน MFA แล้ว
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                properties:
+                  ok:
+                    type: boolean
+              example:
+                ok: true
         '400':
           description: MFA ยังไม่ได้เปิดใช้งานหรือเนื้อหาไม่ถูกต้อง
         '401':
@@ -29529,6 +29836,17 @@ paths:
       responses:
         '200':
           description: รีเซ็ต MFA แล้ว
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                properties:
+                  ok:
+                    type: boolean
+              example:
+                ok: true
         '401':
           description: ต้องยืนยันตัวตน
         '403':
@@ -29546,6 +29864,12 @@ paths:
       responses:
         '302':
           description: เปลี่ยนเส้นทางไปยังผู้ให้บริการระบุตัวตน
+          headers:
+            Location:
+              schema:
+                type: string
+                format: uri
+              example: https://example.com/
         '500':
           description: ค้นหาผู้ให้บริการ OIDC ไม่สำเร็จ
   /api/auth/oidc/callback:
@@ -29559,6 +29883,12 @@ paths:
       responses:
         '302':
           description: เปลี่ยนเส้นทางไปยังแอปพลิเคชัน
+          headers:
+            Location:
+              schema:
+                type: string
+                format: uri
+              example: https://example.com/
   /api/auth/saml/metadata:
     get:
       operationId: samlMetadata
@@ -29570,6 +29900,11 @@ paths:
       responses:
         '200':
           description: ข้อมูลเมตา SAML เป็น XML
+          content:
+            application/xml:
+              schema:
+                type: string
+              example: example
   /api/auth/saml/login:
     get:
       operationId: samlLogin
@@ -29581,6 +29916,12 @@ paths:
       responses:
         '302':
           description: เปลี่ยนเส้นทางไปยังผู้ให้บริการระบุตัวตน
+          headers:
+            Location:
+              schema:
+                type: string
+                format: uri
+              example: https://example.com/
   /api/auth/saml/callback:
     post:
       operationId: samlCallback
@@ -29589,9 +29930,31 @@ paths:
       summary: SAML callback
       description: เอนด์พอยต์ assertion consumer service สำหรับการเข้าสู่ระบบ SAML
       security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required:
+                - SAMLResponse
+              properties:
+                SAMLResponse:
+                  type: string
+                RelayState:
+                  type: string
+            example:
+              SAMLResponse: PHNhbWxwOlJlc3BvbnNlPjwvc2FtbHA6UmVzcG9uc2U+
+              RelayState: example-state
       responses:
         '302':
           description: เปลี่ยนเส้นทางไปยังแอปพลิเคชัน
+          headers:
+            Location:
+              schema:
+                type: string
+                format: uri
+              example: https://example.com/
   /api/v1/files/{id}/preview:
     get:
       operationId: getFilePreview
@@ -29611,6 +29974,22 @@ paths:
       responses:
         '200':
           description: ไบนารีตัวอย่าง
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+              example: (binary data)
+            video/mp4:
+              schema:
+                type: string
+                format: binary
+              example: (binary data)
+            audio/mpeg:
+              schema:
+                type: string
+                format: binary
+              example: (binary data)
         '400':
           description: ไม่รองรับการแสดงตัวอย่าง
         '401':
@@ -29647,6 +30026,17 @@ paths:
       responses:
         '200':
           description: ไบนารีตัวอย่าง
+          content:
+            video/mp4:
+              schema:
+                type: string
+                format: binary
+              example: (binary data)
+            audio/mpeg:
+              schema:
+                type: string
+                format: binary
+              example: (binary data)
         '400':
           description: ไม่รองรับชนิดไฟล์นี้หรือไม่มีไฟล์
         '413':
@@ -29669,6 +30059,25 @@ paths:
       responses:
         '200':
           description: ระดับ log ปัจจุบัน
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - level
+                properties:
+                  level:
+                    type: string
+                    enum:
+                      - fatal
+                      - error
+                      - warn
+                      - info
+                      - debug
+                      - trace
+                      - silent
+              example:
+                level: fatal
         '403':
           description: สิทธิ์ไม่เพียงพอ
     post:
@@ -29703,6 +30112,25 @@ paths:
       responses:
         '200':
           description: ระดับ log ใหม่
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - level
+                properties:
+                  level:
+                    type: string
+                    enum:
+                      - fatal
+                      - error
+                      - warn
+                      - info
+                      - debug
+                      - trace
+                      - silent
+              example:
+                level: fatal
         '400':
           description: ระดับ log ไม่ถูกต้อง
         '403':
@@ -29719,6 +30147,11 @@ paths:
       responses:
         '200':
           description: ข้อความรูปแบบ Prometheus
+          content:
+            text/plain:
+              schema:
+                type: string
+              example: example
         '403':
           description: สิทธิ์ไม่เพียงพอ
   /api/v1/admin/support-bundle:
@@ -29733,6 +30166,12 @@ paths:
       responses:
         '200':
           description: ZIP ของ support bundle
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
+              example: (binary data)
         '403':
           description: สิทธิ์ไม่เพียงพอ
   /api/v1/admin/usage:
@@ -29754,6 +30193,137 @@ paths:
       responses:
         '200':
           description: ข้อมูลแดชบอร์ดการใช้งาน
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - days
+                  - jobsPerDay
+                  - topTools
+                  - perUser
+                  - durations
+                  - storage
+                  - teamStorage
+                properties:
+                  days:
+                    type: integer
+                  jobsPerDay:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - day
+                        - total
+                        - completed
+                        - failed
+                      properties:
+                        day:
+                          type: string
+                        total:
+                          type: integer
+                        completed:
+                          type: integer
+                        failed:
+                          type: integer
+                  topTools:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - toolId
+                        - runs
+                      properties:
+                        toolId:
+                          type: string
+                        runs:
+                          type: integer
+                  perUser:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - username
+                        - runs
+                        - bytesIn
+                      properties:
+                        username:
+                          type:
+                            - string
+                            - 'null'
+                        runs:
+                          type: integer
+                        bytesIn:
+                          type: string
+                  durations:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - pool
+                        - p50Ms
+                        - p95Ms
+                      properties:
+                        pool:
+                          type: string
+                        p50Ms:
+                          type:
+                            - integer
+                            - 'null'
+                        p95Ms:
+                          type:
+                            - integer
+                            - 'null'
+                  storage:
+                    type: object
+                    required:
+                      - libraryBytes
+                      - libraryFiles
+                    properties:
+                      libraryBytes:
+                        type: string
+                      libraryFiles:
+                        type: integer
+                  teamStorage:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - teamName
+                        - totalBytes
+                        - userCount
+                      properties:
+                        teamName:
+                          type: string
+                        totalBytes:
+                          type: string
+                        userCount:
+                          type: integer
+              example:
+                days: 1
+                jobsPerDay:
+                  - day: example
+                    total: 1
+                    completed: 1
+                    failed: 1
+                topTools:
+                  - toolId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                    runs: 1
+                perUser:
+                  - username: example
+                    runs: 1
+                    bytesIn: example
+                durations:
+                  - pool: example
+                    p50Ms: 1
+                    p95Ms: 1
+                storage:
+                  libraryBytes: example
+                  libraryFiles: 1
+                teamStorage:
+                  - teamName: example
+                    totalBytes: example
+                    userCount: 1
         '400':
           description: พารามิเตอร์การค้นหาไม่ถูกต้อง
         '403':
@@ -29770,6 +30340,49 @@ paths:
       responses:
         '200':
           description: สถานะการสำรองข้อมูล
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - lastBackup
+                  - status
+                  - ageHours
+                properties:
+                  lastBackup:
+                    type:
+                      - object
+                      - 'null'
+                    properties:
+                      timestamp:
+                        type: string
+                        format: date-time
+                      type:
+                        type: string
+                      sizeBytes:
+                        type:
+                          - integer
+                          - 'null'
+                      notes:
+                        type: string
+                  status:
+                    type: string
+                    enum:
+                      - ok
+                      - warning
+                      - critical
+                  ageHours:
+                    type:
+                      - number
+                      - 'null'
+              example:
+                lastBackup:
+                  timestamp: '2026-11-04T09:00:00.000Z'
+                  type: example
+                  sizeBytes: 1
+                  notes: example
+                status: ok
+                ageHours: 1
         '403':
           description: สิทธิ์ไม่เพียงพอ
     post:
@@ -29802,6 +30415,22 @@ paths:
       responses:
         '200':
           description: บันทึกสถานะการสำรองข้อมูลแล้ว
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - timestamp
+                properties:
+                  success:
+                    type: boolean
+                  timestamp:
+                    type: string
+                    format: date-time
+              example:
+                success: true
+                timestamp: '2026-11-04T09:00:00.000Z'
         '400':
           description: สถานะการสำรองข้อมูลไม่ถูกต้อง
         '403':
@@ -29851,6 +30480,21 @@ paths:
       responses:
         '200':
           description: ตรวจสอบ นำเข้า และเปิดใช้งานชุดแล้ว
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - bundleId
+                  - version
+                properties:
+                  bundleId:
+                    type: string
+                  version:
+                    type: string
+              example:
+                bundleId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                version: example
         '400':
           description: archive ไม่ถูกต้อง
         '403':
@@ -29878,6 +30522,21 @@ paths:
       responses:
         '201':
           description: สร้างโทเคน SCIM แล้ว
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - token
+                  - message
+                properties:
+                  token:
+                    type: string
+                  message:
+                    type: string
+              example:
+                token: example
+                message: example
         '403':
           description: ฟีเจอร์ SCIM ไม่ได้รับใบอนุญาตหรือสิทธิ์ไม่เพียงพอ
     delete:
@@ -29905,6 +30564,140 @@ paths:
       responses:
         '200':
           description: ความสามารถของผู้ให้บริการ SCIM
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - schemas
+                  - documentationUri
+                  - patch
+                  - bulk
+                  - filter
+                  - changePassword
+                  - sort
+                  - etag
+                  - authenticationSchemes
+                  - meta
+                properties:
+                  schemas:
+                    type: array
+                    items:
+                      type: string
+                  documentationUri:
+                    type: string
+                    format: uri
+                  patch:
+                    type: object
+                    required:
+                      - supported
+                    properties:
+                      supported:
+                        type: boolean
+                  bulk:
+                    type: object
+                    required:
+                      - supported
+                      - maxOperations
+                      - maxPayloadSize
+                    properties:
+                      supported:
+                        type: boolean
+                      maxOperations:
+                        type: integer
+                      maxPayloadSize:
+                        type: integer
+                  filter:
+                    type: object
+                    required:
+                      - supported
+                      - maxResults
+                    properties:
+                      supported:
+                        type: boolean
+                      maxResults:
+                        type: integer
+                  changePassword:
+                    type: object
+                    required:
+                      - supported
+                    properties:
+                      supported:
+                        type: boolean
+                  sort:
+                    type: object
+                    required:
+                      - supported
+                    properties:
+                      supported:
+                        type: boolean
+                  etag:
+                    type: object
+                    required:
+                      - supported
+                    properties:
+                      supported:
+                        type: boolean
+                  authenticationSchemes:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - type
+                        - name
+                        - description
+                        - specUri
+                        - primary
+                      properties:
+                        type:
+                          type: string
+                        name:
+                          type: string
+                        description:
+                          type: string
+                        specUri:
+                          type: string
+                          format: uri
+                        primary:
+                          type: boolean
+                  meta:
+                    type: object
+                    required:
+                      - resourceType
+                      - location
+                    properties:
+                      resourceType:
+                        type: string
+                      location:
+                        type: string
+              example:
+                schemas:
+                  - example
+                documentationUri: https://example.com/
+                patch:
+                  supported: true
+                bulk:
+                  supported: true
+                  maxOperations: 1
+                  maxPayloadSize: 1
+                filter:
+                  supported: true
+                  maxResults: 1
+                changePassword:
+                  supported: true
+                sort:
+                  supported: true
+                etag:
+                  supported: true
+                authenticationSchemes:
+                  - type: example
+                    name: example
+                    description: example
+                    specUri: https://example.com/
+                    primary: true
+                meta:
+                  resourceType: example
+                  location: example
   /api/v1/scim/v2/Schemas:
     get:
       operationId: getScimSchemas
@@ -29916,6 +30709,40 @@ paths:
       responses:
         '200':
           description: schema ของ SCIM
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - schemas
+                  - totalResults
+                  - startIndex
+                  - itemsPerPage
+                  - Resources
+                properties:
+                  schemas:
+                    type: array
+                    items:
+                      type: string
+                  totalResults:
+                    type: integer
+                  startIndex:
+                    type: integer
+                  itemsPerPage:
+                    type: integer
+                  Resources:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+              example:
+                schemas:
+                  - example
+                totalResults: 1
+                startIndex: 1
+                itemsPerPage: 1
+                Resources:
+                  - {}
   /api/v1/scim/v2/ResourceTypes:
     get:
       operationId: getScimResourceTypes
@@ -29927,6 +30754,40 @@ paths:
       responses:
         '200':
           description: ประเภททรัพยากร SCIM
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - schemas
+                  - totalResults
+                  - startIndex
+                  - itemsPerPage
+                  - Resources
+                properties:
+                  schemas:
+                    type: array
+                    items:
+                      type: string
+                  totalResults:
+                    type: integer
+                  startIndex:
+                    type: integer
+                  itemsPerPage:
+                    type: integer
+                  Resources:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+              example:
+                schemas:
+                  - example
+                totalResults: 1
+                startIndex: 1
+                itemsPerPage: 1
+                Resources:
+                  - {}
   /api/v1/scim/v2/Users:
     get:
       operationId: listScimUsers
@@ -29939,6 +30800,35 @@ paths:
       responses:
         '200':
           description: รายการผู้ใช้ SCIM
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScimUserListResponse'
+              example:
+                schemas:
+                  - example
+                totalResults: 1
+                startIndex: 1
+                itemsPerPage: 1
+                Resources:
+                  - schemas:
+                      - example
+                    id: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                    userName: example
+                    externalId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                    active: true
+                    emails:
+                      - value: example
+                        primary: true
+                    name:
+                      formatted: example
+                    groups:
+                      - value: example
+                        display: example
+                    meta:
+                      resourceType: example
+                      created: '2026-11-04T09:00:00.000Z'
+                      lastModified: '2026-11-04T09:00:00.000Z'
         '429':
           $ref: '#/components/responses/RateLimited'
     post:
@@ -29949,9 +30839,67 @@ paths:
         - Enterprise
       summary: สร้างผู้ใช้ SCIM
       description: สร้างผู้ใช้ SCIM ต้องมี SCIM bearer token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - userName
+              properties:
+                userName:
+                  type: string
+                externalId:
+                  type:
+                    - string
+                    - 'null'
+                active:
+                  type: boolean
+                emails:
+                  type: array
+                  items:
+                    type: object
+                    required:
+                      - value
+                    properties:
+                      value:
+                        type: string
+                      primary:
+                        type: boolean
+            example:
+              userName: jane.doe
+              externalId: okta-12345
+              active: true
+              emails:
+                - value: jane.doe@example.com
+                  primary: true
       responses:
         '201':
           description: สร้างผู้ใช้ SCIM แล้ว
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScimUser'
+              example:
+                schemas:
+                  - example
+                id: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                userName: example
+                externalId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                active: true
+                emails:
+                  - value: example
+                    primary: true
+                name:
+                  formatted: example
+                groups:
+                  - value: example
+                    display: example
+                meta:
+                  resourceType: example
+                  created: '2026-11-04T09:00:00.000Z'
+                  lastModified: '2026-11-04T09:00:00.000Z'
         '429':
           $ref: '#/components/responses/RateLimited'
   /api/v1/scim/v2/Users/{id}:
@@ -29973,6 +30921,29 @@ paths:
       responses:
         '200':
           description: ผู้ใช้ SCIM
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScimUser'
+              example:
+                schemas:
+                  - example
+                id: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                userName: example
+                externalId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                active: true
+                emails:
+                  - value: example
+                    primary: true
+                name:
+                  formatted: example
+                groups:
+                  - value: example
+                    display: example
+                meta:
+                  resourceType: example
+                  created: '2026-11-04T09:00:00.000Z'
+                  lastModified: '2026-11-04T09:00:00.000Z'
         '429':
           $ref: '#/components/responses/RateLimited'
     put:
@@ -29993,6 +30964,29 @@ paths:
       responses:
         '200':
           description: อัปเดตผู้ใช้ SCIM แล้ว
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScimUser'
+              example:
+                schemas:
+                  - example
+                id: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                userName: example
+                externalId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                active: true
+                emails:
+                  - value: example
+                    primary: true
+                name:
+                  formatted: example
+                groups:
+                  - value: example
+                    display: example
+                meta:
+                  resourceType: example
+                  created: '2026-11-04T09:00:00.000Z'
+                  lastModified: '2026-11-04T09:00:00.000Z'
         '429':
           $ref: '#/components/responses/RateLimited'
     delete:
@@ -30011,8 +31005,8 @@ paths:
             type: string
           example: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
-        '200':
-          description: ปิดการใช้งานผู้ใช้ SCIM แล้ว
+        '204':
+          description: ปิดใช้งานผู้ใช้ SCIM แล้ว
         '429':
           $ref: '#/components/responses/RateLimited'
     patch:
@@ -30101,6 +31095,27 @@ paths:
       responses:
         '200':
           description: รายการกลุ่ม SCIM
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScimGroupListResponse'
+              example:
+                schemas:
+                  - example
+                totalResults: 1
+                startIndex: 1
+                itemsPerPage: 1
+                Resources:
+                  - schemas:
+                      - example
+                    id: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                    displayName: example
+                    members:
+                      - value: example
+                        display: example
+                    meta:
+                      resourceType: example
+                      created: '2026-11-04T09:00:00.000Z'
         '429':
           $ref: '#/components/responses/RateLimited'
     post:
@@ -30111,9 +31126,51 @@ paths:
         - Enterprise
       summary: สร้างกลุ่ม SCIM
       description: สร้างกลุ่ม SCIM ต้องมี SCIM bearer token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - displayName
+              properties:
+                displayName:
+                  type: string
+                members:
+                  type: array
+                  items:
+                    type: object
+                    required:
+                      - value
+                    properties:
+                      value:
+                        type: string
+                      display:
+                        type: string
+            example:
+              displayName: Engineering
+              members:
+                - value: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                  display: Jane Doe
       responses:
         '201':
           description: สร้างกลุ่ม SCIM แล้ว
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScimGroup'
+              example:
+                schemas:
+                  - example
+                id: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                displayName: example
+                members:
+                  - value: example
+                    display: example
+                meta:
+                  resourceType: example
+                  created: '2026-11-04T09:00:00.000Z'
         '429':
           $ref: '#/components/responses/RateLimited'
   /api/v1/scim/v2/Groups/{id}:
@@ -30135,6 +31192,21 @@ paths:
       responses:
         '200':
           description: กลุ่ม SCIM
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScimGroup'
+              example:
+                schemas:
+                  - example
+                id: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                displayName: example
+                members:
+                  - value: example
+                    display: example
+                meta:
+                  resourceType: example
+                  created: '2026-11-04T09:00:00.000Z'
         '429':
           $ref: '#/components/responses/RateLimited'
     put:
@@ -30155,6 +31227,21 @@ paths:
       responses:
         '200':
           description: อัปเดตกลุ่ม SCIM แล้ว
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScimGroup'
+              example:
+                schemas:
+                  - example
+                id: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                displayName: example
+                members:
+                  - value: example
+                    display: example
+                meta:
+                  resourceType: example
+                  created: '2026-11-04T09:00:00.000Z'
         '429':
           $ref: '#/components/responses/RateLimited'
     delete:
@@ -30263,6 +31350,53 @@ paths:
       responses:
         '200':
           description: ส่งออกบันทึกการตรวจสอบ
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required:
+                    - id
+                    - action
+                    - createdAt
+                  properties:
+                    id:
+                      type: string
+                    actorId:
+                      type: string
+                    actorUsername:
+                      type: string
+                    action:
+                      type: string
+                    targetType:
+                      type: string
+                    targetId:
+                      type: string
+                    details:
+                      type: string
+                    ipAddress:
+                      type: string
+                    requestId:
+                      type: string
+                    createdAt:
+                      type: string
+                      format: date-time
+              example:
+                - id: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                  actorId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                  actorUsername: example
+                  action: example
+                  targetType: example
+                  targetId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                  details: example
+                  ipAddress: example
+                  requestId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                  createdAt: '2026-11-04T09:00:00.000Z'
+            text/csv:
+              schema:
+                type: string
+              example: example
         '400':
           description: พารามิเตอร์การค้นหาไม่ถูกต้อง
         '403':
@@ -30280,6 +31414,77 @@ paths:
       responses:
         '200':
           description: ส่งออกการตั้งค่า
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - configSchemaVersion
+                  - appVersion
+                  - exportedAt
+                  - settings
+                  - roles
+                  - teams
+                properties:
+                  configSchemaVersion:
+                    type: integer
+                  appVersion:
+                    type: string
+                  exportedAt:
+                    type: string
+                    format: date-time
+                  settings:
+                    type: object
+                    additionalProperties:
+                      type: string
+                  roles:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        name:
+                          type: string
+                        description:
+                          type: string
+                        permissions:
+                          type: array
+                          items:
+                            type: string
+                        toolPermissions:
+                          type:
+                            - object
+                            - 'null'
+                          additionalProperties: true
+                  teams:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        name:
+                          type: string
+                        storageQuota:
+                          type:
+                            - integer
+                            - 'null'
+                        retentionHours:
+                          type:
+                            - integer
+                            - 'null'
+              example:
+                configSchemaVersion: 1
+                appVersion: example
+                exportedAt: '2026-11-04T09:00:00.000Z'
+                settings: {}
+                roles:
+                  - name: example
+                    description: example
+                    permissions:
+                      - example
+                    toolPermissions: {}
+                teams:
+                  - name: example
+                    storageQuota: 1
+                    retentionHours: 1
         '403':
           description: ฟีเจอร์ไม่ได้รับใบอนุญาตหรือสิทธิ์ไม่เพียงพอ
   /api/v1/enterprise/config/import:
@@ -30292,9 +31497,122 @@ paths:
         นำเข้าการกำหนดค่าอินสแตนซ์ บทบาทที่กำหนดเอง และทีม ต้องมีอำนาจผู้ดูแลระบบในตัวแบบเต็มตามสิทธิ์ที่มีผล บทบาทที่กำหนดเองไม่มีคุณสมบัติ และคีย์ API ที่ขาดสิทธิ์ผู้ดูแลระบบแม้แต่รายการเดียวก็ไม่มีคุณสมบัติเช่นกัน
       security:
         - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - config
+              properties:
+                dryRun:
+                  type: boolean
+                config:
+                  type: object
+                  required:
+                    - configSchemaVersion
+                  properties:
+                    configSchemaVersion:
+                      type: integer
+                    settings:
+                      type: object
+                      additionalProperties:
+                        type: string
+                    roles:
+                      type: array
+                      items:
+                        type: object
+                        required:
+                          - name
+                          - permissions
+                        properties:
+                          name:
+                            type: string
+                          description:
+                            type: string
+                          permissions:
+                            type: array
+                            items:
+                              type: string
+                    teams:
+                      type: array
+                      items:
+                        type: object
+                        required:
+                          - name
+                        properties:
+                          name:
+                            type: string
+                          storageQuota:
+                            type: integer
+            example:
+              dryRun: true
+              config:
+                configSchemaVersion: 1
+                settings:
+                  DEFAULT_LOCALE: en
+                roles:
+                  - name: support
+                    description: Read every file, change none of the settings
+                    permissions:
+                      - files:all
+                teams:
+                  - name: Support
+                    storageQuota: 1073741824
       responses:
         '200':
           description: ผลการนำเข้า
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  applied:
+                    type: boolean
+                  dryRun:
+                    type: boolean
+                  changes:
+                    type: object
+                    properties:
+                      settings:
+                        type: integer
+                      roles:
+                        type: integer
+                      teams:
+                        type: integer
+                  details:
+                    type: object
+                    properties:
+                      settings:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: true
+                      roles:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: true
+                      teams:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: true
+              example:
+                applied: true
+                dryRun: true
+                changes:
+                  settings: 1
+                  roles: 1
+                  teams: 1
+                details:
+                  settings:
+                    - {}
+                  roles:
+                    - {}
+                  teams:
+                    - {}
         '400':
           description: เนื้อหาการนำเข้าไม่ถูกต้อง
         '403':
@@ -30311,6 +31629,20 @@ paths:
       responses:
         '200':
           description: allowlist IP
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - cidrs
+                properties:
+                  cidrs:
+                    type: array
+                    items:
+                      type: string
+              example:
+                cidrs:
+                  - example
         '403':
           description: ฟีเจอร์ไม่ได้รับใบอนุญาตหรือสิทธิ์ไม่เพียงพอ
     put:
@@ -30324,6 +31656,21 @@ paths:
       responses:
         '200':
           description: อัปเดต allowlist IP แล้ว
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                  - count
+                properties:
+                  ok:
+                    type: boolean
+                  count:
+                    type: integer
+              example:
+                ok: true
+                count: 1
         '400':
           description: รายการ CIDR ไม่ถูกต้อง
         '403':
@@ -30340,6 +31687,45 @@ paths:
       responses:
         '200':
           description: การระงับข้อมูลตามกฎหมาย
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - users
+                  - teams
+                properties:
+                  users:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - id
+                        - username
+                      properties:
+                        id:
+                          type: string
+                        username:
+                          type: string
+                  teams:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - id
+                        - name
+                      properties:
+                        id:
+                          type: string
+                        name:
+                          type: string
+              example:
+                users:
+                  - id: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                    username: example
+                teams:
+                  - id: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                    name: example
         '403':
           description: ฟีเจอร์ไม่ได้รับใบอนุญาตหรือสิทธิ์ไม่เพียงพอ
     put:
@@ -30353,6 +31739,29 @@ paths:
       responses:
         '200':
           description: อัปเดตการระงับข้อมูลตามกฎหมายแล้ว
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - targetType
+                  - targetId
+                  - hold
+                properties:
+                  success:
+                    type: boolean
+                  targetType:
+                    type: string
+                  targetId:
+                    type: string
+                  hold:
+                    type: boolean
+              example:
+                success: true
+                targetType: example
+                targetId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                hold: true
         '400':
           description: เนื้อหาคำขอไม่ถูกต้อง
         '403':
@@ -30369,6 +31778,29 @@ paths:
       responses:
         '200':
           description: การตั้งค่า SIEM
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - webhookUrl
+                  - authHeader
+                  - flushIntervalSeconds
+                  - enabled
+                properties:
+                  webhookUrl:
+                    type: string
+                  authHeader:
+                    type: string
+                  flushIntervalSeconds:
+                    type: integer
+                  enabled:
+                    type: boolean
+              example:
+                webhookUrl: example
+                authHeader: example
+                flushIntervalSeconds: 1
+                enabled: true
         '403':
           description: ฟีเจอร์ไม่ได้รับใบอนุญาตหรือสิทธิ์ไม่เพียงพอ
     put:
@@ -30382,6 +31814,17 @@ paths:
       responses:
         '200':
           description: อัปเดตการตั้งค่า SIEM แล้ว
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                properties:
+                  ok:
+                    type: boolean
+              example:
+                ok: true
         '400':
           description: การตั้งค่า SIEM ไม่ถูกต้อง
         '403':
@@ -30398,6 +31841,50 @@ paths:
       responses:
         '200':
           description: ปลายทาง webhook
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - destinations
+                properties:
+                  destinations:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - name
+                        - url
+                      properties:
+                        name:
+                          type: string
+                        url:
+                          type: string
+                        authHeader:
+                          type: string
+                        eventFilter:
+                          type: array
+                          items:
+                            type: string
+                        batchIntervalSeconds:
+                          type: integer
+                        enabled:
+                          type: boolean
+                        type:
+                          type: string
+                          enum:
+                            - siem
+                            - alerts
+              example:
+                destinations:
+                  - name: example
+                    url: example
+                    authHeader: example
+                    eventFilter:
+                      - example
+                    batchIntervalSeconds: 1
+                    enabled: true
+                    type: siem
         '403':
           description: ฟีเจอร์ไม่ได้รับใบอนุญาตหรือสิทธิ์ไม่เพียงพอ
     post:
@@ -30408,9 +31895,67 @@ paths:
       description: สร้างปลายทาง webhook ต้องมีสิทธิ์ webhooks:manage
       security:
         - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - url
+              properties:
+                name:
+                  type: string
+                  maxLength: 100
+                url:
+                  type: string
+                  format: uri
+                authHeader:
+                  type: string
+                eventFilter:
+                  type: array
+                  items:
+                    type: string
+                batchIntervalSeconds:
+                  type: integer
+                  minimum: 10
+                  maximum: 3600
+                enabled:
+                  type: boolean
+                type:
+                  type: string
+                  enum:
+                    - siem
+                    - alerts
+            example:
+              name: SIEM collector
+              url: https://siem.example.com/ingest
+              authHeader: Bearer example-token
+              eventFilter:
+                - audit
+                - auth
+              batchIntervalSeconds: 30
+              enabled: true
+              type: siem
       responses:
         '201':
           description: สร้าง webhook แล้ว
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                  - index
+                properties:
+                  ok:
+                    type: boolean
+                  index:
+                    type: integer
+              example:
+                ok: true
+                index: 1
         '400':
           description: ปลายทาง webhook ไม่ถูกต้อง
         '403':
@@ -30434,6 +31979,17 @@ paths:
       responses:
         '200':
           description: อัปเดต webhook แล้ว
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                properties:
+                  ok:
+                    type: boolean
+              example:
+                ok: true
         '400':
           description: ดัชนีหรือปลายทางไม่ถูกต้อง
         '404':
@@ -30456,6 +32012,17 @@ paths:
       responses:
         '200':
           description: ลบ webhook แล้ว
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                properties:
+                  ok:
+                    type: boolean
+              example:
+                ok: true
         '400':
           description: ดัชนีไม่ถูกต้อง
         '404':
@@ -30479,6 +32046,27 @@ paths:
       responses:
         '200':
           description: ผลการทดสอบ
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                properties:
+                  ok:
+                    type: boolean
+                  statusCode:
+                    type:
+                      - integer
+                      - 'null'
+                  error:
+                    type:
+                      - string
+                      - 'null'
+              example:
+                ok: true
+                statusCode: 1
+                error: example
         '400':
           description: ดัชนีไม่ถูกต้อง
         '404':
@@ -30557,6 +32145,24 @@ paths:
       responses:
         '200':
           description: สถานะการส่งออก
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                  downloadUrl:
+                    type: string
+                  error:
+                    type: string
+                  progress:
+                    type: number
+              example:
+                status: example
+                downloadUrl: example
+                error: example
+                progress: 1
         '404':
           description: ไม่พบงานส่งออก
   /api/v1/enterprise/users/{id}/purge:
@@ -30579,6 +32185,21 @@ paths:
       responses:
         '200':
           description: ลบผู้ใช้ถาวรแล้ว
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - purgedUserId
+                properties:
+                  success:
+                    type: boolean
+                  purgedUserId:
+                    type: string
+              example:
+                success: true
+                purgedUserId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
         '400':
           description: ต้องยืนยันก่อน
         '403':
@@ -30605,6 +32226,25 @@ paths:
       responses:
         '200':
           description: ลบทีมถาวรแล้ว
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - purgedTeamId
+                  - purgedUsers
+                properties:
+                  success:
+                    type: boolean
+                  purgedTeamId:
+                    type: string
+                  purgedUsers:
+                    type: integer
+              example:
+                success: true
+                purgedTeamId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                purgedUsers: 1
         '400':
           description: ต้องยืนยันก่อน
         '403':
@@ -30623,6 +32263,35 @@ paths:
       responses:
         '200':
           description: ข้อมูลเมตาของเวอร์ชัน
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - version
+                  - nodeVersion
+                  - pendingMigrations
+                properties:
+                  version:
+                    type: string
+                  buildDate:
+                    type:
+                      - string
+                      - 'null'
+                  nodeVersion:
+                    type: string
+                  schemaVersion:
+                    type:
+                      - string
+                      - 'null'
+                  pendingMigrations:
+                    type: integer
+              example:
+                version: example
+                buildDate: example
+                nodeVersion: example
+                schemaVersion: example
+                pendingMigrations: 1
         '403':
           description: ฟีเจอร์ไม่ได้รับใบอนุญาตหรือสิทธิ์ไม่เพียงพอ
   /api/v1/admin/migrations/pending:
@@ -30637,6 +32306,45 @@ paths:
       responses:
         '200':
           description: สถานะการย้ายข้อมูล
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - migrations
+                  - appliedCount
+                  - totalCount
+                properties:
+                  migrations:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - idx
+                        - tag
+                        - when
+                        - applied
+                      properties:
+                        idx:
+                          type: integer
+                        tag:
+                          type: string
+                        when:
+                          type: number
+                        applied:
+                          type: boolean
+                  appliedCount:
+                    type: integer
+                  totalCount:
+                    type: integer
+              example:
+                migrations:
+                  - idx: 1
+                    tag: example
+                    when: 1
+                    applied: true
+                appliedCount: 1
+                totalCount: 1
         '403':
           description: ฟีเจอร์ไม่ได้รับใบอนุญาตหรือสิทธิ์ไม่เพียงพอ
   /api/v1/admin/upgrade-check:
@@ -30651,6 +32359,71 @@ paths:
       responses:
         '200':
           description: ผลการตรวจความพร้อมในการอัปเกรด
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ready
+                  - checks
+                properties:
+                  ready:
+                    type: boolean
+                  checks:
+                    type: object
+                    required:
+                      - diskSpace
+                      - inFlightJobs
+                      - databaseConnected
+                      - redisConnected
+                    properties:
+                      diskSpace:
+                        type: object
+                        required:
+                          - ok
+                          - freeGb
+                        properties:
+                          ok:
+                            type: boolean
+                          freeGb:
+                            type: number
+                      inFlightJobs:
+                        type: object
+                        required:
+                          - ok
+                          - activeCount
+                        properties:
+                          ok:
+                            type: boolean
+                          activeCount:
+                            type: integer
+                      databaseConnected:
+                        type: object
+                        required:
+                          - ok
+                        properties:
+                          ok:
+                            type: boolean
+                      redisConnected:
+                        type: object
+                        required:
+                          - ok
+                        properties:
+                          ok:
+                            type: boolean
+              example:
+                ready: true
+                checks:
+                  diskSpace:
+                    ok: true
+                    freeGb: 1
+                  inFlightJobs:
+                    ok: true
+                    activeCount: 1
+                  databaseConnected:
+                    ok: true
+                  redisConnected:
+                    ok: true
         '403':
           description: ฟีเจอร์ไม่ได้รับใบอนุญาตหรือสิทธิ์ไม่เพียงพอ
         '429':
@@ -31959,9 +33732,9 @@ x-i18n:
       provenance: machine
       outputHash: fb6d25117983
     paths./api/v1/tools/video/compress-video.post.description:
-      sourceHash: 7f517e885483
+      sourceHash: a9fd1f70ba7c
       provenance: machine
-      outputHash: a00ae841b0a6
+      outputHash: 66de9b8d3ff6
     paths./api/v1/tools/video/trim-video.post.summary:
       sourceHash: af6ed946e090
       provenance: machine
@@ -32199,9 +33972,9 @@ x-i18n:
       provenance: machine
       outputHash: 94deac802d39
     paths./api/v1/tools/audio/convert-audio.post.description:
-      sourceHash: db7c32326757
+      sourceHash: c870f1799a58
       provenance: machine
-      outputHash: 20ccc1480fb8
+      outputHash: 80ddaefc9058
     paths./api/v1/tools/audio/trim-audio.post.summary:
       sourceHash: 6fdc83d79136
       provenance: machine
@@ -34635,9 +36408,9 @@ x-i18n:
       provenance: machine
       outputHash: 16c57a5cdff7
     ptr:/paths/~1api~1v1~1tools~1image~1resize/post/requestBody/content/multipart~1form-data/schema/properties/settings/description:
-      sourceHash: c14d29f40add
-      provenance: machine
-      outputHash: fbac8c615c2f
+      sourceHash: 39acd2434691
+      provenance: human
+      outputHash: 6b303a021917
     ptr:/paths/~1api~1v1~1tools~1image~1resize/post/responses/200/description:
       sourceHash: 82f006c19be1
       provenance: machine
@@ -36627,9 +38400,9 @@ x-i18n:
       provenance: machine
       outputHash: bcf955e0b1c9
     ptr:/paths/~1api~1v1~1tools~1image~1html-to-image/post/responses/503/description:
-      sourceHash: 319b4e97866a
+      sourceHash: fd6729df65d2
       provenance: machine
-      outputHash: 076c608a7403
+      outputHash: 6fdf8cde7b9d
     ptr:/paths/~1api~1v1~1tools~1image~1html-to-image/post/responses/504/description:
       sourceHash: 46ded5d3e23e
       provenance: machine
@@ -38079,9 +39852,9 @@ x-i18n:
       provenance: machine
       outputHash: 1ebf6c25faf0
     ptr:/paths/~1api~1v1~1tools~1video~1compress-video/post/requestBody/content/multipart~1form-data/schema/properties/settings/description:
-      sourceHash: 132511a1447c
+      sourceHash: 0c35012a35f5
       provenance: machine
-      outputHash: 4a878fffa956
+      outputHash: 724bcff178ef
     ptr:/paths/~1api~1v1~1tools~1video~1compress-video/post/requestBody/content/multipart~1form-data/schema/properties/clientJobId/description:
       sourceHash: 9e6b02fdac57
       provenance: machine
@@ -38747,9 +40520,9 @@ x-i18n:
       provenance: machine
       outputHash: b5bd5f8949e8
     ptr:/paths/~1api~1v1~1tools~1audio~1convert-audio/post/requestBody/content/multipart~1form-data/schema/properties/settings/description:
-      sourceHash: 1443e470de03
+      sourceHash: 25507cd888bf
       provenance: machine
-      outputHash: 66dd43e10417
+      outputHash: 7d0649e5c0d7
     ptr:/paths/~1api~1v1~1tools~1audio~1convert-audio/post/responses/200/description:
       sourceHash: 5b9e86bbf8f0
       provenance: machine
@@ -44922,10 +46695,10 @@ x-i18n:
       sourceHash: 4764472d1b77
       provenance: machine
       outputHash: ed6078e07dd8
-    ptr:/paths/~1api~1v1~1scim~1v2~1Users~1{id}/delete/responses/200/description:
+    ptr:/paths/~1api~1v1~1scim~1v2~1Users~1{id}/delete/responses/204/description:
       sourceHash: f4dea73b29b6
       provenance: machine
-      outputHash: a7a2ec442479
+      outputHash: aa254d5bbc00
     ptr:/paths/~1api~1v1~1scim~1v2~1Users~1{id}/patch/responses/200/description:
       sourceHash: 7466a3557c38
       provenance: machine

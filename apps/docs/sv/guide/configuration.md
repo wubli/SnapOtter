@@ -1,8 +1,8 @@
 ---
 description: "Alla miljövariabler i SnapOtter med standardvärden. Konfigurera autentisering, lagring, AI-modeller, analys med mera."
-i18n_source_hash: c5e535b934b0
+i18n_source_hash: bc26adfab17a
 i18n_provenance: machine
-i18n_output_hash: 7f37076b32a1
+i18n_output_hash: 937c3e1c2cce
 i18n_hash_version: 2
 ---
 
@@ -207,6 +207,7 @@ De publicerade Compose-filerna skickar vidare alla dessa från `.env`, så det r
 | `DEFAULT_THEME` | `light` | Standardtema för nya sessioner. `light`, `dark` eller `system`. |
 | `DEFAULT_LOCALE` | `en` | Standardspråk för gränssnittet. |
 | `DEFAULT_TOOL_VIEW` | `sidebar` | Standardlayout för verktyg. `sidebar` eller `fullscreen`. |
+| `DISABLED_TOOLS` | (tom) | Kommaseparerade verktygs-ID:n som döljs vid första starten, till exempel `resize,crop,convert`. Anger värdet för Inställningar > Verktyg endast vid första starten, så en senare ändring av en administratör gäller; tomt inaktiverar inget. Okända ID:n ignoreras med en varning vid start. Att inaktivera ett basverktyg inaktiverar även dess konverterings- och komprimeringsförval. |
 
 ### Docker-behörigheter {#docker-permissions}
 

@@ -1,8 +1,8 @@
 ---
 description: "Varsayılan değerleriyle tüm SnapOtter ortam değişkenleri. Kimlik doğrulamayı, depolamayı, AI modellerini, analitiği ve daha fazlasını yapılandırın."
-i18n_source_hash: c5e535b934b0
+i18n_source_hash: bc26adfab17a
 i18n_provenance: machine
-i18n_output_hash: a4f03da0cd5f
+i18n_output_hash: 6fd46cfa7fa5
 i18n_hash_version: 2
 ---
 
@@ -207,6 +207,7 @@ Yayımlanan Compose dosyaları bunların hepsini `.env` dosyasından aktarır, b
 | `DEFAULT_THEME` | `light` | Yeni oturumlar için varsayılan tema. `light`, `dark` veya `system`. |
 | `DEFAULT_LOCALE` | `en` | Varsayılan arayüz dili. |
 | `DEFAULT_TOOL_VIEW` | `sidebar` | Varsayılan araç düzeni. `sidebar` veya `fullscreen`. |
+| `DISABLED_TOOLS` | (boş) | İlk açılışta gizlenecek, virgülle ayrılmış araç kimlikleri, örneğin `resize,crop,convert`. Ayarlar > Araçlar değerini yalnızca ilk açılışta ayarlar, bu yüzden yöneticinin sonraki değişikliği geçerlidir; boş değer hiçbir şeyi devre dışı bırakmaz. Bilinmeyen kimlikler açılışta bir uyarıyla yok sayılır. Bir temel aracı devre dışı bırakmak, dönüştürme ve sıkıştırma ön ayarlarını da devre dışı bırakır. |
 
 ### Docker izinleri {#docker-permissions}
 

@@ -1589,6 +1589,7 @@ export const de: TranslationKeys = {
       copied: "Kopiert",
       loadingExtractedText: "Extrahierter Text wird geladen...",
       noTextFound: "(kein Text gefunden)",
+      noTextLayer: "In diesem Dokument wurde kein Text erkannt.",
       extractingText: "Text wird extrahiert...",
       theExtractedTextWillAppear:
         "Der extrahierte Text erscheint hier, nachdem Sie OCR ausgeführt haben.",
@@ -1746,6 +1747,12 @@ export const de: TranslationKeys = {
       progressLabel: "Größe wird geändert",
       maxDimensionExceeded: "Verwenden Sie eine Größe von 1 bis {max} px.",
       maxPercentageExceeded: "Verwenden Sie eine Skalierung von 1 bis {max} %.",
+      unit: "Einheit",
+      dpi: "DPI",
+      widthUnit: "Breite ({unit})",
+      heightUnit: "Höhe ({unit})",
+      physicalOutput: "Ausgabe: {width} x {height} px bei {dpi} DPI",
+      maxDpiExceeded: "Verwenden Sie einen DPI-Wert von 1 bis {max}.",
     },
     examPresets: {
       title: "Prüfungs- und Ausweisfoto",
@@ -2461,6 +2468,8 @@ export const de: TranslationKeys = {
       fewerFaces: "Weniger Gesichter",
       submit: "Gesichter weichzeichnen",
       progressLabel: "Gesichter werden weichgezeichnet",
+      noFacesDetected:
+        "In diesem Bild wurden keine Gesichter erkannt. Versuchen Sie, die Erkennungsempfindlichkeit zu erhöhen.",
     },
     "enhance-faces": {
       subtle: "Dezent",
@@ -3554,6 +3563,8 @@ export const de: TranslationKeys = {
     },
     pixelate: {
       blockSize: "Blockgröße",
+      clampedHint:
+        "Auf die Hälfte der kürzeren Seite der Auswahl begrenzt, damit das Mosaik ein 2x2-Raster behält.",
       mode: "Modus",
       wholeImage: "Ganzes Bild",
       selection: "Auswahl",
@@ -5095,6 +5106,10 @@ export const de: TranslationKeys = {
     },
     errors: {
       serverDecodeFailed: "Server-Dekodierung fehlgeschlagen",
+      imageTooLarge:
+        "Dieses Bild ist zu groß, um es im Browser zu bearbeiten. Verkleinern Sie es zuerst.",
+      corsBlocked:
+        "Der Bildhost blockiert Zugriffe von anderen Ursprüngen. Erlauben Sie CORS auf dem Host und versuchen Sie es erneut.",
     },
     shapes: {
       shape: "Form",
@@ -5579,6 +5594,7 @@ export const de: TranslationKeys = {
     nav: {
       general: "Allgemein",
       systemSettings: "Systemeinstellungen",
+      systemHealth: "Systemzustand",
       security: "Sicherheit",
       people: "Personen",
       teams: "Teams",
@@ -5927,6 +5943,44 @@ export const de: TranslationKeys = {
       minutesAgo: "Vor {mins} Min.",
       hoursAgo: "Vor {hrs} Std.",
       daysAgo: "Vor {days} Tagen",
+    },
+    systemHealth: {
+      heading: "Systemzustand",
+      description: "Live-Status für Server, Warteschlangen und Verarbeitungs-Backends.",
+      refresh: "Aktualisieren",
+      loadFailed: "Systemzustand konnte nicht geladen werden.",
+      overallStatus: "Gesamtstatus",
+      version: "Version",
+      uptime: "Laufzeit",
+      database: "Datenbank",
+      queueHeading: "Warteschlangen",
+      queueActive: "Aktiv",
+      queuePending: "Ausstehend",
+      queueDelayed: "Verzögert",
+      poolsHeading: "Worker-Pools",
+      poolColumn: "Pool",
+      failedColumn: "Fehlgeschlagen",
+      oldestWaitingColumn: "Älteste Wartezeit",
+      aiHeading: "KI-Verarbeitung",
+      aiGpu: "GPU",
+      aiGpuYes: "Ja",
+      aiGpuNo: "Nein (CPU)",
+      aiDispatcher: "Dispatcher",
+      mediaHeading: "Medien-Tooling",
+      mediaHealthy: "Fehlerfrei",
+      mediaUnhealthy: "Fehlerhaft",
+      statusHealthy: "Fehlerfrei",
+      statusDegraded: "Beeinträchtigt",
+      statusUnhealthy: "Fehlerhaft",
+      statusUnknown: "Unbekannt",
+      databaseOk: "OK",
+      databaseError: "Fehler",
+      dispatcherReady: "Bereit",
+      dispatcherRunning: "Läuft",
+      dispatcherStopped: "Gestoppt",
+      dispatcherFailed: "Fehlgeschlagen",
+      none: "Keine",
+      notAvailable: "Nicht verfügbar",
     },
     usage: {
       heading: "Nutzung",
@@ -6541,6 +6595,7 @@ export const de: TranslationKeys = {
       goToImageInfo: "Zu Bildinformationen",
       processFile: "Datei verarbeiten",
       downloadResult: "Ergebnis herunterladen",
+      showShortcuts: "Tastenkürzel anzeigen",
     },
     resources: {
       heading: "Ressourcen",

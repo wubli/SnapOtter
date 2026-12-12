@@ -1,8 +1,8 @@
 ---
 description: "Eksiksiz REST API başvurusu. Araç uç noktaları, toplu işleme, işlem hatları, dosya kitaplığı, kimlik doğrulama, ekipler ve yönetici işlemleri."
-i18n_source_hash: 49e0694d73ce
+i18n_source_hash: 8bc28a13ec5e
 i18n_provenance: human
-i18n_output_hash: 6a6608738a6e
+i18n_output_hash: 6c928e4a7be3
 i18n_hash_version: 2
 ---
 
@@ -168,7 +168,7 @@ Sıkıştırma ön ayarları da aynı şekilde çalışır. `compress-image-to-2
 
 | Araç Kimliği | Ad | Anahtar ayarlar |
 |---------|------|-------------|
-| `resize` | Yeniden Boyutlandır | `width`, `height`, `fit` (cover/contain/fill/inside/outside), `percentage`, `withoutEnlargement`, `preset` (23 sosyal medya tuval kimliği), `background` (contain için hex dolgu rengi) |
+| `resize` | Yeniden Boyutlandır | `width`, `height` (piksel veya `unit` `cm`/`mm`/`in` olduğunda fiziksel boyut), `unit` (`px`/`cm`/`mm`/`in`), `dpi` (1-2400, varsayılan 300), `fit` (cover/contain/fill/inside/outside), `percentage`, `withoutEnlargement`, `preset` (23 sosyal medya tuval kimliği), `background` (contain için hex dolgu rengi) |
 | `crop` | Kırp | `left`, `top`, `width`, `height`, `unit` (px/yüzde) |
 | `document-scanner` | Belge Tara | `corners` (percent), `mode` (color/grayscale/black-white), `maxDimension` |
 | `rotate` | Döndür ve Çevir | `angle`, `horizontal` (bool), `vertical` (bool), `transparent` (bool; yalnızca PNG/WebP/AVIF/TIFF/JXL, JPEG/GIF siyah kalır) |
@@ -282,7 +282,7 @@ Tüm yapay zeka araçları kendi donanımınızda çalışır: varsayılan olara
 | Araç Kimliği | Ad | Anahtar ayarlar |
 |---------|------|-------------|
 | `convert-video` | Video Dönüştür | `format` (mp4/mov/webm/avi/mkv), `quality` (high/balanced/small) |
-| `compress-video` | Video Sıkıştır | `quality` (light/balanced/strong), `resolution` (original/1080p/720p/480p) |
+| `compress-video` | Video Sıkıştır | `mode` (quality/targetSize), `quality` (light/balanced/strong), `resolution` (original/1080p/720p/480p), `targetSizeKb` |
 | `trim-video` | Video Kırp | `mode` (range/ends), `startS`, `endS`, `cutStartS`, `cutEndS`, `precise` (bool, kare tam kesim) |
 | `mute-video` | Videoyu Sustur | - |
 | `video-to-gif` | Videodan GIF'e | `fps` (1-30), `width`, `startS`, `durationS` (maks. 60sn) |
@@ -317,7 +317,7 @@ Tüm yapay zeka araçları kendi donanımınızda çalışır: varsayılan olara
 
 | Araç Kimliği | Ad | Anahtar ayarlar |
 |---------|------|-------------|
-| `convert-audio` | Ses Dönüştür | `format` (mp3/wav/ogg/flac/m4a), `bitrateKbps` (32-320) |
+| `convert-audio` | Ses Dönüştür | `format` (mp3/wav/ogg/flac/m4a), `mode` (bitrate/targetSize), `bitrateKbps` (32-320), `targetSizeKb`, `sampleRate` |
 | `trim-audio` | Sesi Kırp | `mode` (range/ends), `startS`, `endS`, `cutStartS`, `cutEndS` |
 | `volume-adjust` | Ses Düzeyini Ayarla | `gainDb` (-30 ile 30 arası) |
 | `normalize-audio` | Sesi Normalleştir | - (EBU R128, -16 LUFS) |

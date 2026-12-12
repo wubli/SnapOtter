@@ -1,8 +1,8 @@
 ---
 description: "完全な REST API リファレンス。ツールエンドポイント、バッチ処理、パイプライン、ファイルライブラリ、認証、チーム、管理者操作。"
-i18n_source_hash: 49e0694d73ce
+i18n_source_hash: 8bc28a13ec5e
 i18n_provenance: human
-i18n_output_hash: 97a97e8f3da8
+i18n_output_hash: 2ea0867b8489
 i18n_hash_version: 2
 ---
 
@@ -168,7 +168,7 @@ curl -X POST http://localhost:1349/api/v1/tools/image/resize/batch \
 
 | ツール ID | 名前 | 主な設定 |
 |---------|------|-------------|
-| `resize` | リサイズ | `width`, `height`, `fit`（cover/contain/fill/inside/outside）, `percentage`, `withoutEnlargement`, `preset`（23 種類のソーシャルメディアキャンバス ID）, `background`（contain 用の 16 進パディングカラー） |
+| `resize` | リサイズ | `width`、`height`（ピクセル、または `unit` が `cm`/`mm`/`in` の場合は物理サイズ）、`unit`（`px`/`cm`/`mm`/`in`）、`dpi`（1〜2400、デフォルト 300）、`fit`（cover/contain/fill/inside/outside）, `percentage`, `withoutEnlargement`, `preset`（23 種類のソーシャルメディアキャンバス ID）, `background`（contain 用の 16 進パディングカラー） |
 | `crop` | クロップ | `left`, `top`, `width`, `height`, `unit`（px/percent） |
 | `document-scanner` | 書類をスキャン | `corners` (percent), `mode` (color/grayscale/black-white), `maxDimension` |
 | `rotate` | 回転と反転 | `angle`, `horizontal`（bool）, `vertical`（bool）, `transparent`（bool、PNG/WebP/AVIF/TIFF/JXL のみ、JPEG/GIF は黒のまま） |
@@ -282,7 +282,7 @@ curl -X POST http://localhost:1349/api/v1/tools/image/resize/batch \
 | ツール ID | 名前 | 主な設定 |
 |---------|------|-------------|
 | `convert-video` | 動画の変換 | `format`（mp4/mov/webm/avi/mkv）, `quality`（high/balanced/small） |
-| `compress-video` | 動画の圧縮 | `quality`（light/balanced/strong）, `resolution`（original/1080p/720p/480p） |
+| `compress-video` | 動画の圧縮 | `mode`（quality/targetSize）, `quality`（light/balanced/strong）, `resolution`（original/1080p/720p/480p）, `targetSizeKb` |
 | `trim-video` | 動画のトリミング | `mode`（range/ends）, `startS`, `endS`, `cutStartS`, `cutEndS`, `precise`（bool、フレーム精度のカット） |
 | `mute-video` | 動画のミュート | - |
 | `video-to-gif` | 動画から GIF | `fps`（1-30）, `width`, `startS`, `durationS`（最大 60 秒） |
@@ -317,7 +317,7 @@ curl -X POST http://localhost:1349/api/v1/tools/image/resize/batch \
 
 | ツール ID | 名前 | 主な設定 |
 |---------|------|-------------|
-| `convert-audio` | 音声の変換 | `format`（mp3/wav/ogg/flac/m4a）, `bitrateKbps`（32-320） |
+| `convert-audio` | 音声の変換 | `format`（mp3/wav/ogg/flac/m4a）, `mode`（bitrate/targetSize）, `bitrateKbps`（32-320）, `targetSizeKb`, `sampleRate` |
 | `trim-audio` | 音声のトリミング | `mode`（range/ends）, `startS`, `endS`, `cutStartS`, `cutEndS` |
 | `volume-adjust` | 音量調整 | `gainDb`（-30 から 30） |
 | `normalize-audio` | 音声のノーマライズ | -（EBU R128、-16 LUFS） |

@@ -1,8 +1,8 @@
 ---
 description: "Tài liệu tham khảo REST API đầy đủ. Endpoint công cụ, xử lý hàng loạt, pipeline, thư viện tệp, xác thực, nhóm và các thao tác quản trị."
-i18n_source_hash: 49e0694d73ce
+i18n_source_hash: 8bc28a13ec5e
 i18n_provenance: human
-i18n_output_hash: 72691b877066
+i18n_output_hash: 478d82a08cc8
 i18n_hash_version: 2
 ---
 
@@ -168,7 +168,7 @@ Các preset nén hoạt động theo cách tương tự. `compress-image-to-20kb
 
 | ID công cụ | Tên | Cài đặt chính |
 |---------|------|-------------|
-| `resize` | Đổi kích thước | `width`, `height`, `fit` (cover/contain/fill/inside/outside), `percentage`, `withoutEnlargement`, `preset` (23 ID canvas mạng xã hội), `background` (màu đệm hex cho contain) |
+| `resize` | Đổi kích thước | `width`, `height` (pixel, hoặc kích thước vật lý khi `unit` là `cm`/`mm`/`in`), `unit` (`px`/`cm`/`mm`/`in`), `dpi` (1-2400, mặc định 300), `fit` (cover/contain/fill/inside/outside), `percentage`, `withoutEnlargement`, `preset` (23 ID canvas mạng xã hội), `background` (màu đệm hex cho contain) |
 | `crop` | Cắt | `left`, `top`, `width`, `height`, `unit` (px/percent) |
 | `document-scanner` | Quét tài liệu | `corners` (percent), `mode` (color/grayscale/black-white), `maxDimension` |
 | `rotate` | Xoay & Lật | `angle`, `horizontal` (bool), `vertical` (bool), `transparent` (bool; chỉ PNG/WebP/AVIF/TIFF/JXL, JPEG/GIF vẫn đen) |
@@ -282,7 +282,7 @@ Mọi công cụ AI đều chạy trên phần cứng của bạn: mặc định
 | ID công cụ | Tên | Cài đặt chính |
 |---------|------|-------------|
 | `convert-video` | Chuyển đổi Video | `format` (mp4/mov/webm/avi/mkv), `quality` (high/balanced/small) |
-| `compress-video` | Nén Video | `quality` (light/balanced/strong), `resolution` (original/1080p/720p/480p) |
+| `compress-video` | Nén Video | `mode` (quality/targetSize), `quality` (light/balanced/strong), `resolution` (original/1080p/720p/480p), `targetSizeKb` |
 | `trim-video` | Cắt Video | `mode` (range/ends), `startS`, `endS`, `cutStartS`, `cutEndS`, `precise` (bool, cắt chính xác từng khung hình) |
 | `mute-video` | Tắt tiếng Video | - |
 | `video-to-gif` | Video sang GIF | `fps` (1-30), `width`, `startS`, `durationS` (tối đa 60 giây) |
@@ -317,7 +317,7 @@ Mọi công cụ AI đều chạy trên phần cứng của bạn: mặc định
 
 | ID công cụ | Tên | Cài đặt chính |
 |---------|------|-------------|
-| `convert-audio` | Chuyển đổi âm thanh | `format` (mp3/wav/ogg/flac/m4a), `bitrateKbps` (32-320) |
+| `convert-audio` | Chuyển đổi âm thanh | `format` (mp3/wav/ogg/flac/m4a), `mode` (bitrate/targetSize), `bitrateKbps` (32-320), `targetSizeKb`, `sampleRate` |
 | `trim-audio` | Cắt âm thanh | `mode` (range/ends), `startS`, `endS`, `cutStartS`, `cutEndS` |
 | `volume-adjust` | Điều chỉnh âm lượng | `gainDb` (-30 đến 30) |
 | `normalize-audio` | Chuẩn hóa âm thanh | - (EBU R128, -16 LUFS) |

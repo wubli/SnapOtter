@@ -1585,6 +1585,7 @@ export const nl: TranslationKeys = {
       copied: "Gekopieerd",
       loadingExtractedText: "Geëxtraheerde tekst laden...",
       noTextFound: "(geen tekst gevonden)",
+      noTextLayer: "Er is geen tekst gedetecteerd in dit document.",
       extractingText: "Tekst extraheren...",
       theExtractedTextWillAppear:
         "De geëxtraheerde tekst verschijnt hier nadat je OCR hebt uitgevoerd.",
@@ -1744,6 +1745,12 @@ export const nl: TranslationKeys = {
       progressLabel: "Formaat wijzigen",
       maxDimensionExceeded: "Gebruik een formaat van 1 tot {max} px.",
       maxPercentageExceeded: "Gebruik een schaal van 1 tot {max}%.",
+      unit: "Eenheden",
+      dpi: "DPI",
+      widthUnit: "Breedte ({unit})",
+      heightUnit: "Hoogte ({unit})",
+      physicalOutput: "Uitvoer: {width} x {height} px bij {dpi} DPI",
+      maxDpiExceeded: "Gebruik een DPI van 1 tot {max}.",
     },
     examPresets: {
       title: "Examen- en identiteitsfoto",
@@ -2456,6 +2463,8 @@ export const nl: TranslationKeys = {
       fewerFaces: "Minder gezichten",
       submit: "Gezichten vervagen",
       progressLabel: "Gezichten vervagen",
+      noFacesDetected:
+        "Geen gezichten gedetecteerd in deze afbeelding. Probeer de detectiegevoeligheid te verhogen.",
     },
     "enhance-faces": {
       subtle: "Subtiel",
@@ -3546,6 +3555,8 @@ export const nl: TranslationKeys = {
     },
     pixelate: {
       blockSize: "Blokgrootte",
+      clampedHint:
+        "Beperkt tot de helft van de kortste zijde van de selectie zodat het mozaïek een raster van 2x2 behoudt.",
       mode: "Modus",
       wholeImage: "Hele afbeelding",
       selection: "Selectie",
@@ -5084,6 +5095,10 @@ export const nl: TranslationKeys = {
     },
     errors: {
       serverDecodeFailed: "Server-decodering mislukt",
+      imageTooLarge:
+        "Deze afbeelding is te groot om in de browser te bewerken. Verklein hem eerst.",
+      corsBlocked:
+        "De imagehost blokkeert toegang van andere origins. Sta CORS toe op de host en probeer het opnieuw.",
     },
     shapes: {
       shape: "Vorm",
@@ -5567,6 +5582,7 @@ export const nl: TranslationKeys = {
     nav: {
       general: "Algemeen",
       systemSettings: "Systeeminstellingen",
+      systemHealth: "Systeemstatus",
       security: "Beveiliging",
       people: "Personen",
       teams: "Teams",
@@ -5908,6 +5924,44 @@ export const nl: TranslationKeys = {
       minutesAgo: "{mins} min geleden",
       hoursAgo: "{hrs} uur geleden",
       daysAgo: "{days} dagen geleden",
+    },
+    systemHealth: {
+      heading: "Systeemstatus",
+      description: "Live-status van de server, wachtrijen en verwerkingsbackends.",
+      refresh: "Vernieuwen",
+      loadFailed: "Systeemstatus kon niet worden geladen.",
+      overallStatus: "Algemene status",
+      version: "Versie",
+      uptime: "Actieve tijd",
+      database: "Database",
+      queueHeading: "Wachtrijen",
+      queueActive: "Actief",
+      queuePending: "In afwachting",
+      queueDelayed: "Vertraagd",
+      poolsHeading: "Workerpools",
+      poolColumn: "Pool",
+      failedColumn: "Mislukt",
+      oldestWaitingColumn: "Langste wachttijd",
+      aiHeading: "AI-verwerking",
+      aiGpu: "GPU",
+      aiGpuYes: "Ja",
+      aiGpuNo: "Nee (CPU)",
+      aiDispatcher: "Dispatcher",
+      mediaHeading: "Mediatools",
+      mediaHealthy: "Gezond",
+      mediaUnhealthy: "Niet gezond",
+      statusHealthy: "Gezond",
+      statusDegraded: "Verminderd",
+      statusUnhealthy: "Niet gezond",
+      statusUnknown: "Onbekend",
+      databaseOk: "OK",
+      databaseError: "Fout",
+      dispatcherReady: "Gereed",
+      dispatcherRunning: "Actief",
+      dispatcherStopped: "Gestopt",
+      dispatcherFailed: "Mislukt",
+      none: "Geen",
+      notAvailable: "Niet beschikbaar",
     },
     usage: {
       heading: "Gebruik",
@@ -6515,6 +6569,7 @@ export const nl: TranslationKeys = {
       goToImageInfo: "Naar Beeldinformatie",
       processFile: "Bestand verwerken",
       downloadResult: "Resultaat downloaden",
+      showShortcuts: "Sneltoetsen weergeven",
     },
     resources: {
       heading: "Bronnen",

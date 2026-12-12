@@ -1,8 +1,8 @@
 ---
 description: "すべての SnapOtter 環境変数とデフォルト値。認証、ストレージ、AI モデル、分析などを設定します。"
-i18n_source_hash: c5e535b934b0
+i18n_source_hash: bc26adfab17a
 i18n_provenance: machine
-i18n_output_hash: 0ba50b02ea8e
+i18n_output_hash: adfb91dec24a
 i18n_hash_version: 2
 ---
 
@@ -207,6 +207,7 @@ SnapOtter は各処理バイナリをコンテナ内の `$PATH` から探すた�
 | `DEFAULT_THEME` | `light` | 新規セッションのデフォルトテーマ。`light`、`dark`、`system` のいずれか。 |
 | `DEFAULT_LOCALE` | `en` | デフォルトのインターフェース言語。 |
 | `DEFAULT_TOOL_VIEW` | `sidebar` | デフォルトのツールレイアウト。`sidebar` または `fullscreen`。 |
+| `DISABLED_TOOLS` | (空) | 初回起動時に非表示にするツール ID のカンマ区切りリスト（例: `resize,crop,convert`）。設定 > ツールの値を設定するのは初回起動時のみで、その後に管理者が変更した内容が優先されます。空の場合、何も無効になりません。不明な ID は起動時の警告とともに無視されます。基本ツールを無効にすると、その変換および圧縮プリセットも無効になります。 |
 
 ### Docker 権限 {#docker-permissions}
 

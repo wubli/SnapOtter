@@ -1,8 +1,8 @@
 ---
 description: "Fullständig REST API-referens. Verktygsslutpunkter, batchbearbetning, pipelines, filbibliotek, autentisering, team och adminåtgärder."
-i18n_source_hash: 49e0694d73ce
+i18n_source_hash: 8bc28a13ec5e
 i18n_provenance: human
-i18n_output_hash: 0de600fe793e
+i18n_output_hash: 9cb82bd70b4f
 i18n_hash_version: 2
 ---
 
@@ -168,7 +168,7 @@ Komprimeringsförinställningar fungerar på samma sätt. `compress-image-to-20k
 
 | Verktygs-ID | Namn | Nyckelinställningar |
 |---------|------|-------------|
-| `resize` | Ändra storlek | `width`, `height`, `fit` (cover/contain/fill/inside/outside), `percentage`, `withoutEnlargement`, `preset` (23 canvas-ID:n för sociala medier), `background` (hexfärg för utfyllnad vid contain) |
+| `resize` | Ändra storlek | `width`, `height` (pixlar, eller en fysisk storlek när `unit` är `cm`/`mm`/`in`), `unit` (`px`/`cm`/`mm`/`in`), `dpi` (1-2400, standard 300), `fit` (cover/contain/fill/inside/outside), `percentage`, `withoutEnlargement`, `preset` (23 canvas-ID:n för sociala medier), `background` (hexfärg för utfyllnad vid contain) |
 | `crop` | Beskär | `left`, `top`, `width`, `height`, `unit` (px/procent) |
 | `document-scanner` | Skanna dokument | `corners` (percent), `mode` (color/grayscale/black-white), `maxDimension` |
 | `rotate` | Rotera och vänd | `angle`, `horizontal` (bool), `vertical` (bool), `transparent` (bool; endast PNG/WebP/AVIF/TIFF/JXL, JPEG/GIF förblir svarta) |
@@ -282,7 +282,7 @@ Alla AI-verktyg körs på din hårdvara: CPU som standard, eller NVIDIA CUDA nä
 | Verktygs-ID | Namn | Nyckelinställningar |
 |---------|------|-------------|
 | `convert-video` | Konvertera video | `format` (mp4/mov/webm/avi/mkv), `quality` (high/balanced/small) |
-| `compress-video` | Komprimera video | `quality` (light/balanced/strong), `resolution` (original/1080p/720p/480p) |
+| `compress-video` | Komprimera video | `mode` (quality/targetSize), `quality` (light/balanced/strong), `resolution` (original/1080p/720p/480p), `targetSizeKb` |
 | `trim-video` | Trimma video | `mode` (range/ends), `startS`, `endS`, `cutStartS`, `cutEndS`, `precise` (bool, bildrutenoggrann klippning) |
 | `mute-video` | Tysta video | - |
 | `video-to-gif` | Video till GIF | `fps` (1-30), `width`, `startS`, `durationS` (max 60s) |
@@ -317,7 +317,7 @@ Alla AI-verktyg körs på din hårdvara: CPU som standard, eller NVIDIA CUDA nä
 
 | Verktygs-ID | Namn | Nyckelinställningar |
 |---------|------|-------------|
-| `convert-audio` | Konvertera ljud | `format` (mp3/wav/ogg/flac/m4a), `bitrateKbps` (32-320) |
+| `convert-audio` | Konvertera ljud | `format` (mp3/wav/ogg/flac/m4a), `mode` (bitrate/targetSize), `bitrateKbps` (32-320), `targetSizeKb`, `sampleRate` |
 | `trim-audio` | Trimma ljud | `mode` (range/ends), `startS`, `endS`, `cutStartS`, `cutEndS` |
 | `volume-adjust` | Justera volym | `gainDb` (-30 till 30) |
 | `normalize-audio` | Normalisera ljud | - (EBU R128, -16 LUFS) |

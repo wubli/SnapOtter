@@ -1,8 +1,8 @@
 ---
 description: "Tất cả biến môi trường của SnapOtter cùng giá trị mặc định. Cấu hình xác thực, lưu trữ, mô hình AI, analytics và nhiều hơn nữa."
-i18n_source_hash: c5e535b934b0
+i18n_source_hash: bc26adfab17a
 i18n_provenance: machine
-i18n_output_hash: f9ce5711f120
+i18n_output_hash: e07602e29caa
 i18n_hash_version: 2
 ---
 
@@ -207,6 +207,7 @@ Các tệp Compose được phát hành truyền tất cả các biến này t�
 | `DEFAULT_THEME` | `light` | Chủ đề mặc định cho các phiên mới. `light`, `dark` hoặc `system`. |
 | `DEFAULT_LOCALE` | `en` | Ngôn ngữ giao diện mặc định. |
 | `DEFAULT_TOOL_VIEW` | `sidebar` | Bố cục công cụ mặc định. `sidebar` hoặc `fullscreen`. |
+| `DISABLED_TOOLS` | (trống) | ID công cụ phân tách bằng dấu phẩy sẽ bị ẩn ở lần khởi động đầu tiên, ví dụ `resize,crop,convert`. Chỉ đặt giá trị Cài đặt > Công cụ ở lần khởi động đầu tiên, nên thay đổi sau đó của quản trị viên sẽ được ưu tiên; để trống không vô hiệu hóa gì. ID không xác định bị bỏ qua kèm cảnh báo khi khởi động. Vô hiệu hóa một công cụ cơ sở cũng vô hiệu hóa các cài đặt trước chuyển đổi và nén của nó. |
 
 ### Quyền Docker {#docker-permissions}
 

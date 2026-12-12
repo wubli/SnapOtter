@@ -129,6 +129,7 @@ components:
           schema:
             type: string
             format: binary
+          example: (binary data)
   schemas:
     Error:
       type: object
@@ -423,6 +424,159 @@ components:
               type: string
             plan:
               type: string
+    ScimUser:
+      type: object
+      required:
+        - schemas
+        - id
+        - userName
+        - active
+        - emails
+        - name
+        - groups
+        - meta
+      properties:
+        schemas:
+          type: array
+          items:
+            type: string
+        id:
+          type: string
+        userName:
+          type: string
+        externalId:
+          type: string
+        active:
+          type: boolean
+        emails:
+          type: array
+          items:
+            type: object
+            required:
+              - value
+              - primary
+            properties:
+              value:
+                type: string
+              primary:
+                type: boolean
+        name:
+          type: object
+          required:
+            - formatted
+          properties:
+            formatted:
+              type: string
+        groups:
+          type: array
+          items:
+            type: object
+            required:
+              - value
+              - display
+            properties:
+              value:
+                type: string
+              display:
+                type: string
+        meta:
+          type: object
+          required:
+            - resourceType
+          properties:
+            resourceType:
+              type: string
+            created:
+              type: string
+              format: date-time
+            lastModified:
+              type: string
+              format: date-time
+    ScimGroup:
+      type: object
+      required:
+        - schemas
+        - id
+        - displayName
+        - members
+        - meta
+      properties:
+        schemas:
+          type: array
+          items:
+            type: string
+        id:
+          type: string
+        displayName:
+          type: string
+        members:
+          type: array
+          items:
+            type: object
+            required:
+              - value
+              - display
+            properties:
+              value:
+                type: string
+              display:
+                type: string
+        meta:
+          type: object
+          required:
+            - resourceType
+          properties:
+            resourceType:
+              type: string
+            created:
+              type: string
+              format: date-time
+    ScimUserListResponse:
+      type: object
+      required:
+        - schemas
+        - totalResults
+        - startIndex
+        - itemsPerPage
+        - Resources
+      properties:
+        schemas:
+          type: array
+          items:
+            type: string
+        totalResults:
+          type: integer
+        startIndex:
+          type: integer
+        itemsPerPage:
+          type: integer
+        Resources:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScimUser'
+    ScimGroupListResponse:
+      type: object
+      required:
+        - schemas
+        - totalResults
+        - startIndex
+        - itemsPerPage
+        - Resources
+      properties:
+        schemas:
+          type: array
+          items:
+            type: string
+        totalResults:
+          type: integer
+        startIndex:
+          type: integer
+        itemsPerPage:
+          type: integer
+        Resources:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScimGroup'
 security:
   - bearerAuth: []
 paths:
@@ -476,8 +630,10 @@ paths:
                   type: string
                   description: |
                     Строка JSON с параметрами:
-                    - `width` (число, необязательно) - Целевая ширина в пикселях
-                    - `height` (число, необязательно) - Целевая высота в пикселях
+                    - `width` (число, необязательно) - Целевая ширина. Пиксели, если `unit` равно `px` (целое число); иначе физический размер в выбранной единице
+                    - `height` (число, необязательно) - Целевая высота. Пиксели, если `unit` равно `px` (целое число); иначе физический размер в выбранной единице
+                    - `unit` (строка, по умолчанию "px") - Одно из: px, cm, mm, in. cm, mm и in переводят ширину и высоту в пиксели при `dpi`; их нельзя сочетать с `percentage` или `preset`
+                    - `dpi` (целое число, по умолчанию 300, макс. 2400) - Разрешение печати для перевода физических единиц, записывается в результат. Физический режим отклоняется для анимированных APNG, многостраничных TIFF и форматов, которые не хранят плотность (WebP, GIF, AVIF, JXL)
                     - `fit` (строка, по умолчанию "contain", или "cover" с пресетом) - Одно из: contain, cover, fill, inside, outside
                     - `withoutEnlargement` (логическое значение, по умолчанию false) - Запретить увеличение
                     - `percentage` (число, необязательно) - Масштабирование в процентах вместо фиксированных размеров
@@ -1025,7 +1181,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -1100,7 +1256,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -1175,7 +1331,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -1250,7 +1406,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -1325,7 +1481,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -1825,7 +1981,7 @@ paths:
                   description: Те же настройки, что у основного эндпоинта optimize-for-web
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
       responses:
         '200':
           description: Бинарные данные оптимизированного изображения
@@ -2742,6 +2898,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/colorize:
     post:
       operationId: colorizeImage
@@ -3737,7 +3895,7 @@ paths:
             example:
               file:
                 - photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -6413,6 +6571,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UnauthorizedError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/html-to-image:
     post:
       operationId: captureWebpage
@@ -6546,7 +6706,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
         '503':
-          description: Сервис браузера недоступен
+          description: Сервис браузера недоступен (`BROWSER_NOT_AVAILABLE`, если Chromium не установлен, `BROWSER_CRASHED`, если браузер был окончательно отключён или стал временно недоступен после повторных сбоев рендеринга) либо сервер не может сохранить входные данные или результат снимка (`workspace-cap`, `disk-free-floor`, `storage-full`, `storage-not-writable`, `storage-write-failed` или `storage-unavailable`). Повторите попытку через короткое время; сбой хранилища исчезает, когда освобождается место или служба хранилища восстанавливается.
           content:
             application/json:
               schema:
@@ -11005,7 +11165,7 @@ paths:
       tags:
         - Video
       summary: Сжатие видео
-      description: Уменьшение размера видеофайла с контролем качества.
+      description: Уменьшение размера видеофайла с контролем качества или сжатие до целевого размера файла.
       security:
         - bearerAuth: []
       requestBody:
@@ -11025,8 +11185,10 @@ paths:
                   type: string
                   description: |
                     Строка JSON с параметрами:
-                    - `quality` (строка, по умолчанию "balanced") - Одно из: light, balanced, strong
+                    - `mode` (строка, по умолчанию "quality") - Одно из: quality, targetSize
+                    - `quality` (строка, по умолчанию "balanced") - Одно из: light, balanced, strong. Используется, когда режим "quality"
                     - `resolution` (строка, по умолчанию "original") - Одно из: original, 1080p, 720p, 480p
+                    - `targetSizeKb` (число, обязательно в режиме "targetSize") - Целевой размер файла в КБ, где 1 КБ = 1000 байт. Целевой режим всегда пишет MP4 H.264, вычисляет битрейт видео из определённой длительности минус аудиодорожка и один раз повторяет попытку с меньшим битрейтом; ответ добавляет `targetKb` и `targetMet`. Цель, слишком малая для смотрибельной картинки, отклоняется с TARGET_SIZE_EXCEEDED
                 clientJobId:
                   type: string
                   pattern: ^(?!\d+$)(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$
@@ -13031,7 +13193,7 @@ paths:
       tags:
         - Audio
       summary: Конвертация аудио
-      description: Конвертация аудио между MP3, WAV, OGG и другими форматами.
+      description: Конвертация аудио между MP3, WAV, OGG и другими форматами или сжатие до целевого размера файла.
       security:
         - bearerAuth: []
       requestBody:
@@ -13052,7 +13214,10 @@ paths:
                   description: |
                     Строка JSON с параметрами:
                     - `format` (строка, по умолчанию "mp3") - Одно из: mp3, wav, ogg, flac, m4a
-                    - `bitrateKbps` (целое число 32-320, по умолчанию 192) - Битрейт на выходе в kbps
+                    - `mode` (строка, по умолчанию "bitrate") - Одно из: bitrate, targetSize
+                    - `bitrateKbps` (целое число 32-320, по умолчанию 192) - Битрейт на выходе в kbps. Используется, когда режим "bitrate"
+                    - `targetSizeKb` (число, обязательно в режиме "targetSize") - Целевой размер файла в КБ, где 1 КБ = 1000 байт. Целевому режиму нужен выход mp3 или m4a: он вычисляет постоянный битрейт из определённой длительности, но не ниже 32 kbps; ответ добавляет `targetKb`, `targetMet` и выбранный `bitrateKbps`. Другие форматы отклоняются с AUDIO_TARGET_FORMAT_UNSUPPORTED, а цель ниже порога с AUDIO_TARGET_UNREACHABLE
+                    - `sampleRate` (целое число, одно из 8000, 16000, 22050, 32000, 44100, 48000, 96000; по умолчанию исходная частота) - Выходная частота дискретизации в Гц. 96000 доступно для форматов, отличных от mp3; mp3 ограничен 48000. Не указывайте, чтобы сохранить исходную частоту
             example:
               file: photo.png
               settings: '{}'
@@ -14319,7 +14484,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -14404,7 +14569,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -14489,7 +14654,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -14574,7 +14739,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -14659,7 +14824,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -18167,8 +18332,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UnauthorizedError'
-        '413':
-          $ref: '#/components/responses/PayloadTooLarge'
   /api/v1/tools/files/convert-font:
     post:
       operationId: convertFont
@@ -18321,8 +18484,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UnauthorizedError'
-        '413':
-          $ref: '#/components/responses/PayloadTooLarge'
   /api/v1/tools/files/base64:
     post:
       operationId: base64Text
@@ -18398,8 +18559,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UnauthorizedError'
-        '413':
-          $ref: '#/components/responses/PayloadTooLarge'
   /api/v1/tools/files/create-zip:
     post:
       operationId: createZip
@@ -18785,6 +18944,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UnauthorizedError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tools/image/aspect-ratio-calculator:
     post:
       operationId: calculateAspectRatio
@@ -19976,7 +20137,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -20050,7 +20211,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -20124,7 +20285,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -20198,7 +20359,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -20272,7 +20433,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -20346,7 +20507,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -20420,7 +20581,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -20494,7 +20655,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -20568,7 +20729,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -20642,7 +20803,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -20716,7 +20877,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -20790,7 +20951,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -20864,7 +21025,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -20938,7 +21099,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -21012,7 +21173,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -21086,7 +21247,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -21160,7 +21321,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -21234,7 +21395,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -21308,7 +21469,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -21382,7 +21543,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -21456,7 +21617,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -21530,7 +21691,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -21604,7 +21765,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -21678,7 +21839,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -21752,7 +21913,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -21826,7 +21987,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -21900,7 +22061,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -21974,7 +22135,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -22048,7 +22209,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -22122,7 +22283,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -22196,7 +22357,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -22270,7 +22431,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -22339,7 +22500,7 @@ paths:
                     Необязательные настройки: quality (число 1-100). Формат вывода задан эндпоинтом.
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
       responses:
         '200':
           description: Обработанный файл
@@ -22407,7 +22568,7 @@ paths:
                     Необязательные настройки: quality (число 1-100). Формат вывода задан эндпоинтом.
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
       responses:
         '200':
           description: Обработанный файл
@@ -22478,7 +22639,7 @@ paths:
             example:
               file:
                 - photo.png
-              settings: example
+              settings: '{}'
       responses:
         '200':
           description: Обработанный файл
@@ -22549,7 +22710,7 @@ paths:
             example:
               file:
                 - photo.png
-              settings: example
+              settings: '{}'
       responses:
         '200':
           description: Обработанный файл
@@ -22620,7 +22781,7 @@ paths:
             example:
               file:
                 - photo.png
-              settings: example
+              settings: '{}'
       responses:
         '200':
           description: Обработанный файл
@@ -22691,7 +22852,7 @@ paths:
             example:
               file:
                 - photo.png
-              settings: example
+              settings: '{}'
       responses:
         '200':
           description: Обработанный файл
@@ -22762,7 +22923,7 @@ paths:
             example:
               file:
                 - photo.png
-              settings: example
+              settings: '{}'
       responses:
         '200':
           description: Обработанный файл
@@ -22833,7 +22994,7 @@ paths:
             example:
               file:
                 - photo.png
-              settings: example
+              settings: '{}'
       responses:
         '200':
           description: Обработанный файл
@@ -22904,7 +23065,7 @@ paths:
             example:
               file:
                 - photo.png
-              settings: example
+              settings: '{}'
       responses:
         '200':
           description: Обработанный файл
@@ -22972,7 +23133,7 @@ paths:
                     Формат вывода задан эндпоинтом.
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
       responses:
         '200':
           description: Обработанный файл
@@ -23116,7 +23277,7 @@ paths:
                     Формат вывода задан эндпоинтом.
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
       responses:
         '200':
           description: Обработанный файл
@@ -23260,7 +23421,7 @@ paths:
                     Формат вывода задан эндпоинтом.
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
       responses:
         '200':
           description: Обработанный файл
@@ -23409,7 +23570,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -23498,7 +23659,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -23587,7 +23748,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -23676,7 +23837,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -23765,7 +23926,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -23854,7 +24015,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -23943,7 +24104,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -24032,7 +24193,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -24121,7 +24282,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -24210,7 +24371,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -24299,7 +24460,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -24388,7 +24549,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -24477,7 +24638,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -24566,7 +24727,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -24655,7 +24816,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -24744,7 +24905,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -24833,7 +24994,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -24922,7 +25083,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -24996,7 +25157,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -25070,7 +25231,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -25144,7 +25305,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -25218,7 +25379,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -25292,7 +25453,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -25366,7 +25527,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -25440,7 +25601,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -25514,7 +25675,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -25588,7 +25749,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -25662,7 +25823,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -25736,7 +25897,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -25810,7 +25971,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -25884,7 +26045,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -25958,7 +26119,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -26032,7 +26193,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -26106,7 +26267,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -26180,7 +26341,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -26254,7 +26415,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -26328,7 +26489,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -26402,7 +26563,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -26476,7 +26637,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -26550,7 +26711,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -26624,7 +26785,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -26698,7 +26859,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -26772,7 +26933,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -26846,7 +27007,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -26920,7 +27081,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -26994,7 +27155,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -27068,7 +27229,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -27142,7 +27303,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -27216,7 +27377,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -27290,7 +27451,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -27364,7 +27525,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -27438,7 +27599,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -27512,7 +27673,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -27586,7 +27747,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -27660,7 +27821,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -27734,7 +27895,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -27808,7 +27969,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -27882,7 +28043,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -27956,7 +28117,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -28030,7 +28191,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -28104,7 +28265,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -28178,7 +28339,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -28252,7 +28413,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -28326,7 +28487,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -28400,7 +28561,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -28474,7 +28635,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -28548,7 +28709,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -28622,7 +28783,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -28696,7 +28857,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -28770,7 +28931,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -28844,7 +29005,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -28918,7 +29079,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -28992,7 +29153,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '202':
@@ -29081,7 +29242,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -29155,7 +29316,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -29229,7 +29390,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -29303,7 +29464,7 @@ paths:
                   description: Необязательный ID задачи, передаваемый клиентом, для отслеживания прогресса через SSE
             example:
               file: photo.png
-              settings: example
+              settings: '{}'
               clientJobId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
         '200':
@@ -29352,6 +29513,33 @@ paths:
       responses:
         '200':
           description: Экземпляр готов принимать трафик
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                  - postgres
+                  - redis
+                  - disk
+                  - s3
+                properties:
+                  ok:
+                    type: boolean
+                  postgres:
+                    type: boolean
+                  redis:
+                    type: boolean
+                  disk:
+                    type: boolean
+                  s3:
+                    type: boolean
+              example:
+                ok: true
+                postgres: true
+                redis: true
+                disk: true
+                s3: true
         '503':
           description: Экземпляр не готов принимать трафик
   /api/v1/jobs/{jobId}/cancel:
@@ -29373,6 +29561,17 @@ paths:
       responses:
         '200':
           description: Результат запроса на отмену
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - canceled
+                properties:
+                  canceled:
+                    type: boolean
+              example:
+                canceled: true
         '401':
           description: Требуется аутентификация
         '429':
@@ -29389,6 +29588,18 @@ paths:
       responses:
         '200':
           description: Карта настроек
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - preferences
+                properties:
+                  preferences:
+                    type: object
+                    additionalProperties: true
+              example:
+                preferences: {}
         '401':
           description: Требуется аутентификация
         '429':
@@ -29411,6 +29622,17 @@ paths:
       responses:
         '200':
           description: Настройки обновлены
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                properties:
+                  ok:
+                    type: boolean
+              example:
+                ok: true
         '400':
           description: Недопустимое тело настроек
         '401':
@@ -29429,6 +29651,24 @@ paths:
       responses:
         '200':
           description: URI регистрации и коды восстановления
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - uri
+                  - recoveryCodes
+                properties:
+                  uri:
+                    type: string
+                  recoveryCodes:
+                    type: array
+                    items:
+                      type: string
+              example:
+                uri: example
+                recoveryCodes:
+                  - example
         '401':
           description: Требуется аутентификация
         '403':
@@ -29460,6 +29700,17 @@ paths:
       responses:
         '200':
           description: MFA включена
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                properties:
+                  ok:
+                    type: boolean
+              example:
+                ok: true
         '400':
           description: Нет ожидающей регистрации или неверное тело запроса
         '401':
@@ -29549,6 +29800,51 @@ paths:
       responses:
         '200':
           description: Токен сессии и профиль пользователя
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - token
+                  - user
+                properties:
+                  token:
+                    type: string
+                  user:
+                    type: object
+                    required:
+                      - id
+                      - username
+                      - role
+                    properties:
+                      id:
+                        type: string
+                      username:
+                        type: string
+                      role:
+                        type: string
+                      mustChangePassword:
+                        type: boolean
+                      permissions:
+                        type: array
+                        items:
+                          type: string
+                      teamName:
+                        type: string
+                  expiresAt:
+                    type: string
+                    format: date-time
+              example:
+                token: example
+                user:
+                  id: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                  username: example
+                  role: example
+                  mustChangePassword: true
+                  permissions:
+                    - example
+                  teamName: example
+                expiresAt: '2026-11-04T09:00:00.000Z'
         '400':
           description: Неверное тело запроса
         '401':
@@ -29578,6 +29874,17 @@ paths:
       responses:
         '200':
           description: MFA отключена
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                properties:
+                  ok:
+                    type: boolean
+              example:
+                ok: true
         '400':
           description: MFA не включена или тело запроса неверно
         '401':
@@ -29602,6 +29909,17 @@ paths:
       responses:
         '200':
           description: Сброс MFA
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                properties:
+                  ok:
+                    type: boolean
+              example:
+                ok: true
         '401':
           description: Требуется аутентификация
         '403':
@@ -29619,6 +29937,12 @@ paths:
       responses:
         '302':
           description: Перенаправление к провайдеру удостоверения
+          headers:
+            Location:
+              schema:
+                type: string
+                format: uri
+              example: https://example.com/
         '500':
           description: Не удалось получить конфигурацию провайдера OIDC
   /api/auth/oidc/callback:
@@ -29632,6 +29956,12 @@ paths:
       responses:
         '302':
           description: Перенаправление в приложение
+          headers:
+            Location:
+              schema:
+                type: string
+                format: uri
+              example: https://example.com/
   /api/auth/saml/metadata:
     get:
       operationId: samlMetadata
@@ -29643,6 +29973,11 @@ paths:
       responses:
         '200':
           description: XML-метаданные SAML
+          content:
+            application/xml:
+              schema:
+                type: string
+              example: example
   /api/auth/saml/login:
     get:
       operationId: samlLogin
@@ -29654,6 +29989,12 @@ paths:
       responses:
         '302':
           description: Перенаправление к провайдеру удостоверения
+          headers:
+            Location:
+              schema:
+                type: string
+                format: uri
+              example: https://example.com/
   /api/auth/saml/callback:
     post:
       operationId: samlCallback
@@ -29662,9 +30003,31 @@ paths:
       summary: Callback SAML
       description: Эндпоинт assertion consumer service для входа через SAML.
       security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required:
+                - SAMLResponse
+              properties:
+                SAMLResponse:
+                  type: string
+                RelayState:
+                  type: string
+            example:
+              SAMLResponse: PHNhbWxwOlJlc3BvbnNlPjwvc2FtbHA6UmVzcG9uc2U+
+              RelayState: example-state
       responses:
         '302':
           description: Перенаправление в приложение
+          headers:
+            Location:
+              schema:
+                type: string
+                format: uri
+              example: https://example.com/
   /api/v1/files/{id}/preview:
     get:
       operationId: getFilePreview
@@ -29684,6 +30047,22 @@ paths:
       responses:
         '200':
           description: Бинарные данные предпросмотра
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+              example: (binary data)
+            video/mp4:
+              schema:
+                type: string
+                format: binary
+              example: (binary data)
+            audio/mpeg:
+              schema:
+                type: string
+                format: binary
+              example: (binary data)
         '400':
           description: Предпросмотр не поддерживается
         '401':
@@ -29720,6 +30099,17 @@ paths:
       responses:
         '200':
           description: Бинарные данные предпросмотра
+          content:
+            video/mp4:
+              schema:
+                type: string
+                format: binary
+              example: (binary data)
+            audio/mpeg:
+              schema:
+                type: string
+                format: binary
+              example: (binary data)
         '400':
           description: Неподдерживаемый тип файла или файл отсутствует
         '413':
@@ -29742,6 +30132,25 @@ paths:
       responses:
         '200':
           description: Текущий уровень логирования
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - level
+                properties:
+                  level:
+                    type: string
+                    enum:
+                      - fatal
+                      - error
+                      - warn
+                      - info
+                      - debug
+                      - trace
+                      - silent
+              example:
+                level: fatal
         '403':
           description: Недостаточно прав
     post:
@@ -29776,6 +30185,25 @@ paths:
       responses:
         '200':
           description: Новый уровень логирования
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - level
+                properties:
+                  level:
+                    type: string
+                    enum:
+                      - fatal
+                      - error
+                      - warn
+                      - info
+                      - debug
+                      - trace
+                      - silent
+              example:
+                level: fatal
         '400':
           description: Недопустимый уровень логирования
         '403':
@@ -29792,6 +30220,11 @@ paths:
       responses:
         '200':
           description: Текстовый формат Prometheus
+          content:
+            text/plain:
+              schema:
+                type: string
+              example: example
         '403':
           description: Недостаточно прав
   /api/v1/admin/support-bundle:
@@ -29806,6 +30239,12 @@ paths:
       responses:
         '200':
           description: ZIP-архив для поддержки
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
+              example: (binary data)
         '403':
           description: Недостаточно прав
   /api/v1/admin/usage:
@@ -29827,6 +30266,137 @@ paths:
       responses:
         '200':
           description: Данные панели использования
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - days
+                  - jobsPerDay
+                  - topTools
+                  - perUser
+                  - durations
+                  - storage
+                  - teamStorage
+                properties:
+                  days:
+                    type: integer
+                  jobsPerDay:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - day
+                        - total
+                        - completed
+                        - failed
+                      properties:
+                        day:
+                          type: string
+                        total:
+                          type: integer
+                        completed:
+                          type: integer
+                        failed:
+                          type: integer
+                  topTools:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - toolId
+                        - runs
+                      properties:
+                        toolId:
+                          type: string
+                        runs:
+                          type: integer
+                  perUser:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - username
+                        - runs
+                        - bytesIn
+                      properties:
+                        username:
+                          type:
+                            - string
+                            - 'null'
+                        runs:
+                          type: integer
+                        bytesIn:
+                          type: string
+                  durations:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - pool
+                        - p50Ms
+                        - p95Ms
+                      properties:
+                        pool:
+                          type: string
+                        p50Ms:
+                          type:
+                            - integer
+                            - 'null'
+                        p95Ms:
+                          type:
+                            - integer
+                            - 'null'
+                  storage:
+                    type: object
+                    required:
+                      - libraryBytes
+                      - libraryFiles
+                    properties:
+                      libraryBytes:
+                        type: string
+                      libraryFiles:
+                        type: integer
+                  teamStorage:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - teamName
+                        - totalBytes
+                        - userCount
+                      properties:
+                        teamName:
+                          type: string
+                        totalBytes:
+                          type: string
+                        userCount:
+                          type: integer
+              example:
+                days: 1
+                jobsPerDay:
+                  - day: example
+                    total: 1
+                    completed: 1
+                    failed: 1
+                topTools:
+                  - toolId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                    runs: 1
+                perUser:
+                  - username: example
+                    runs: 1
+                    bytesIn: example
+                durations:
+                  - pool: example
+                    p50Ms: 1
+                    p95Ms: 1
+                storage:
+                  libraryBytes: example
+                  libraryFiles: 1
+                teamStorage:
+                  - teamName: example
+                    totalBytes: example
+                    userCount: 1
         '400':
           description: Недопустимые параметры запроса
         '403':
@@ -29843,6 +30413,49 @@ paths:
       responses:
         '200':
           description: Статус резервной копии
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - lastBackup
+                  - status
+                  - ageHours
+                properties:
+                  lastBackup:
+                    type:
+                      - object
+                      - 'null'
+                    properties:
+                      timestamp:
+                        type: string
+                        format: date-time
+                      type:
+                        type: string
+                      sizeBytes:
+                        type:
+                          - integer
+                          - 'null'
+                      notes:
+                        type: string
+                  status:
+                    type: string
+                    enum:
+                      - ok
+                      - warning
+                      - critical
+                  ageHours:
+                    type:
+                      - number
+                      - 'null'
+              example:
+                lastBackup:
+                  timestamp: '2026-11-04T09:00:00.000Z'
+                  type: example
+                  sizeBytes: 1
+                  notes: example
+                status: ok
+                ageHours: 1
         '403':
           description: Недостаточно прав
     post:
@@ -29875,6 +30488,22 @@ paths:
       responses:
         '200':
           description: Статус резервной копии записан
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - timestamp
+                properties:
+                  success:
+                    type: boolean
+                  timestamp:
+                    type: string
+                    format: date-time
+              example:
+                success: true
+                timestamp: '2026-11-04T09:00:00.000Z'
         '400':
           description: Недопустимый статус резервной копии
         '403':
@@ -29924,6 +30553,21 @@ paths:
       responses:
         '200':
           description: Набор проверен, импортирован и активирован
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - bundleId
+                  - version
+                properties:
+                  bundleId:
+                    type: string
+                  version:
+                    type: string
+              example:
+                bundleId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                version: example
         '400':
           description: Недопустимый архив
         '403':
@@ -29951,6 +30595,21 @@ paths:
       responses:
         '201':
           description: Токен SCIM создан
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - token
+                  - message
+                properties:
+                  token:
+                    type: string
+                  message:
+                    type: string
+              example:
+                token: example
+                message: example
         '403':
           description: Функция SCIM не лицензирована или недостаточно прав
     delete:
@@ -29978,6 +30637,140 @@ paths:
       responses:
         '200':
           description: Возможности поставщика услуг SCIM
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - schemas
+                  - documentationUri
+                  - patch
+                  - bulk
+                  - filter
+                  - changePassword
+                  - sort
+                  - etag
+                  - authenticationSchemes
+                  - meta
+                properties:
+                  schemas:
+                    type: array
+                    items:
+                      type: string
+                  documentationUri:
+                    type: string
+                    format: uri
+                  patch:
+                    type: object
+                    required:
+                      - supported
+                    properties:
+                      supported:
+                        type: boolean
+                  bulk:
+                    type: object
+                    required:
+                      - supported
+                      - maxOperations
+                      - maxPayloadSize
+                    properties:
+                      supported:
+                        type: boolean
+                      maxOperations:
+                        type: integer
+                      maxPayloadSize:
+                        type: integer
+                  filter:
+                    type: object
+                    required:
+                      - supported
+                      - maxResults
+                    properties:
+                      supported:
+                        type: boolean
+                      maxResults:
+                        type: integer
+                  changePassword:
+                    type: object
+                    required:
+                      - supported
+                    properties:
+                      supported:
+                        type: boolean
+                  sort:
+                    type: object
+                    required:
+                      - supported
+                    properties:
+                      supported:
+                        type: boolean
+                  etag:
+                    type: object
+                    required:
+                      - supported
+                    properties:
+                      supported:
+                        type: boolean
+                  authenticationSchemes:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - type
+                        - name
+                        - description
+                        - specUri
+                        - primary
+                      properties:
+                        type:
+                          type: string
+                        name:
+                          type: string
+                        description:
+                          type: string
+                        specUri:
+                          type: string
+                          format: uri
+                        primary:
+                          type: boolean
+                  meta:
+                    type: object
+                    required:
+                      - resourceType
+                      - location
+                    properties:
+                      resourceType:
+                        type: string
+                      location:
+                        type: string
+              example:
+                schemas:
+                  - example
+                documentationUri: https://example.com/
+                patch:
+                  supported: true
+                bulk:
+                  supported: true
+                  maxOperations: 1
+                  maxPayloadSize: 1
+                filter:
+                  supported: true
+                  maxResults: 1
+                changePassword:
+                  supported: true
+                sort:
+                  supported: true
+                etag:
+                  supported: true
+                authenticationSchemes:
+                  - type: example
+                    name: example
+                    description: example
+                    specUri: https://example.com/
+                    primary: true
+                meta:
+                  resourceType: example
+                  location: example
   /api/v1/scim/v2/Schemas:
     get:
       operationId: getScimSchemas
@@ -29989,6 +30782,40 @@ paths:
       responses:
         '200':
           description: Схемы SCIM
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - schemas
+                  - totalResults
+                  - startIndex
+                  - itemsPerPage
+                  - Resources
+                properties:
+                  schemas:
+                    type: array
+                    items:
+                      type: string
+                  totalResults:
+                    type: integer
+                  startIndex:
+                    type: integer
+                  itemsPerPage:
+                    type: integer
+                  Resources:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+              example:
+                schemas:
+                  - example
+                totalResults: 1
+                startIndex: 1
+                itemsPerPage: 1
+                Resources:
+                  - {}
   /api/v1/scim/v2/ResourceTypes:
     get:
       operationId: getScimResourceTypes
@@ -30000,6 +30827,40 @@ paths:
       responses:
         '200':
           description: Типы ресурсов SCIM
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - schemas
+                  - totalResults
+                  - startIndex
+                  - itemsPerPage
+                  - Resources
+                properties:
+                  schemas:
+                    type: array
+                    items:
+                      type: string
+                  totalResults:
+                    type: integer
+                  startIndex:
+                    type: integer
+                  itemsPerPage:
+                    type: integer
+                  Resources:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+              example:
+                schemas:
+                  - example
+                totalResults: 1
+                startIndex: 1
+                itemsPerPage: 1
+                Resources:
+                  - {}
   /api/v1/scim/v2/Users:
     get:
       operationId: listScimUsers
@@ -30012,6 +30873,35 @@ paths:
       responses:
         '200':
           description: Список пользователей SCIM
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScimUserListResponse'
+              example:
+                schemas:
+                  - example
+                totalResults: 1
+                startIndex: 1
+                itemsPerPage: 1
+                Resources:
+                  - schemas:
+                      - example
+                    id: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                    userName: example
+                    externalId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                    active: true
+                    emails:
+                      - value: example
+                        primary: true
+                    name:
+                      formatted: example
+                    groups:
+                      - value: example
+                        display: example
+                    meta:
+                      resourceType: example
+                      created: '2026-11-04T09:00:00.000Z'
+                      lastModified: '2026-11-04T09:00:00.000Z'
         '429':
           $ref: '#/components/responses/RateLimited'
     post:
@@ -30022,9 +30912,67 @@ paths:
         - Enterprise
       summary: Создание пользователя SCIM
       description: Создание пользователя SCIM. Требует bearer-токен SCIM.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - userName
+              properties:
+                userName:
+                  type: string
+                externalId:
+                  type:
+                    - string
+                    - 'null'
+                active:
+                  type: boolean
+                emails:
+                  type: array
+                  items:
+                    type: object
+                    required:
+                      - value
+                    properties:
+                      value:
+                        type: string
+                      primary:
+                        type: boolean
+            example:
+              userName: jane.doe
+              externalId: okta-12345
+              active: true
+              emails:
+                - value: jane.doe@example.com
+                  primary: true
       responses:
         '201':
           description: Пользователь SCIM создан
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScimUser'
+              example:
+                schemas:
+                  - example
+                id: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                userName: example
+                externalId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                active: true
+                emails:
+                  - value: example
+                    primary: true
+                name:
+                  formatted: example
+                groups:
+                  - value: example
+                    display: example
+                meta:
+                  resourceType: example
+                  created: '2026-11-04T09:00:00.000Z'
+                  lastModified: '2026-11-04T09:00:00.000Z'
         '429':
           $ref: '#/components/responses/RateLimited'
   /api/v1/scim/v2/Users/{id}:
@@ -30046,6 +30994,29 @@ paths:
       responses:
         '200':
           description: Пользователь SCIM
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScimUser'
+              example:
+                schemas:
+                  - example
+                id: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                userName: example
+                externalId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                active: true
+                emails:
+                  - value: example
+                    primary: true
+                name:
+                  formatted: example
+                groups:
+                  - value: example
+                    display: example
+                meta:
+                  resourceType: example
+                  created: '2026-11-04T09:00:00.000Z'
+                  lastModified: '2026-11-04T09:00:00.000Z'
         '429':
           $ref: '#/components/responses/RateLimited'
     put:
@@ -30066,6 +31037,29 @@ paths:
       responses:
         '200':
           description: Пользователь SCIM обновлён
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScimUser'
+              example:
+                schemas:
+                  - example
+                id: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                userName: example
+                externalId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                active: true
+                emails:
+                  - value: example
+                    primary: true
+                name:
+                  formatted: example
+                groups:
+                  - value: example
+                    display: example
+                meta:
+                  resourceType: example
+                  created: '2026-11-04T09:00:00.000Z'
+                  lastModified: '2026-11-04T09:00:00.000Z'
         '429':
           $ref: '#/components/responses/RateLimited'
     delete:
@@ -30084,7 +31078,7 @@ paths:
             type: string
           example: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
       responses:
-        '200':
+        '204':
           description: Пользователь SCIM деактивирован
         '429':
           $ref: '#/components/responses/RateLimited'
@@ -30174,6 +31168,27 @@ paths:
       responses:
         '200':
           description: Список групп SCIM
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScimGroupListResponse'
+              example:
+                schemas:
+                  - example
+                totalResults: 1
+                startIndex: 1
+                itemsPerPage: 1
+                Resources:
+                  - schemas:
+                      - example
+                    id: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                    displayName: example
+                    members:
+                      - value: example
+                        display: example
+                    meta:
+                      resourceType: example
+                      created: '2026-11-04T09:00:00.000Z'
         '429':
           $ref: '#/components/responses/RateLimited'
     post:
@@ -30184,9 +31199,51 @@ paths:
         - Enterprise
       summary: Создание группы SCIM
       description: Создание группы SCIM. Требует bearer-токен SCIM.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - displayName
+              properties:
+                displayName:
+                  type: string
+                members:
+                  type: array
+                  items:
+                    type: object
+                    required:
+                      - value
+                    properties:
+                      value:
+                        type: string
+                      display:
+                        type: string
+            example:
+              displayName: Engineering
+              members:
+                - value: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                  display: Jane Doe
       responses:
         '201':
           description: Группа SCIM создана
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScimGroup'
+              example:
+                schemas:
+                  - example
+                id: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                displayName: example
+                members:
+                  - value: example
+                    display: example
+                meta:
+                  resourceType: example
+                  created: '2026-11-04T09:00:00.000Z'
         '429':
           $ref: '#/components/responses/RateLimited'
   /api/v1/scim/v2/Groups/{id}:
@@ -30208,6 +31265,21 @@ paths:
       responses:
         '200':
           description: Группа SCIM
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScimGroup'
+              example:
+                schemas:
+                  - example
+                id: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                displayName: example
+                members:
+                  - value: example
+                    display: example
+                meta:
+                  resourceType: example
+                  created: '2026-11-04T09:00:00.000Z'
         '429':
           $ref: '#/components/responses/RateLimited'
     put:
@@ -30228,6 +31300,21 @@ paths:
       responses:
         '200':
           description: Группа SCIM обновлена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScimGroup'
+              example:
+                schemas:
+                  - example
+                id: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                displayName: example
+                members:
+                  - value: example
+                    display: example
+                meta:
+                  resourceType: example
+                  created: '2026-11-04T09:00:00.000Z'
         '429':
           $ref: '#/components/responses/RateLimited'
     delete:
@@ -30336,6 +31423,53 @@ paths:
       responses:
         '200':
           description: Экспорт журнала аудита
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required:
+                    - id
+                    - action
+                    - createdAt
+                  properties:
+                    id:
+                      type: string
+                    actorId:
+                      type: string
+                    actorUsername:
+                      type: string
+                    action:
+                      type: string
+                    targetType:
+                      type: string
+                    targetId:
+                      type: string
+                    details:
+                      type: string
+                    ipAddress:
+                      type: string
+                    requestId:
+                      type: string
+                    createdAt:
+                      type: string
+                      format: date-time
+              example:
+                - id: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                  actorId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                  actorUsername: example
+                  action: example
+                  targetType: example
+                  targetId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                  details: example
+                  ipAddress: example
+                  requestId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                  createdAt: '2026-11-04T09:00:00.000Z'
+            text/csv:
+              schema:
+                type: string
+              example: example
         '400':
           description: Недопустимые параметры запроса
         '403':
@@ -30353,6 +31487,77 @@ paths:
       responses:
         '200':
           description: Экспорт конфигурации
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - configSchemaVersion
+                  - appVersion
+                  - exportedAt
+                  - settings
+                  - roles
+                  - teams
+                properties:
+                  configSchemaVersion:
+                    type: integer
+                  appVersion:
+                    type: string
+                  exportedAt:
+                    type: string
+                    format: date-time
+                  settings:
+                    type: object
+                    additionalProperties:
+                      type: string
+                  roles:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        name:
+                          type: string
+                        description:
+                          type: string
+                        permissions:
+                          type: array
+                          items:
+                            type: string
+                        toolPermissions:
+                          type:
+                            - object
+                            - 'null'
+                          additionalProperties: true
+                  teams:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        name:
+                          type: string
+                        storageQuota:
+                          type:
+                            - integer
+                            - 'null'
+                        retentionHours:
+                          type:
+                            - integer
+                            - 'null'
+              example:
+                configSchemaVersion: 1
+                appVersion: example
+                exportedAt: '2026-11-04T09:00:00.000Z'
+                settings: {}
+                roles:
+                  - name: example
+                    description: example
+                    permissions:
+                      - example
+                    toolPermissions: {}
+                teams:
+                  - name: example
+                    storageQuota: 1
+                    retentionHours: 1
         '403':
           description: Функция не лицензирована или недостаточно прав
   /api/v1/enterprise/config/import:
@@ -30365,9 +31570,122 @@ paths:
         Импортирует конфигурацию экземпляра, пользовательские роли и команды. Требуются полные действующие полномочия встроенного администратора. Пользовательские роли не подходят; также не подходят ключи API, в которых отсутствует хотя бы одно разрешение администратора.
       security:
         - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - config
+              properties:
+                dryRun:
+                  type: boolean
+                config:
+                  type: object
+                  required:
+                    - configSchemaVersion
+                  properties:
+                    configSchemaVersion:
+                      type: integer
+                    settings:
+                      type: object
+                      additionalProperties:
+                        type: string
+                    roles:
+                      type: array
+                      items:
+                        type: object
+                        required:
+                          - name
+                          - permissions
+                        properties:
+                          name:
+                            type: string
+                          description:
+                            type: string
+                          permissions:
+                            type: array
+                            items:
+                              type: string
+                    teams:
+                      type: array
+                      items:
+                        type: object
+                        required:
+                          - name
+                        properties:
+                          name:
+                            type: string
+                          storageQuota:
+                            type: integer
+            example:
+              dryRun: true
+              config:
+                configSchemaVersion: 1
+                settings:
+                  DEFAULT_LOCALE: en
+                roles:
+                  - name: support
+                    description: Read every file, change none of the settings
+                    permissions:
+                      - files:all
+                teams:
+                  - name: Support
+                    storageQuota: 1073741824
       responses:
         '200':
           description: Результат импорта
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  applied:
+                    type: boolean
+                  dryRun:
+                    type: boolean
+                  changes:
+                    type: object
+                    properties:
+                      settings:
+                        type: integer
+                      roles:
+                        type: integer
+                      teams:
+                        type: integer
+                  details:
+                    type: object
+                    properties:
+                      settings:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: true
+                      roles:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: true
+                      teams:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: true
+              example:
+                applied: true
+                dryRun: true
+                changes:
+                  settings: 1
+                  roles: 1
+                  teams: 1
+                details:
+                  settings:
+                    - {}
+                  roles:
+                    - {}
+                  teams:
+                    - {}
         '400':
           description: Недопустимые данные импорта
         '403':
@@ -30384,6 +31702,20 @@ paths:
       responses:
         '200':
           description: Список разрешённых IP
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - cidrs
+                properties:
+                  cidrs:
+                    type: array
+                    items:
+                      type: string
+              example:
+                cidrs:
+                  - example
         '403':
           description: Функция не лицензирована или недостаточно прав
     put:
@@ -30397,6 +31729,21 @@ paths:
       responses:
         '200':
           description: Список разрешённых IP обновлён
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                  - count
+                properties:
+                  ok:
+                    type: boolean
+                  count:
+                    type: integer
+              example:
+                ok: true
+                count: 1
         '400':
           description: Недопустимые записи CIDR
         '403':
@@ -30413,6 +31760,45 @@ paths:
       responses:
         '200':
           description: Юридические удержания
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - users
+                  - teams
+                properties:
+                  users:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - id
+                        - username
+                      properties:
+                        id:
+                          type: string
+                        username:
+                          type: string
+                  teams:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - id
+                        - name
+                      properties:
+                        id:
+                          type: string
+                        name:
+                          type: string
+              example:
+                users:
+                  - id: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                    username: example
+                teams:
+                  - id: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                    name: example
         '403':
           description: Функция не лицензирована или недостаточно прав
     put:
@@ -30426,6 +31812,29 @@ paths:
       responses:
         '200':
           description: Юридическое удержание обновлено
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - targetType
+                  - targetId
+                  - hold
+                properties:
+                  success:
+                    type: boolean
+                  targetType:
+                    type: string
+                  targetId:
+                    type: string
+                  hold:
+                    type: boolean
+              example:
+                success: true
+                targetType: example
+                targetId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                hold: true
         '400':
           description: Неверное тело запроса
         '403':
@@ -30442,6 +31851,29 @@ paths:
       responses:
         '200':
           description: Конфигурация SIEM
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - webhookUrl
+                  - authHeader
+                  - flushIntervalSeconds
+                  - enabled
+                properties:
+                  webhookUrl:
+                    type: string
+                  authHeader:
+                    type: string
+                  flushIntervalSeconds:
+                    type: integer
+                  enabled:
+                    type: boolean
+              example:
+                webhookUrl: example
+                authHeader: example
+                flushIntervalSeconds: 1
+                enabled: true
         '403':
           description: Функция не лицензирована или недостаточно прав
     put:
@@ -30455,6 +31887,17 @@ paths:
       responses:
         '200':
           description: Конфигурация SIEM обновлена
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                properties:
+                  ok:
+                    type: boolean
+              example:
+                ok: true
         '400':
           description: Недопустимая конфигурация SIEM
         '403':
@@ -30471,6 +31914,50 @@ paths:
       responses:
         '200':
           description: Адреса вебхуков
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - destinations
+                properties:
+                  destinations:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - name
+                        - url
+                      properties:
+                        name:
+                          type: string
+                        url:
+                          type: string
+                        authHeader:
+                          type: string
+                        eventFilter:
+                          type: array
+                          items:
+                            type: string
+                        batchIntervalSeconds:
+                          type: integer
+                        enabled:
+                          type: boolean
+                        type:
+                          type: string
+                          enum:
+                            - siem
+                            - alerts
+              example:
+                destinations:
+                  - name: example
+                    url: example
+                    authHeader: example
+                    eventFilter:
+                      - example
+                    batchIntervalSeconds: 1
+                    enabled: true
+                    type: siem
         '403':
           description: Функция не лицензирована или недостаточно прав
     post:
@@ -30481,9 +31968,67 @@ paths:
       description: Создание назначения вебхука. Требует разрешение webhooks:manage.
       security:
         - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - url
+              properties:
+                name:
+                  type: string
+                  maxLength: 100
+                url:
+                  type: string
+                  format: uri
+                authHeader:
+                  type: string
+                eventFilter:
+                  type: array
+                  items:
+                    type: string
+                batchIntervalSeconds:
+                  type: integer
+                  minimum: 10
+                  maximum: 3600
+                enabled:
+                  type: boolean
+                type:
+                  type: string
+                  enum:
+                    - siem
+                    - alerts
+            example:
+              name: SIEM collector
+              url: https://siem.example.com/ingest
+              authHeader: Bearer example-token
+              eventFilter:
+                - audit
+                - auth
+              batchIntervalSeconds: 30
+              enabled: true
+              type: siem
       responses:
         '201':
           description: Вебхук создан
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                  - index
+                properties:
+                  ok:
+                    type: boolean
+                  index:
+                    type: integer
+              example:
+                ok: true
+                index: 1
         '400':
           description: Недопустимый адрес вебхука
         '403':
@@ -30507,6 +32052,17 @@ paths:
       responses:
         '200':
           description: Вебхук обновлён
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                properties:
+                  ok:
+                    type: boolean
+              example:
+                ok: true
         '400':
           description: Недопустимый индекс или адрес
         '404':
@@ -30529,6 +32085,17 @@ paths:
       responses:
         '200':
           description: Вебхук удалён
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                properties:
+                  ok:
+                    type: boolean
+              example:
+                ok: true
         '400':
           description: Недопустимый индекс
         '404':
@@ -30552,6 +32119,27 @@ paths:
       responses:
         '200':
           description: Результат проверки
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                properties:
+                  ok:
+                    type: boolean
+                  statusCode:
+                    type:
+                      - integer
+                      - 'null'
+                  error:
+                    type:
+                      - string
+                      - 'null'
+              example:
+                ok: true
+                statusCode: 1
+                error: example
         '400':
           description: Недопустимый индекс
         '404':
@@ -30630,6 +32218,24 @@ paths:
       responses:
         '200':
           description: Статус экспорта
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                  downloadUrl:
+                    type: string
+                  error:
+                    type: string
+                  progress:
+                    type: number
+              example:
+                status: example
+                downloadUrl: example
+                error: example
+                progress: 1
         '404':
           description: Задача экспорта не найдена
   /api/v1/enterprise/users/{id}/purge:
@@ -30652,6 +32258,21 @@ paths:
       responses:
         '200':
           description: Пользователь полностью удалён
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - purgedUserId
+                properties:
+                  success:
+                    type: boolean
+                  purgedUserId:
+                    type: string
+              example:
+                success: true
+                purgedUserId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
         '400':
           description: Требуется подтверждение
         '403':
@@ -30678,6 +32299,25 @@ paths:
       responses:
         '200':
           description: Команда полностью удалена
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - purgedTeamId
+                  - purgedUsers
+                properties:
+                  success:
+                    type: boolean
+                  purgedTeamId:
+                    type: string
+                  purgedUsers:
+                    type: integer
+              example:
+                success: true
+                purgedTeamId: 3f2c8a1e-6b7d-4c9a-9e1f-2a5b8c7d6e4f
+                purgedUsers: 1
         '400':
           description: Требуется подтверждение
         '403':
@@ -30696,6 +32336,35 @@ paths:
       responses:
         '200':
           description: Метаданные версии
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - version
+                  - nodeVersion
+                  - pendingMigrations
+                properties:
+                  version:
+                    type: string
+                  buildDate:
+                    type:
+                      - string
+                      - 'null'
+                  nodeVersion:
+                    type: string
+                  schemaVersion:
+                    type:
+                      - string
+                      - 'null'
+                  pendingMigrations:
+                    type: integer
+              example:
+                version: example
+                buildDate: example
+                nodeVersion: example
+                schemaVersion: example
+                pendingMigrations: 1
         '403':
           description: Функция не лицензирована или недостаточно прав
   /api/v1/admin/migrations/pending:
@@ -30710,6 +32379,45 @@ paths:
       responses:
         '200':
           description: Статус миграции
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - migrations
+                  - appliedCount
+                  - totalCount
+                properties:
+                  migrations:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - idx
+                        - tag
+                        - when
+                        - applied
+                      properties:
+                        idx:
+                          type: integer
+                        tag:
+                          type: string
+                        when:
+                          type: number
+                        applied:
+                          type: boolean
+                  appliedCount:
+                    type: integer
+                  totalCount:
+                    type: integer
+              example:
+                migrations:
+                  - idx: 1
+                    tag: example
+                    when: 1
+                    applied: true
+                appliedCount: 1
+                totalCount: 1
         '403':
           description: Функция не лицензирована или недостаточно прав
   /api/v1/admin/upgrade-check:
@@ -30724,6 +32432,71 @@ paths:
       responses:
         '200':
           description: Результат проверки готовности к обновлению
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ready
+                  - checks
+                properties:
+                  ready:
+                    type: boolean
+                  checks:
+                    type: object
+                    required:
+                      - diskSpace
+                      - inFlightJobs
+                      - databaseConnected
+                      - redisConnected
+                    properties:
+                      diskSpace:
+                        type: object
+                        required:
+                          - ok
+                          - freeGb
+                        properties:
+                          ok:
+                            type: boolean
+                          freeGb:
+                            type: number
+                      inFlightJobs:
+                        type: object
+                        required:
+                          - ok
+                          - activeCount
+                        properties:
+                          ok:
+                            type: boolean
+                          activeCount:
+                            type: integer
+                      databaseConnected:
+                        type: object
+                        required:
+                          - ok
+                        properties:
+                          ok:
+                            type: boolean
+                      redisConnected:
+                        type: object
+                        required:
+                          - ok
+                        properties:
+                          ok:
+                            type: boolean
+              example:
+                ready: true
+                checks:
+                  diskSpace:
+                    ok: true
+                    freeGb: 1
+                  inFlightJobs:
+                    ok: true
+                    activeCount: 1
+                  databaseConnected:
+                    ok: true
+                  redisConnected:
+                    ok: true
         '403':
           description: Функция не лицензирована или недостаточно прав
         '429':
@@ -32032,9 +33805,9 @@ x-i18n:
       provenance: machine
       outputHash: 67e2c70d5ced
     paths./api/v1/tools/video/compress-video.post.description:
-      sourceHash: 7f517e885483
+      sourceHash: a9fd1f70ba7c
       provenance: machine
-      outputHash: 5000cb6af413
+      outputHash: 0a985482feb1
     paths./api/v1/tools/video/trim-video.post.summary:
       sourceHash: af6ed946e090
       provenance: machine
@@ -32272,9 +34045,9 @@ x-i18n:
       provenance: machine
       outputHash: 8219cc53e04e
     paths./api/v1/tools/audio/convert-audio.post.description:
-      sourceHash: db7c32326757
+      sourceHash: c870f1799a58
       provenance: machine
-      outputHash: 9c73570d874a
+      outputHash: be7b218d9216
     paths./api/v1/tools/audio/trim-audio.post.summary:
       sourceHash: 6fdc83d79136
       provenance: machine
@@ -34708,9 +36481,9 @@ x-i18n:
       provenance: machine
       outputHash: 00bec0d2fe8c
     ptr:/paths/~1api~1v1~1tools~1image~1resize/post/requestBody/content/multipart~1form-data/schema/properties/settings/description:
-      sourceHash: c14d29f40add
-      provenance: machine
-      outputHash: 1d2a989e8c8b
+      sourceHash: 39acd2434691
+      provenance: human
+      outputHash: 4c4d85447f19
     ptr:/paths/~1api~1v1~1tools~1image~1resize/post/responses/200/description:
       sourceHash: 82f006c19be1
       provenance: machine
@@ -36700,9 +38473,9 @@ x-i18n:
       provenance: machine
       outputHash: 5541b9519f82
     ptr:/paths/~1api~1v1~1tools~1image~1html-to-image/post/responses/503/description:
-      sourceHash: 319b4e97866a
+      sourceHash: fd6729df65d2
       provenance: machine
-      outputHash: 4e51614350aa
+      outputHash: 08e8b7af290b
     ptr:/paths/~1api~1v1~1tools~1image~1html-to-image/post/responses/504/description:
       sourceHash: 46ded5d3e23e
       provenance: machine
@@ -38152,9 +39925,9 @@ x-i18n:
       provenance: machine
       outputHash: 43ecce2c2daf
     ptr:/paths/~1api~1v1~1tools~1video~1compress-video/post/requestBody/content/multipart~1form-data/schema/properties/settings/description:
-      sourceHash: 132511a1447c
+      sourceHash: 0c35012a35f5
       provenance: machine
-      outputHash: 6bd537354579
+      outputHash: 3963d87fce5f
     ptr:/paths/~1api~1v1~1tools~1video~1compress-video/post/requestBody/content/multipart~1form-data/schema/properties/clientJobId/description:
       sourceHash: 9e6b02fdac57
       provenance: machine
@@ -38820,9 +40593,9 @@ x-i18n:
       provenance: machine
       outputHash: b4ebcc7067fc
     ptr:/paths/~1api~1v1~1tools~1audio~1convert-audio/post/requestBody/content/multipart~1form-data/schema/properties/settings/description:
-      sourceHash: 1443e470de03
+      sourceHash: 25507cd888bf
       provenance: machine
-      outputHash: 2b9762b1c62a
+      outputHash: 2953c4513e6a
     ptr:/paths/~1api~1v1~1tools~1audio~1convert-audio/post/responses/200/description:
       sourceHash: 5b9e86bbf8f0
       provenance: machine
@@ -44995,7 +46768,7 @@ x-i18n:
       sourceHash: 4764472d1b77
       provenance: machine
       outputHash: e92787a1f950
-    ptr:/paths/~1api~1v1~1scim~1v2~1Users~1{id}/delete/responses/200/description:
+    ptr:/paths/~1api~1v1~1scim~1v2~1Users~1{id}/delete/responses/204/description:
       sourceHash: f4dea73b29b6
       provenance: machine
       outputHash: 0468038c24c4

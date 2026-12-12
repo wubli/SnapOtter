@@ -569,7 +569,7 @@ describe("update-visual-baselines.yml", () => {
     expect(job["runs-on"]).toBe(expr("matrix.os"));
     expect(job.strategy?.["fail-fast"]).toBe(false);
     expect(job.strategy?.matrix?.include).toEqual([
-      { os: "ubuntu-latest", "os-label": "linux" },
+      { os: "ubuntu-24.04", "os-label": "linux" },
       { os: "macos-latest", "os-label": "darwin" },
     ]);
     expect(job.env?.OS_LABEL).toBe(expr("matrix.os-label"));
@@ -624,6 +624,7 @@ describe("update-visual-baselines.yml", () => {
         ...process.env,
         PATH: `${bin}:${process.env.PATH}`,
         BROWSERS: "chromium",
+        APT_SOURCES_DIR: join(dir, "apt-absent"),
         RUNNER_ENVIRONMENT: "github-hosted",
       },
     });
@@ -648,6 +649,16 @@ describe("update-visual-baselines.yml", () => {
     expect(readFileSync(log, "utf8").trim().split("\n")).toEqual([
       "pnpm playwright install chromium",
     ]);
+  });
+
+  it("drops the packages.microsoft.com apt source before install-deps (#6001)", () => {
+    // The runner image's Microsoft source intermittently answers 403, which
+    // fails apt-get update before playwright resolves its package list.
+    const script = readFileSync(PLAYWRIGHT_INSTALL, "utf8");
+    const drop = script.indexOf("packages.microsoft.com");
+    const deps = script.indexOf("playwright install-deps");
+    expect(drop, "install.sh must drop the broken Microsoft source").toBeGreaterThan(-1);
+    expect(drop).toBeLessThan(deps);
   });
 
   it("keeps going past a failing regenerate step, then fails the job", () => {

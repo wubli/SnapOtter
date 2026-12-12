@@ -1,6 +1,6 @@
 import { isIP } from "node:net";
 import { availableParallelism } from "node:os";
-import { SUPPORTED_LOCALES } from "@snapotter/shared";
+import { SUPPORTED_LOCALES, TOOLS } from "@snapotter/shared";
 import { z } from "zod";
 import { DEFAULT_TRUST_PROXY, parseTrustProxy } from "./trust-proxy.js";
 
@@ -22,6 +22,33 @@ function supportedLocaleMap(): ReadonlyMap<string, string> {
 }
 
 export type ResolvedDefaultLocale = { locale: string; unsupported: boolean };
+
+export type ParsedDisabledTools = { ids: string[]; unknown: string[] };
+
+let knownToolIds: ReadonlySet<string> | undefined;
+
+/**
+ * Split DISABLED_TOOLS into the ids of tools that exist. The value is a
+ * comma-separated list; surrounding whitespace, blanks, and repeated ids are
+ * dropped. Ids that name no tool in the canonical TOOLS registry go to
+ * `unknown` instead of failing the boot: a typo, or an id an upgrade removed,
+ * must not stop the server. TOOLS includes the generated conversion and
+ * compress presets, so a preset id is accepted as well as its base tool.
+ */
+export function parseDisabledToolsEnv(raw: string): ParsedDisabledTools {
+  knownToolIds ??= new Set(TOOLS.map((tool) => tool.id));
+  const ids: string[] = [];
+  const unknown: string[] = [];
+  const seen = new Set<string>();
+  for (const entry of raw.split(",")) {
+    const id = entry.trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    if (knownToolIds.has(id)) ids.push(id);
+    else unknown.push(id);
+  }
+  return { ids, unknown };
+}
 
 /**
  * The supported locale code for a configured DEFAULT_LOCALE (#4265). A blank
@@ -163,6 +190,15 @@ const envSchema = z
     SNAPOTTER_LICENSE_KEY: z.string().default(""),
     FILE_MAX_AGE_HOURS: z.coerce.number().default(72),
     CLEANUP_INTERVAL_MINUTES: z.coerce.number().default(60),
+    // How old a library blob with no user_files row must be before the orphan
+    // sweep may delete it. The default covers an in-flight upload between the
+    // blob write and the row insert. 0 disables the sweep.
+    LIBRARY_ORPHAN_SWEEP_GRACE_HOURS: z.coerce.number().default(24),
+    // Log the orphan sweep's candidates without deleting them.
+    LIBRARY_ORPHAN_SWEEP_DRY_RUN: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((v) => v === "true"),
     // These two defaults apply only to source and dev runs. docker/Dockerfile and
     // the published Compose files set both to 0 (unlimited), which is what the
     // image ships. apps/docs/guide/configuration.md states both values, so change
@@ -206,6 +242,13 @@ const envSchema = z
       .default("en")
       .transform((value) => resolveDefaultLocale(value).locale),
     DEFAULT_TOOL_VIEW: z.enum(["sidebar", "fullscreen"]).default("sidebar"),
+    // Comma-separated tool ids seeded into the disabledTools setting on first
+    // boot only; an admin's later Settings -> Tools choice always stands.
+    // Unknown ids are dropped with a boot warning, never a fatal parse error.
+    DISABLED_TOOLS: z
+      .string()
+      .default("")
+      .transform((value) => parseDisabledToolsEnv(value).ids),
     CORS_ORIGIN: z.string().default(""),
     MAX_USERS: z.coerce.number().default(0),
     LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
@@ -259,7 +302,7 @@ const envSchema = z
     // engines (ffmpeg, ghostscript, qpdf, libreoffice, pandoc, pdfcpu). 0 =
     // disabled (the container memory limit is the primary backstop). Not applied
     // to the AI sidecar (torch/CUDA reserve huge virtual space). See
-    // packages/shared/src/subprocess-limit.ts.
+    // packages/shared/src/server/subprocess-limit.ts.
     SUBPROCESS_MEMORY_LIMIT_MB: z.coerce.number().default(0),
     MAX_PDF_PAGES: z.coerce.number().default(0),
     MAX_VIDEO_DURATION_S: z.coerce.number().default(0),
@@ -659,6 +702,25 @@ export function warnIfDefaultLocaleUnsupported(
   log.warn(
     { configuredDefaultLocale: configured, fallbackLocale: "en" },
     `DEFAULT_LOCALE ${JSON.stringify(configured)} is not a supported locale; using "en". Supported codes: ${SUPPORTED_LOCALES.map((locale) => locale.code).join(", ")}.`,
+  );
+}
+
+/**
+ * Log once at boot when DISABLED_TOOLS names ids the tool registry doesn't
+ * have, mirroring DEFAULT_LOCALE's warning. Parsing already dropped them, so
+ * this only makes the typo, or an id an upgrade removed, visible.
+ */
+export function warnIfDisabledToolsUnknown(
+  log: { warn: (obj: Record<string, unknown>, msg: string) => void },
+  rawEnv: NodeJS.ProcessEnv = process.env,
+): void {
+  const configured = rawEnv.DISABLED_TOOLS;
+  if (!configured?.trim()) return;
+  const { unknown } = parseDisabledToolsEnv(configured);
+  if (unknown.length === 0) return;
+  log.warn(
+    { unknownDisabledTools: unknown },
+    `DISABLED_TOOLS names ${unknown.length} id(s) that are not in the tool registry: ${unknown.join(", ")}. They are ignored. Known ids are still disabled at first boot.`,
   );
 }
 

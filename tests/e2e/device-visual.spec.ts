@@ -4,13 +4,28 @@
  * Screenshots a few key pages on mobile-chromium (Pixel 7) and
  * tablet-chromium (Galaxy Tab S9). Uses toHaveScreenshot with
  * platform-suffixed baselines: update-visual-baselines.yml generates both
- * linux (ubuntu-latest) and darwin (macos-latest) baselines in CI, and darwin
+ * linux (ubuntu-24.04) and darwin (macos-latest) baselines in CI, and darwin
  * baselines can also be refreshed locally on macOS.
  *
  * Tagged @mobile / @tablet so device projects' grep filter picks them up.
  * Matched by DEVICE_SPECS for project routing.
  */
-import { expect, expectNoPinnedSection, maskAppVersion, openSettings, test } from "./helpers";
+import {
+  expect,
+  expectNoPinnedSection,
+  hideServerRecentTools,
+  maskAppVersion,
+  openSettings,
+  test,
+} from "./helpers";
+
+// Recent tools are a server preference of the one admin every spec shares
+// (#5663), so the home page's Recent row shows whatever tools other specs in
+// the run happened to open first, and the baselines flip between runs
+// (#5819). Hide it so every run renders the same home page.
+test.beforeEach(async ({ page }) => {
+  await hideServerRecentTools(page);
+});
 
 // ---------------------------------------------------------------------------
 // Mobile (Pixel 7 -- mobile-chromium)

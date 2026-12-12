@@ -1,8 +1,8 @@
 ---
 description: "기본값과 함께 정리한 SnapOtter 환경 변수 전체 목록입니다. 인증, 스토리지, AI 모델, 분석 등을 설정합니다."
-i18n_source_hash: c5e535b934b0
+i18n_source_hash: bc26adfab17a
 i18n_provenance: machine
-i18n_output_hash: b782b78b11c7
+i18n_output_hash: 240373231d4d
 i18n_hash_version: 2
 ---
 
@@ -207,6 +207,7 @@ SnapOtter는 컨테이너 안의 `$PATH`에서 각 처리 바이너리를 찾으
 | `DEFAULT_THEME` | `light` | 새 세션의 기본 테마입니다. `light`, `dark`, `system` 중 하나입니다. |
 | `DEFAULT_LOCALE` | `en` | 기본 인터페이스 언어입니다. |
 | `DEFAULT_TOOL_VIEW` | `sidebar` | 기본 도구 레이아웃입니다. `sidebar` 또는 `fullscreen`입니다. |
+| `DISABLED_TOOLS` | (비어 있음) | 첫 부팅 시 숨길 쉼표로 구분된 도구 ID입니다(예: `resize,crop,convert`). 설정 > 도구 값을 첫 부팅 시에만 설정하므로 이후 관리자가 변경한 값이 우선합니다. 비어 있으면 아무것도 비활성화되지 않습니다. 알 수 없는 ID는 시작 경고와 함께 무시됩니다. 기본 도구를 비활성화하면 해당 변환 및 압축 프리셋도 비활성화됩니다. |
 
 ### Docker 권한 {#docker-permissions}
 
