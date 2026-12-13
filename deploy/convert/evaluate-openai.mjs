@@ -5,7 +5,6 @@ const require = createRequire(new URL("../../apps/api/package.json", import.meta
 const sharp = require("sharp");
 const live = process.argv.includes("--live");
 const selectedTools = process.argv.slice(2).filter((arg) => arg !== "--live");
-// biome-ignore lint/suspicious/noUndeclaredEnvVars: this opt-in script is run directly with Node.
 const key = process.env.OPENAI_API_KEY?.trim();
 // biome-ignore lint/suspicious/noUndeclaredEnvVars: this opt-in script is run directly with Node.
 const visionModel = process.env.OPENAI_EVAL_VISION_MODEL || "gpt-6.2-sol";

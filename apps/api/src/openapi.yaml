@@ -9428,7 +9428,7 @@ paths:
       description: |
         Check whether authentication is enabled on this instance and which sign-in methods the login page should offer. Public endpoint used by the frontend to determine the login flow.
 
-        `authEnabled`, `aiProvider`, and `ssoEnforced` are always present. `aiProvider` is `"local"` or `"openai"` depending on `AI_PROVIDER`. The OIDC keys (`oidcEnabled`, `oidcProviderName`, `oidcLoginUrl`) appear only when OIDC is enabled, and `oidcProviderName` is null when no provider name is set. The SAML keys (`samlEnabled`, `samlProviderName`, `samlLoginUrl`) appear only when SAML is enabled and licensed. `defaultCredentialsActive` appears only when authentication is enabled. `ssoEnforced` is false unless the instance is licensed for SSO enforcement.
+        `authEnabled`, `aiProvider`, `libraryEnabled`, and `ssoEnforced` are always present. `aiProvider` is `"local"` or `"openai"` depending on `AI_PROVIDER`. `libraryEnabled` is false on a no-login instance whose restricted anonymous role has no shared file library. The OIDC keys (`oidcEnabled`, `oidcProviderName`, `oidcLoginUrl`) appear only when OIDC is enabled, and `oidcProviderName` is null when no provider name is set. The SAML keys (`samlEnabled`, `samlProviderName`, `samlLoginUrl`) appear only when SAML is enabled and licensed. `defaultCredentialsActive` appears only when authentication is enabled. `anonymousRole` and `anonymousPermissions` appear only when authentication is disabled, so the web app knows the synthetic user's real role and permissions. `ssoEnforced` is false unless the instance is licensed for SSO enforcement.
       security: []
       responses:
         "200":
@@ -9440,6 +9440,7 @@ paths:
                 required:
                   - authEnabled
                   - aiProvider
+                  - libraryEnabled
                   - ssoEnforced
                 properties:
                   authEnabled:
@@ -9449,6 +9450,14 @@ paths:
                     enum:
                       - local
                       - openai
+                  libraryEnabled:
+                    type: boolean
+                  anonymousRole:
+                    type: string
+                  anonymousPermissions:
+                    type: array
+                    items:
+                      type: string
                   oidcEnabled:
                     type: boolean
                   oidcProviderName:
@@ -9470,6 +9479,7 @@ paths:
               example:
                 authEnabled: true
                 aiProvider: local
+                libraryEnabled: true
                 ssoEnforced: false
 
   /api/v1/jobs/{jobId}:

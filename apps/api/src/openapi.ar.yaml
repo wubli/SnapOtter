@@ -9574,7 +9574,7 @@ paths:
       description: |-
         التحقق مما إذا كانت المصادقة مفعّلة على هذا المثيل وطرق تسجيل الدخول التي ينبغي أن تعرضها صفحة تسجيل الدخول. نقطة نهاية عامة يستخدمها الواجهة الأمامية لتحديد سير تسجيل الدخول.
 
-        `authEnabled` و`aiProvider` و`ssoEnforced` موجودة دائمًا. تكون قيمة `aiProvider` هي `"local"` أو `"openai"` حسب `AI_PROVIDER`. تظهر مفاتيح OIDC (`oidcEnabled`، `oidcProviderName`، `oidcLoginUrl`) فقط عند تفعيل OIDC، وتكون قيمة `oidcProviderName` هي null عند عدم تعيين اسم موفّر. تظهر مفاتيح SAML (`samlEnabled`، `samlProviderName`، `samlLoginUrl`) فقط عند تفعيل SAML وترخيصه. يظهر `defaultCredentialsActive` فقط عند تفعيل المصادقة. تكون قيمة `ssoEnforced` هي false ما لم يكن المثيل مرخّصًا لفرض SSO.
+        `authEnabled`, `aiProvider`, `libraryEnabled` و`ssoEnforced` موجودة دائمًا. تكون قيمة `aiProvider` هي `"local"` أو `"openai"` حسب `AI_PROVIDER`. تظهر مفاتيح OIDC (`oidcEnabled`، `oidcProviderName`، `oidcLoginUrl`) فقط عند تفعيل OIDC، وتكون قيمة `oidcProviderName` هي null عند عدم تعيين اسم موفّر. تظهر مفاتيح SAML (`samlEnabled`، `samlProviderName`، `samlLoginUrl`) فقط عند تفعيل SAML وترخيصه. يظهر `defaultCredentialsActive` فقط عند تفعيل المصادقة. تكون قيمة `ssoEnforced` هي false ما لم يكن المثيل مرخّصًا لفرض SSO. تكون `libraryEnabled` مساوية لـ false على نسخة بلا تسجيل دخول لا يملك دورها المجهول المقيد مكتبة ملفات مشتركة. تظهر `anonymousRole` و`anonymousPermissions` فقط عند تعطيل المصادقة، ليعرف تطبيق الويب الدور الحقيقي للمستخدم الاصطناعي وصلاحياته.
       security: []
       responses:
         '200':
@@ -9586,6 +9586,7 @@ paths:
                 required:
                   - authEnabled
                   - aiProvider
+                  - libraryEnabled
                   - ssoEnforced
                 properties:
                   authEnabled:
@@ -9595,6 +9596,14 @@ paths:
                     enum:
                       - local
                       - openai
+                  libraryEnabled:
+                    type: boolean
+                  anonymousRole:
+                    type: string
+                  anonymousPermissions:
+                    type: array
+                    items:
+                      type: string
                   oidcEnabled:
                     type: boolean
                   oidcProviderName:
@@ -9616,6 +9625,7 @@ paths:
               example:
                 authEnabled: true
                 aiProvider: local
+                libraryEnabled: true
                 ssoEnforced: false
   /api/v1/jobs/{jobId}:
     get:
@@ -33645,9 +33655,9 @@ x-i18n:
       provenance: machine
       outputHash: 2150d3c9b17a
     paths./api/v1/config/auth.get.description:
-      sourceHash: ae60c4e9f0be
+      sourceHash: bf0be678eac3
       provenance: machine
-      outputHash: 7477c6b63c33
+      outputHash: a5a900164631
     paths./api/v1/jobs/{jobId}.get.summary:
       sourceHash: ea2c3f05a19a
       provenance: machine

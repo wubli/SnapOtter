@@ -9575,7 +9575,7 @@ paths:
       description: |-
         Bu örnekte kimlik doğrulamanın etkin olup olmadığını ve giriş sayfasının hangi oturum açma yöntemlerini sunması gerektiğini kontrol edin. Ön uç tarafından oturum akışını belirlemek için kullanılan genel uç nokta.
 
-        `authEnabled`, `aiProvider` ve `ssoEnforced` her zaman bulunur. `aiProvider`, `AI_PROVIDER` ayarına bağlı olarak `"local"` veya `"openai"` değerini alır. OIDC anahtarları (`oidcEnabled`, `oidcProviderName`, `oidcLoginUrl`) yalnızca OIDC etkinleştirildiğinde görünür ve sağlayıcı adı ayarlanmadığında `oidcProviderName` null olur. SAML anahtarları (`samlEnabled`, `samlProviderName`, `samlLoginUrl`) yalnızca SAML etkinleştirildiğinde ve lisanslandığında görünür. `defaultCredentialsActive` yalnızca kimlik doğrulama etkinleştirildiğinde görünür. Örnek SSO zorlaması için lisanslı değilse `ssoEnforced` false olur.
+        `authEnabled`, `aiProvider`, `libraryEnabled` ve `ssoEnforced` her zaman bulunur. `aiProvider`, `AI_PROVIDER` ayarına bağlı olarak `"local"` veya `"openai"` değerini alır. OIDC anahtarları (`oidcEnabled`, `oidcProviderName`, `oidcLoginUrl`) yalnızca OIDC etkinleştirildiğinde görünür ve sağlayıcı adı ayarlanmadığında `oidcProviderName` null olur. SAML anahtarları (`samlEnabled`, `samlProviderName`, `samlLoginUrl`) yalnızca SAML etkinleştirildiğinde ve lisanslandığında görünür. `defaultCredentialsActive` yalnızca kimlik doğrulama etkinleştirildiğinde görünür. Örnek SSO zorlaması için lisanslı değilse `ssoEnforced` false olur. `libraryEnabled`, kısıtlı anonim rolünün paylaşılan dosya kitaplığı olmadığı girişsiz bir örnekte false olur. `anonymousRole` ve `anonymousPermissions` yalnızca kimlik doğrulama kapalıyken görünür; böylece web uygulaması yapay kullanıcının gerçek rolünü ve izinlerini bilir.
       security: []
       responses:
         '200':
@@ -9587,6 +9587,7 @@ paths:
                 required:
                   - authEnabled
                   - aiProvider
+                  - libraryEnabled
                   - ssoEnforced
                 properties:
                   authEnabled:
@@ -9596,6 +9597,14 @@ paths:
                     enum:
                       - local
                       - openai
+                  libraryEnabled:
+                    type: boolean
+                  anonymousRole:
+                    type: string
+                  anonymousPermissions:
+                    type: array
+                    items:
+                      type: string
                   oidcEnabled:
                     type: boolean
                   oidcProviderName:
@@ -9617,6 +9626,7 @@ paths:
               example:
                 authEnabled: true
                 aiProvider: local
+                libraryEnabled: true
                 ssoEnforced: false
   /api/v1/jobs/{jobId}:
     get:
@@ -33642,9 +33652,9 @@ x-i18n:
       provenance: machine
       outputHash: 7704ed0cc6fc
     paths./api/v1/config/auth.get.description:
-      sourceHash: ae60c4e9f0be
+      sourceHash: bf0be678eac3
       provenance: machine
-      outputHash: 19b37b4416f0
+      outputHash: 4bfb655a523a
     paths./api/v1/jobs/{jobId}.get.summary:
       sourceHash: ea2c3f05a19a
       provenance: machine

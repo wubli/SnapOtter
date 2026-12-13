@@ -9577,7 +9577,7 @@ paths:
       description: |-
         Проверка того, включена ли аутентификация на этом экземпляре и какие способы входа должна предлагать страница входа. Публичный эндпоинт, используемый фронтендом для определения потока входа.
 
-        `authEnabled`, `aiProvider` и `ssoEnforced` присутствуют всегда. Поле `aiProvider` принимает значение `"local"` или `"openai"` в зависимости от `AI_PROVIDER`. Ключи OIDC (`oidcEnabled`, `oidcProviderName`, `oidcLoginUrl`) появляются только при включённом OIDC, а `oidcProviderName` равно null, если имя провайдера не задано. Ключи SAML (`samlEnabled`, `samlProviderName`, `samlLoginUrl`) появляются только при включённом и лицензированном SAML. `defaultCredentialsActive` появляется только при включённой аутентификации. `ssoEnforced` равно false, если экземпляр не лицензирован для принудительного SSO.
+        `authEnabled`, `aiProvider`, `libraryEnabled` и `ssoEnforced` присутствуют всегда. Поле `aiProvider` принимает значение `"local"` или `"openai"` в зависимости от `AI_PROVIDER`. Ключи OIDC (`oidcEnabled`, `oidcProviderName`, `oidcLoginUrl`) появляются только при включённом OIDC, а `oidcProviderName` равно null, если имя провайдера не задано. Ключи SAML (`samlEnabled`, `samlProviderName`, `samlLoginUrl`) появляются только при включённом и лицензированном SAML. `defaultCredentialsActive` появляется только при включённой аутентификации. `ssoEnforced` равно false, если экземпляр не лицензирован для принудительного SSO. `libraryEnabled` равно false на экземпляре без входа, у ограниченной анонимной роли которого нет общей библиотеки файлов. `anonymousRole` и `anonymousPermissions` появляются только при отключенной аутентификации, чтобы веб-приложение знало настоящую роль синтетического пользователя и его права.
       security: []
       responses:
         '200':
@@ -9589,6 +9589,7 @@ paths:
                 required:
                   - authEnabled
                   - aiProvider
+                  - libraryEnabled
                   - ssoEnforced
                 properties:
                   authEnabled:
@@ -9598,6 +9599,14 @@ paths:
                     enum:
                       - local
                       - openai
+                  libraryEnabled:
+                    type: boolean
+                  anonymousRole:
+                    type: string
+                  anonymousPermissions:
+                    type: array
+                    items:
+                      type: string
                   oidcEnabled:
                     type: boolean
                   oidcProviderName:
@@ -9619,6 +9628,7 @@ paths:
               example:
                 authEnabled: true
                 aiProvider: local
+                libraryEnabled: true
                 ssoEnforced: false
   /api/v1/jobs/{jobId}:
     get:
@@ -33645,9 +33655,9 @@ x-i18n:
       provenance: machine
       outputHash: 5d5bbebf878a
     paths./api/v1/config/auth.get.description:
-      sourceHash: ae60c4e9f0be
+      sourceHash: bf0be678eac3
       provenance: machine
-      outputHash: 9aa6bbf5ce8e
+      outputHash: 7eed6dcb9e61
     paths./api/v1/jobs/{jobId}.get.summary:
       sourceHash: ea2c3f05a19a
       provenance: machine

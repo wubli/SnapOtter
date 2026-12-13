@@ -1,8 +1,8 @@
 ---
 description: "Повний довідник REST API. Кінцеві точки інструментів, пакетна обробка, конвеєри, бібліотека файлів, автентифікація, команди й адміністративні операції."
-i18n_source_hash: 8bc28a13ec5e
-i18n_provenance: human
-i18n_output_hash: 2b17ca38733f
+i18n_source_hash: 3461edfb0fb0
+i18n_provenance: machine
+i18n_output_hash: e15a2ccad809
 i18n_hash_version: 2
 ---
 
@@ -102,7 +102,7 @@ curl -X POST http://localhost:1349/api/v1/tools/image/resize \
 
 Коли для користувача ввімкнено MFA, `POST /api/auth/login` повертає `{"requiresMfa":true,"mfaToken":"..."}` замість токена сесії. Надішліть цей `mfaToken` разом із кодом TOTP або кодом відновлення на `/api/auth/mfa/complete`.
 
-`GET /api/v1/config/auth` повертає `authEnabled`, `aiProvider` (`"local"` або `"openai"`) і `ssoEnforced` на кожному екземплярі. OIDC додає `oidcEnabled`, `oidcProviderName` (null, якщо не задано) і `oidcLoginUrl` лише коли OIDC увімкнено. SAML додає `samlEnabled`, `samlProviderName` і `samlLoginUrl` лише коли SAML увімкнено й ліцензовано. `defaultCredentialsActive` присутній лише коли автентифікацію ввімкнено. `ssoEnforced` залишається false, якщо екземпляр не ліцензовано для примусового SSO.
+`GET /api/v1/config/auth` повертає `authEnabled`, `aiProvider` (`"local"` або `"openai"`), `libraryEnabled` і `ssoEnforced` на кожному екземплярі. OIDC додає `oidcEnabled`, `oidcProviderName` (null, якщо не задано) і `oidcLoginUrl` лише коли OIDC увімкнено. SAML додає `samlEnabled`, `samlProviderName` і `samlLoginUrl` лише коли SAML увімкнено й ліцензовано. `defaultCredentialsActive` присутній лише коли автентифікацію ввімкнено. `ssoEnforced` залишається false, якщо екземпляр не ліцензовано для примусового SSO. `libraryEnabled` має значення false на екземплярі без входу, обмежена анонімна роль якого не має спільної бібліотеки файлів. `anonymousRole` та `anonymousPermissions` з'являються лише коли автентифікацію вимкнено, щоб веб-застосунок знав справжню роль синтетичного користувача та його права.
 
 ### Дозволи {#permissions}
 

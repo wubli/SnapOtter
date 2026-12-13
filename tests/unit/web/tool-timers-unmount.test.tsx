@@ -160,6 +160,7 @@ beforeEach(() => {
   useAuth.mockReturnValue({
     aiProvider: "local",
     hasPermission: () => true,
+    libraryEnabled: true,
     oidcEnabled: false,
     oidcProviderName: null,
     samlEnabled: false,

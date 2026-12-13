@@ -9575,7 +9575,7 @@ paths:
       description: |-
         Verifica se l'autenticazione è abilitata su questa istanza e quali metodi di accesso deve offrire la pagina di login. Endpoint pubblico usato dal frontend per determinare il flusso di login.
 
-        `authEnabled`, `aiProvider` e `ssoEnforced` sono sempre presenti. `aiProvider` è `"local"` o `"openai"` in base a `AI_PROVIDER`. Le chiavi OIDC (`oidcEnabled`, `oidcProviderName`, `oidcLoginUrl`) compaiono solo quando OIDC è abilitato, e `oidcProviderName` è null quando non è impostato un nome del provider. Le chiavi SAML (`samlEnabled`, `samlProviderName`, `samlLoginUrl`) compaiono solo quando SAML è abilitato e con licenza. `defaultCredentialsActive` compare solo quando l'autenticazione è abilitata. `ssoEnforced` è false a meno che l'istanza non sia concessa in licenza per l'applicazione dell'SSO.
+        `authEnabled`, `aiProvider`, `libraryEnabled` e `ssoEnforced` sono sempre presenti. `aiProvider` è `"local"` o `"openai"` in base a `AI_PROVIDER`. Le chiavi OIDC (`oidcEnabled`, `oidcProviderName`, `oidcLoginUrl`) compaiono solo quando OIDC è abilitato, e `oidcProviderName` è null quando non è impostato un nome del provider. Le chiavi SAML (`samlEnabled`, `samlProviderName`, `samlLoginUrl`) compaiono solo quando SAML è abilitato e con licenza. `defaultCredentialsActive` compare solo quando l'autenticazione è abilitata. `ssoEnforced` è false a meno che l'istanza non sia concessa in licenza per l'applicazione dell'SSO. `libraryEnabled` è false su un'istanza senza login il cui ruolo anonimo limitato non ha una libreria di file condivisa. `anonymousRole` e `anonymousPermissions` compaiono solo quando l'autenticazione è disattivata, così l'app web conosce il ruolo reale dell'utente sintetico e i suoi permessi.
       security: []
       responses:
         '200':
@@ -9587,6 +9587,7 @@ paths:
                 required:
                   - authEnabled
                   - aiProvider
+                  - libraryEnabled
                   - ssoEnforced
                 properties:
                   authEnabled:
@@ -9596,6 +9597,14 @@ paths:
                     enum:
                       - local
                       - openai
+                  libraryEnabled:
+                    type: boolean
+                  anonymousRole:
+                    type: string
+                  anonymousPermissions:
+                    type: array
+                    items:
+                      type: string
                   oidcEnabled:
                     type: boolean
                   oidcProviderName:
@@ -9617,6 +9626,7 @@ paths:
               example:
                 authEnabled: true
                 aiProvider: local
+                libraryEnabled: true
                 ssoEnforced: false
   /api/v1/jobs/{jobId}:
     get:
@@ -33643,9 +33653,9 @@ x-i18n:
       provenance: machine
       outputHash: 428ca39af58d
     paths./api/v1/config/auth.get.description:
-      sourceHash: ae60c4e9f0be
+      sourceHash: bf0be678eac3
       provenance: machine
-      outputHash: bbdc59744b74
+      outputHash: f813a5047b63
     paths./api/v1/jobs/{jobId}.get.summary:
       sourceHash: ea2c3f05a19a
       provenance: machine

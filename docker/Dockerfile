@@ -135,6 +135,7 @@ COPY packages/image-engine/package.json packages/image-engine/tsconfig.json ./pa
 COPY packages/media-engine/package.json packages/media-engine/tsconfig.json ./packages/media-engine/
 COPY packages/doc-engine/package.json packages/doc-engine/tsconfig.json ./packages/doc-engine/
 COPY packages/ai/package.json packages/ai/tsconfig.json ./packages/ai/
+COPY packages/cli/package.json packages/cli/tsconfig.json ./packages/cli/
 
 # pnpm patchedDependencies (package.json) needs the patch files present before
 # install, or `pnpm install` aborts with ENOENT on the patch.
@@ -659,6 +660,7 @@ COPY packages/image-engine/package.json packages/image-engine/tsconfig.json ./pa
 COPY packages/media-engine/package.json packages/media-engine/tsconfig.json ./packages/media-engine/
 COPY packages/doc-engine/package.json packages/doc-engine/tsconfig.json ./packages/doc-engine/
 COPY packages/ai/package.json packages/ai/tsconfig.json ./packages/ai/
+COPY packages/cli/package.json packages/cli/tsconfig.json ./packages/cli/
 # packages/enterprise is required for ALL commercial features (license validation,
 # SAML/SCIM/MFA gates, S3 storage, OTel tracing gate, GDPR/audit/SIEM routes).
 # Without it, apps/api's `@snapotter/enterprise: workspace:*` link dangles and every
@@ -745,6 +747,9 @@ COPY apps/api/src ./apps/api/src
 # the runtime image, so this wraps the direct tsx invocation.
 COPY docker/snapotter-admin /usr/local/bin/snapotter-admin
 RUN chmod +x /usr/local/bin/snapotter-admin
+# Unattended AI bundle preload CLI (see apps/api/src/scripts/preload-features.ts).
+COPY docker/snapotter-features /usr/local/bin/snapotter-features
+RUN chmod +x /usr/local/bin/snapotter-features
 COPY apps/api/drizzle ./apps/api/drizzle
 COPY apps/api/static ./apps/api/static
 
@@ -808,6 +813,7 @@ ENV PORT=1349 \
     MAX_SPLIT_GRID=100 \
     MAX_PDF_PAGES=0 \
     SESSION_DURATION_HOURS=168 \
+    ANONYMOUS_ROLE=admin \
     LOGIN_ATTEMPT_LIMIT=30 \
     LOG_LEVEL=info \
     LOG_DIR=/data/logs \

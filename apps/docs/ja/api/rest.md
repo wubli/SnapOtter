@@ -1,8 +1,8 @@
 ---
 description: "完全な REST API リファレンス。ツールエンドポイント、バッチ処理、パイプライン、ファイルライブラリ、認証、チーム、管理者操作。"
-i18n_source_hash: 8bc28a13ec5e
-i18n_provenance: human
-i18n_output_hash: 2ea0867b8489
+i18n_source_hash: 3461edfb0fb0
+i18n_provenance: machine
+i18n_output_hash: 81c563bc7c8c
 i18n_hash_version: 2
 ---
 
@@ -102,7 +102,7 @@ curl -X POST http://localhost:1349/api/v1/tools/image/resize \
 
 ユーザーに対して MFA が有効な場合、`POST /api/auth/login` はセッショントークンの代わりに `{"requiresMfa":true,"mfaToken":"..."}` を返します。その `mfaToken` と TOTP またはリカバリコードを `/api/auth/mfa/complete` に送信してください。
 
-`GET /api/v1/config/auth` はすべてのインスタンスで `authEnabled`、`aiProvider`（`"local"` または `"openai"`）、`ssoEnforced` を返します。OIDC は OIDC が有効な場合にのみ `oidcEnabled`、`oidcProviderName`（未設定の場合は null）、`oidcLoginUrl` を追加します。SAML は SAML が有効かつライセンス済みの場合にのみ `samlEnabled`、`samlProviderName`、`samlLoginUrl` を追加します。`defaultCredentialsActive` は認証が有効な場合にのみ含まれます。`ssoEnforced` は、インスタンスが SSO 強制のライセンスを持たない限り false のままです。
+`GET /api/v1/config/auth` はすべてのインスタンスで `authEnabled`, `aiProvider`（`"local"` または `"openai"`）, `libraryEnabled` と `ssoEnforced` を返します。OIDC は OIDC が有効な場合にのみ `oidcEnabled`、`oidcProviderName`（未設定の場合は null）、`oidcLoginUrl` を追加します。SAML は SAML が有効かつライセンス済みの場合にのみ `samlEnabled`、`samlProviderName`、`samlLoginUrl` を追加します。`defaultCredentialsActive` は認証が有効な場合にのみ含まれます。`ssoEnforced` は、インスタンスが SSO 強制のライセンスを持たない限り false のままです。 `libraryEnabled` は、制限付きの匿名ロールが共有ファイルライブラリを持たないログイン不要のインスタンスでは false になります。`anonymousRole` と `anonymousPermissions` は認証が無効な場合にのみ含まれ、ウェブアプリが合成ユーザーの実際のロールと権限を把握できます。
 
 ### パーミッション {#permissions}
 

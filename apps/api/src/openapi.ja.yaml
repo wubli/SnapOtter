@@ -9542,7 +9542,7 @@ paths:
       description: |-
         このインスタンスで認証が有効かどうかと、ログインページにどのサインイン方法を表示すべきかを確認します。ログインフローを判断するためにフロントエンドが使用するパブリックエンドポイントです。
 
-        `authEnabled`、`aiProvider`、`ssoEnforced` は常に含まれます。`aiProvider` は `AI_PROVIDER` に応じて `"local"` または `"openai"` になります。OIDC のキー (`oidcEnabled`、`oidcProviderName`、`oidcLoginUrl`) は OIDC が有効な場合にのみ現れ、プロバイダー名が設定されていない場合 `oidcProviderName` は null になります。SAML のキー (`samlEnabled`、`samlProviderName`、`samlLoginUrl`) は SAML が有効かつライセンス済みの場合にのみ現れます。`defaultCredentialsActive` は認証が有効な場合にのみ現れます。`ssoEnforced` は、インスタンスが SSO 強制のライセンスを持たない限り false です。
+        `authEnabled`, `aiProvider`, `libraryEnabled` と `ssoEnforced` は常に含まれます。`aiProvider` は `AI_PROVIDER` に応じて `"local"` または `"openai"` になります。OIDC のキー (`oidcEnabled`、`oidcProviderName`、`oidcLoginUrl`) は OIDC が有効な場合にのみ現れ、プロバイダー名が設定されていない場合 `oidcProviderName` は null になります。SAML のキー (`samlEnabled`、`samlProviderName`、`samlLoginUrl`) は SAML が有効かつライセンス済みの場合にのみ現れます。`defaultCredentialsActive` は認証が有効な場合にのみ現れます。`ssoEnforced` は、インスタンスが SSO 強制のライセンスを持たない限り false です。 `libraryEnabled` は、制限付きの匿名ロールが共有ファイルライブラリを持たないログイン不要のインスタンスでは false になります。`anonymousRole` と `anonymousPermissions` は認証が無効な場合にのみ含まれ、ウェブアプリが合成ユーザーの実際のロールと権限を把握できます。
       security: []
       responses:
         '200':
@@ -9554,6 +9554,7 @@ paths:
                 required:
                   - authEnabled
                   - aiProvider
+                  - libraryEnabled
                   - ssoEnforced
                 properties:
                   authEnabled:
@@ -9563,6 +9564,14 @@ paths:
                     enum:
                       - local
                       - openai
+                  libraryEnabled:
+                    type: boolean
+                  anonymousRole:
+                    type: string
+                  anonymousPermissions:
+                    type: array
+                    items:
+                      type: string
                   oidcEnabled:
                     type: boolean
                   oidcProviderName:
@@ -9584,6 +9593,7 @@ paths:
               example:
                 authEnabled: true
                 aiProvider: local
+                libraryEnabled: true
                 ssoEnforced: false
   /api/v1/jobs/{jobId}:
     get:
@@ -33574,9 +33584,9 @@ x-i18n:
       provenance: machine
       outputHash: 3724c1b98ff9
     paths./api/v1/config/auth.get.description:
-      sourceHash: ae60c4e9f0be
+      sourceHash: bf0be678eac3
       provenance: machine
-      outputHash: 8c65836c5638
+      outputHash: c8837a2161e5
     paths./api/v1/jobs/{jobId}.get.summary:
       sourceHash: ea2c3f05a19a
       provenance: machine

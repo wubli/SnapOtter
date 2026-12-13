@@ -1,8 +1,8 @@
 ---
 description: "Eksiksiz REST API başvurusu. Araç uç noktaları, toplu işleme, işlem hatları, dosya kitaplığı, kimlik doğrulama, ekipler ve yönetici işlemleri."
-i18n_source_hash: 8bc28a13ec5e
-i18n_provenance: human
-i18n_output_hash: 6c928e4a7be3
+i18n_source_hash: 3461edfb0fb0
+i18n_provenance: machine
+i18n_output_hash: ff37ad3f8d39
 i18n_hash_version: 2
 ---
 
@@ -102,7 +102,7 @@ Anahtarlar `si_` ön ekiyle işaretlenir ve scrypt karma değerleri olarak sakla
 
 Bir kullanıcı için MFA etkinleştirildiğinde, `POST /api/auth/login` bir oturum belirteci yerine `{"requiresMfa":true,"mfaToken":"..."}` döndürür. Bu `mfaToken` değerini bir TOTP veya kurtarma kodu ile birlikte `/api/auth/mfa/complete` adresine gönderin.
 
-`GET /api/v1/config/auth`, her örnekte `authEnabled`, `aiProvider` (`"local"` veya `"openai"`) ve `ssoEnforced` döndürür. OIDC, yalnızca OIDC etkinleştirildiğinde `oidcEnabled`, `oidcProviderName` (ayarlanmadığında null) ve `oidcLoginUrl` ekler. SAML, yalnızca SAML etkinleştirildiğinde ve lisanslandığında `samlEnabled`, `samlProviderName` ve `samlLoginUrl` ekler. `defaultCredentialsActive` yalnızca kimlik doğrulama etkinleştirildiğinde bulunur. Örnek SSO zorlaması için lisanslı değilse `ssoEnforced` false kalır.
+`GET /api/v1/config/auth`, her örnekte `authEnabled`, `aiProvider` (`"local"` veya `"openai"`), `libraryEnabled` ve `ssoEnforced` döndürür. OIDC, yalnızca OIDC etkinleştirildiğinde `oidcEnabled`, `oidcProviderName` (ayarlanmadığında null) ve `oidcLoginUrl` ekler. SAML, yalnızca SAML etkinleştirildiğinde ve lisanslandığında `samlEnabled`, `samlProviderName` ve `samlLoginUrl` ekler. `defaultCredentialsActive` yalnızca kimlik doğrulama etkinleştirildiğinde bulunur. Örnek SSO zorlaması için lisanslı değilse `ssoEnforced` false kalır. `libraryEnabled`, kısıtlı anonim rolünün paylaşılan dosya kitaplığı olmadığı girişsiz bir örnekte false olur. `anonymousRole` ve `anonymousPermissions` yalnızca kimlik doğrulama kapalıyken görünür; böylece web uygulaması yapay kullanıcının gerçek rolünü ve izinlerini bilir.
 
 ### İzinler {#permissions}
 

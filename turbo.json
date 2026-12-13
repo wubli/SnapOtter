@@ -1,5 +1,6 @@
 {
   "$schema": "https://turbo.build/schema.json",
+  "globalDependencies": ["biome.jsonc", "tsconfig.base.json"],
   "globalEnv": [
     "ANALYTICS_BAKED_OVERRIDE",
     "SENTRY_CRON_MONITORS",
@@ -142,6 +143,11 @@
     "dev": {
       "cache": false,
       "persistent": true
+    },
+    "@snapotter/api#dev": {
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": ["AI_PROVIDER", "OPENAI_API_KEY"]
     },
     "build": {
       "dependsOn": ["^build"],

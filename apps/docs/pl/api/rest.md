@@ -1,8 +1,8 @@
 ---
 description: "Kompletna dokumentacja API REST. Punkty końcowe narzędzi, przetwarzanie wsadowe, potoki, biblioteka plików, uwierzytelnianie, zespoły i operacje administracyjne."
-i18n_source_hash: 8bc28a13ec5e
-i18n_provenance: human
-i18n_output_hash: a695ef5497af
+i18n_source_hash: 3461edfb0fb0
+i18n_provenance: machine
+i18n_output_hash: 6fc4243772f3
 i18n_hash_version: 2
 ---
 
@@ -102,7 +102,7 @@ Klucze są poprzedzone przedrostkiem `si_` i przechowywane jako skróty scrypt -
 
 Gdy MFA jest włączone dla użytkownika, `POST /api/auth/login` zwraca `{"requiresMfa":true,"mfaToken":"..."}` zamiast tokena sesji. Wyślij ten `mfaToken` wraz z kodem TOTP lub kodem odzyskiwania do `/api/auth/mfa/complete`.
 
-`GET /api/v1/config/auth` zwraca `authEnabled`, `aiProvider` (`"local"` lub `"openai"`) i `ssoEnforced` w każdej instancji. OIDC dodaje `oidcEnabled`, `oidcProviderName` (null, gdy nie ustawiono) i `oidcLoginUrl` tylko po włączeniu OIDC. SAML dodaje `samlEnabled`, `samlProviderName` i `samlLoginUrl` tylko wtedy, gdy SAML jest włączony i objęty licencją. `defaultCredentialsActive` jest obecne tylko po włączeniu uwierzytelniania. `ssoEnforced` pozostaje false, chyba że instancja ma licencję na wymuszanie SSO.
+`GET /api/v1/config/auth` zwraca `authEnabled`, `aiProvider` (`"local"` lub `"openai"`), `libraryEnabled` i `ssoEnforced` w każdej instancji. OIDC dodaje `oidcEnabled`, `oidcProviderName` (null, gdy nie ustawiono) i `oidcLoginUrl` tylko po włączeniu OIDC. SAML dodaje `samlEnabled`, `samlProviderName` i `samlLoginUrl` tylko wtedy, gdy SAML jest włączony i objęty licencją. `defaultCredentialsActive` jest obecne tylko po włączeniu uwierzytelniania. `ssoEnforced` pozostaje false, chyba że instancja ma licencję na wymuszanie SSO. `libraryEnabled` ma wartość false w instancji bez logowania, której ograniczona rola anonimowa nie ma współdzielonej biblioteki plików. `anonymousRole` i `anonymousPermissions` pojawiają się tylko wtedy, gdy uwierzytelnianie jest wyłączone, aby aplikacja webowa znała rzeczywistą rolę i uprawnienia syntetycznego użytkownika.
 
 ### Uprawnienia {#permissions}
 

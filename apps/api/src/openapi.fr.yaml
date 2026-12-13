@@ -9575,7 +9575,7 @@ paths:
       description: |-
         Vérifie si l'authentification est activée sur cette instance et quelles méthodes de connexion la page de connexion doit proposer. Endpoint public utilisé par le frontend pour déterminer le flux de connexion.
 
-        `authEnabled`, `aiProvider` et `ssoEnforced` sont toujours présents. `aiProvider` vaut `"local"` ou `"openai"` selon `AI_PROVIDER`. Les clés OIDC (`oidcEnabled`, `oidcProviderName`, `oidcLoginUrl`) n'apparaissent que lorsque OIDC est activé, et `oidcProviderName` vaut null lorsqu'aucun nom de fournisseur n'est défini. Les clés SAML (`samlEnabled`, `samlProviderName`, `samlLoginUrl`) n'apparaissent que lorsque SAML est activé et sous licence. `defaultCredentialsActive` n'apparaît que lorsque l'authentification est activée. `ssoEnforced` vaut false sauf si l'instance est sous licence pour l'application du SSO.
+        `authEnabled`, `aiProvider`, `libraryEnabled` et `ssoEnforced` sont toujours présents. `aiProvider` vaut `"local"` ou `"openai"` selon `AI_PROVIDER`. Les clés OIDC (`oidcEnabled`, `oidcProviderName`, `oidcLoginUrl`) n'apparaissent que lorsque OIDC est activé, et `oidcProviderName` vaut null lorsqu'aucun nom de fournisseur n'est défini. Les clés SAML (`samlEnabled`, `samlProviderName`, `samlLoginUrl`) n'apparaissent que lorsque SAML est activé et sous licence. `defaultCredentialsActive` n'apparaît que lorsque l'authentification est activée. `ssoEnforced` vaut false sauf si l'instance est sous licence pour l'application du SSO. `libraryEnabled` vaut false sur une instance sans connexion dont le rôle anonyme restreint n'a pas de bibliothèque de fichiers partagée. `anonymousRole` et `anonymousPermissions` n'apparaissent que lorsque l'authentification est désactivée, pour que l'application web connaisse le rôle réel de l'utilisateur synthétique et ses permissions.
       security: []
       responses:
         '200':
@@ -9587,6 +9587,7 @@ paths:
                 required:
                   - authEnabled
                   - aiProvider
+                  - libraryEnabled
                   - ssoEnforced
                 properties:
                   authEnabled:
@@ -9596,6 +9597,14 @@ paths:
                     enum:
                       - local
                       - openai
+                  libraryEnabled:
+                    type: boolean
+                  anonymousRole:
+                    type: string
+                  anonymousPermissions:
+                    type: array
+                    items:
+                      type: string
                   oidcEnabled:
                     type: boolean
                   oidcProviderName:
@@ -9617,6 +9626,7 @@ paths:
               example:
                 authEnabled: true
                 aiProvider: local
+                libraryEnabled: true
                 ssoEnforced: false
   /api/v1/jobs/{jobId}:
     get:
@@ -33617,9 +33627,9 @@ x-i18n:
       provenance: machine
       outputHash: 7c23011e71fe
     paths./api/v1/config/auth.get.description:
-      sourceHash: ae60c4e9f0be
+      sourceHash: bf0be678eac3
       provenance: machine
-      outputHash: f0bed37ce838
+      outputHash: 5de4690dcf35
     paths./api/v1/jobs/{jobId}.get.summary:
       sourceHash: ea2c3f05a19a
       provenance: machine

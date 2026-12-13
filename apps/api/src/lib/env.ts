@@ -1,6 +1,12 @@
 import { isIP } from "node:net";
 import { availableParallelism } from "node:os";
-import { SUPPORTED_LOCALES, TOOLS } from "@snapotter/shared";
+import {
+  FEATURE_BUNDLES,
+  isValidRoleName,
+  normalizeRoleName,
+  SUPPORTED_LOCALES,
+  TOOLS,
+} from "@snapotter/shared";
 import { z } from "zod";
 import { DEFAULT_TRUST_PROXY, parseTrustProxy } from "./trust-proxy.js";
 
@@ -48,6 +54,27 @@ export function parseDisabledToolsEnv(raw: string): ParsedDisabledTools {
     else unknown.push(id);
   }
   return { ids, unknown };
+}
+
+/**
+ * Parse AI_PRELOAD_BUNDLES for both the boot preload and the `features:preload`
+ * CLI. Empty disables it, "all" selects every bundle, and anything else is a
+ * comma-separated list of ids. An unknown id throws, so a typo fails loudly
+ * instead of quietly installing nothing (#1048).
+ */
+export function parsePreloadBundleIds(raw: string): string[] {
+  const trimmed = raw.trim();
+  if (!trimmed) return [];
+  if (trimmed.toLowerCase() === "all") return Object.keys(FEATURE_BUNDLES);
+  const ids = trimmed.split(",").map((id) => id.trim());
+  const unknown = ids.filter((id) => !FEATURE_BUNDLES[id]);
+  if (unknown.length > 0) {
+    const listed = unknown.map((id) => (id === "" ? '""' : `"${id}"`)).join(", ");
+    throw new Error(
+      `AI_PRELOAD_BUNDLES names unknown bundle id(s) ${listed}; use "all" or a comma-separated list from: ${Object.keys(FEATURE_BUNDLES).join(", ")}`,
+    );
+  }
+  return [...new Set(ids)];
 }
 
 /**
@@ -170,6 +197,21 @@ const envSchema = z
       .enum(["true", "false"])
       .default("true")
       .transform((v) => v === "true"),
+    // The role the synthetic anonymous user gets while AUTH_ENABLED=false. The
+    // default keeps every existing no-login install on admin; a restricted role
+    // lets a public instance run tools without handing out instance settings or
+    // a shared file library (#778). Blank counts as unset.
+    ANONYMOUS_ROLE: z
+      .string()
+      .default("admin")
+      .transform((value) => normalizeRoleName(value) || "admin")
+      .refine(isValidRoleName, {
+        message:
+          "ANONYMOUS_ROLE must be a role name (2-30 lowercase letters, digits, hyphens, or underscores)",
+      })
+      .refine((value) => value !== "disabled" && !value.startsWith("disabled:"), {
+        message: "ANONYMOUS_ROLE cannot name a disabled role",
+      }),
     DEFAULT_USERNAME: z.string().default("admin"),
     DEFAULT_PASSWORD: z.string().default("admin"),
     SKIP_MUST_CHANGE_PASSWORD: z
@@ -298,6 +340,24 @@ const envSchema = z
     SNAPOTTER_IDLE_TOKEN_FILE: z.string().optional(),
     AI_PROVIDER: z.enum(["local", "openai"]).default("local"),
     OPENAI_API_KEY: z.string().trim().default(""),
+    // Queue these AI bundles at boot, with no admin session or API key. Empty
+    // (default) does nothing, which keeps an unattended host from downloading
+    // 20+ GB nobody asked for. "all" selects every bundle; the preload skips a
+    // host-incompatible OCR before queueing it. A typo fails the parse (#1048).
+    AI_PRELOAD_BUNDLES: z
+      .string()
+      .default("")
+      .transform((value, ctx) => {
+        try {
+          return parsePreloadBundleIds(value);
+        } catch (error) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: error instanceof Error ? error.message : String(error),
+          });
+          return z.NEVER;
+        }
+      }),
     // Optional per-process address-space cap (MB) for the native media/doc
     // engines (ffmpeg, ghostscript, qpdf, libreoffice, pandoc, pdfcpu). 0 =
     // disabled (the container memory limit is the primary backstop). Not applied

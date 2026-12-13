@@ -37,6 +37,7 @@ services:
       # Login seeding and the auth toggle, from your shell or Compose `.env`.
       # Default is 'admin' -- CHANGE THE PASSWORD for any non-local deployment.
       - AUTH_ENABLED=${AUTH_ENABLED:-true}
+      - ANONYMOUS_ROLE=${ANONYMOUS_ROLE:-admin}
       - DEFAULT_USERNAME=${DEFAULT_USERNAME:-admin}
       - DEFAULT_PASSWORD=${DEFAULT_PASSWORD:-admin}
       - SKIP_MUST_CHANGE_PASSWORD=${SKIP_MUST_CHANGE_PASSWORD:-false}
@@ -60,6 +61,7 @@ services:
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
       - OPENAI_API_KEY_FILE=${OPENAI_API_KEY_FILE:-}
       - AI_KEYS_DIR=${AI_KEYS_DIR:-}  # Container path, not a host directory
+      - AI_PRELOAD_BUNDLES=${AI_PRELOAD_BUNDLES:-}
       - SUBPROCESS_MEMORY_LIMIT_MB=${SUBPROCESS_MEMORY_LIMIT_MB:-0}
       - GIF_BG_MAX_FRAMES=${GIF_BG_MAX_FRAMES:-150}
       - BATCH_RATE_LIMIT_PER_MIN=${BATCH_RATE_LIMIT_PER_MIN:-20}

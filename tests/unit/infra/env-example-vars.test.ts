@@ -79,8 +79,16 @@ describe(".env.example variables are read by runtime code (#5939)", () => {
     const corpus = runtimeSourceFiles()
       .map((file) => readFileSync(file, "utf8"))
       .join("\n");
+    // The entrypoint constructs VAR_FILE dynamically for each resolve_file_env VAR.
+    const entrypoint = readFileSync(resolve(root, "docker/entrypoint.sh"), "utf8");
+    const secretFiles = new Set(
+      [...entrypoint.matchAll(/^resolve_file_env ([A-Z][A-Z0-9_]*)$/gm)].map((m) => `${m[1]}_FILE`),
+    );
     const unread = vars.filter(
-      (name) => !EXTERNAL_SDK_VARS.has(name) && !new RegExp(`\\b${name}\\b`).test(corpus),
+      (name) =>
+        !EXTERNAL_SDK_VARS.has(name) &&
+        !secretFiles.has(name) &&
+        !new RegExp(`\\b${name}\\b`).test(corpus),
     );
     expect(unread).toEqual([]);
   });

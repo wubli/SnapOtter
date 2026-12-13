@@ -76,6 +76,7 @@ import {
 } from "@/lib/tool-display-modes";
 import { getSectionName, getToolName } from "@/lib/tool-i18n";
 import { type ComparisonPreview, getToolRegistryEntry } from "@/lib/tool-registry";
+import { canCarryWorkingImage, hasCommittedWorkingImage } from "@/lib/working-image";
 import { useBase64Store } from "@/stores/base64-store";
 import { useCollageStore } from "@/stores/collage-store";
 import { useDuplicateStore } from "@/stores/duplicate-store";
@@ -317,8 +318,24 @@ function ToolPageStoreReset({
     resetToolIdRef.current = toolId;
     if (setupToolIdRef.current !== toolId) {
       setupToolIdRef.current = toolId;
+      // A committed result follows the person to a compatible tool; anything
+      // else is a fresh tool page (#784).
+      const store = useFileStore.getState();
+      const carry =
+        !fromLibrary &&
+        canCarryWorkingImage({
+          entries: store.entries,
+          promotedEntryIds: store.promotionStack.map((step) => step.entryId),
+          toolId,
+        });
       const teardownError = runEndWrites([
-        ...(!fromLibrary ? [() => useFileStore.getState().reset()] : []),
+        ...(fromLibrary
+          ? []
+          : [
+              carry
+                ? () => useFileStore.getState().carryWorkingImage()
+                : () => useFileStore.getState().reset(),
+            ]),
         ...TOOL_STORE_RESETS,
       ]);
       if (teardownError) {
@@ -373,8 +390,15 @@ function ToolPageUnmountReset({
   useEffect(
     () => () => {
       if (probeRef.current?.isConnected) return;
+      // A committed working image outlives the tool page so the person can
+      // reach another tool through the catalog without re-uploading (#784).
+      const store = useFileStore.getState();
+      const keepWorkingImage = hasCommittedWorkingImage(
+        store.entries,
+        store.promotionStack.map((step) => step.entryId),
+      );
       const teardownError = runEndWrites([
-        () => useFileStore.getState().reset(),
+        ...(keepWorkingImage ? [] : [() => useFileStore.getState().reset()]),
         ...TOOL_STORE_RESETS,
       ]);
       if (teardownError) {
@@ -543,6 +567,8 @@ function ToolPageContent({
     navigatePrev,
     currentEntry,
     lastSavedLibraryFileId,
+    promotionStack,
+    workingImageCarried,
   } = useFileStore();
   const isMobile = useMobile();
   const hasMultiple = entries.length > 1;
@@ -820,6 +846,18 @@ function ToolPageContent({
     setEraserSliderInitPos(null);
   }, [allowIntake, undoProcessing]);
 
+  // One promoted result per entry can be undone; the stack holds every pass.
+  const canUndoPromotion = currentEntry
+    ? promotionStack.some((step) => step.entryId === currentEntry.id)
+    : false;
+  const handleUndoPromotion = useCallback(() => {
+    if (!allowIntake()) return;
+    const entryId = useFileStore.getState().currentEntry?.id;
+    if (!entryId) return;
+    useFileStore.getState().undoPromotion(entryId);
+    setEraserSliderInitPos(null);
+  }, [allowIntake]);
+
   const startOver = useCallback(() => {
     if (!allowIntake()) return;
     reset();
@@ -1062,7 +1100,8 @@ function ToolPageContent({
   const IconComponent =
     (ICON_MAP[tool.icon] as React.ComponentType<{ className?: string }>) ?? FileImage;
 
-  const hasFile = (resetToolIdRef.current === toolId || fromLibrary) && files.length > 0;
+  const hasFile =
+    (resetToolIdRef.current === toolId || fromLibrary || workingImageCarried) && files.length > 0;
   const hasProcessed = !!processedUrl || currentEntry?.status === "completed";
   const isProcessing = currentEntry?.status === "processing";
   const displayMode = registryEntry.displayMode;
@@ -1743,6 +1782,38 @@ function ToolPageContent({
               onClear={handleClearAll}
               onAddMore={handleAddMore}
             />
+          </div>
+        )}
+
+        {workingImageCarried && (
+          <div
+            data-testid="working-image-carried"
+            className="flex items-center justify-between gap-2 rounded-lg bg-muted/50 px-2.5 py-1.5 text-xs"
+          >
+            <span className="text-muted-foreground">{t.toolPage.workingImageCarried}</span>
+            <button
+              type="button"
+              onClick={handleClearAll}
+              className="shrink-0 font-medium text-muted-foreground hover:text-foreground"
+            >
+              {t.toolPage.clearAll}
+            </button>
+          </div>
+        )}
+
+        {canUndoPromotion && (
+          <div
+            data-testid="promoted-input-undo"
+            className="flex items-center justify-between gap-2 rounded-lg bg-muted/50 px-2.5 py-1.5 text-xs"
+          >
+            <span className="text-muted-foreground">{t.reviewPanel.useAsInputActive}</span>
+            <button
+              type="button"
+              onClick={handleUndoPromotion}
+              className="shrink-0 font-medium text-primary-ink hover:text-primary-ink-strong"
+            >
+              {t.reviewPanel.undoButton}
+            </button>
           </div>
         )}
 

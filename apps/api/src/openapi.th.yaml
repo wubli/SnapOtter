@@ -9541,7 +9541,7 @@ paths:
       description: |-
         ตรวจสอบว่าอินสแตนซ์นี้เปิดใช้การยืนยันตัวตนหรือไม่ และหน้าเข้าสู่ระบบควรเสนอวิธีเข้าสู่ระบบใดบ้าง เป็นเอนด์พอยต์สาธารณะที่ frontend ใช้กำหนดขั้นตอนการเข้าสู่ระบบ
 
-        `authEnabled`, `aiProvider` และ `ssoEnforced` มีอยู่เสมอ ค่า `aiProvider` เป็น `"local"` หรือ `"openai"` ตาม `AI_PROVIDER` คีย์ OIDC (`oidcEnabled`, `oidcProviderName`, `oidcLoginUrl`) จะปรากฏเฉพาะเมื่อเปิดใช้ OIDC และ `oidcProviderName` เป็น null เมื่อไม่ได้ตั้งชื่อผู้ให้บริการ คีย์ SAML (`samlEnabled`, `samlProviderName`, `samlLoginUrl`) จะปรากฏเฉพาะเมื่อเปิดใช้ SAML และได้รับสิทธิ์แล้ว `defaultCredentialsActive` จะปรากฏเฉพาะเมื่อเปิดใช้การยืนยันตัวตน `ssoEnforced` เป็น false เว้นแต่ instance จะได้รับสิทธิ์ให้บังคับใช้ SSO
+        `authEnabled`, `aiProvider`, `libraryEnabled` และ `ssoEnforced` มีอยู่เสมอ ค่า `aiProvider` เป็น `"local"` หรือ `"openai"` ตาม `AI_PROVIDER` คีย์ OIDC (`oidcEnabled`, `oidcProviderName`, `oidcLoginUrl`) จะปรากฏเฉพาะเมื่อเปิดใช้ OIDC และ `oidcProviderName` เป็น null เมื่อไม่ได้ตั้งชื่อผู้ให้บริการ คีย์ SAML (`samlEnabled`, `samlProviderName`, `samlLoginUrl`) จะปรากฏเฉพาะเมื่อเปิดใช้ SAML และได้รับสิทธิ์แล้ว `defaultCredentialsActive` จะปรากฏเฉพาะเมื่อเปิดใช้การยืนยันตัวตน `ssoEnforced` เป็น false เว้นแต่ instance จะได้รับสิทธิ์ให้บังคับใช้ SSO `libraryEnabled` เป็น false บนอินสแตนซ์ที่ไม่ต้องเข้าสู่ระบบซึ่งบทบาทนิรนามที่จำกัดไม่มีคลังไฟล์ที่แชร์ร่วมกัน `anonymousRole` และ `anonymousPermissions` จะปรากฏเฉพาะเมื่อปิดการยืนยันตัวตน เพื่อให้เว็บแอปรู้บทบาทและสิทธิ์จริงของผู้ใช้นิรนามสังเคราะห์
       security: []
       responses:
         '200':
@@ -9553,6 +9553,7 @@ paths:
                 required:
                   - authEnabled
                   - aiProvider
+                  - libraryEnabled
                   - ssoEnforced
                 properties:
                   authEnabled:
@@ -9562,6 +9563,14 @@ paths:
                     enum:
                       - local
                       - openai
+                  libraryEnabled:
+                    type: boolean
+                  anonymousRole:
+                    type: string
+                  anonymousPermissions:
+                    type: array
+                    items:
+                      type: string
                   oidcEnabled:
                     type: boolean
                   oidcProviderName:
@@ -9583,6 +9592,7 @@ paths:
               example:
                 authEnabled: true
                 aiProvider: local
+                libraryEnabled: true
                 ssoEnforced: false
   /api/v1/jobs/{jobId}:
     get:
@@ -33572,9 +33582,9 @@ x-i18n:
       provenance: machine
       outputHash: 57dbcfcc5e0f
     paths./api/v1/config/auth.get.description:
-      sourceHash: ae60c4e9f0be
+      sourceHash: bf0be678eac3
       provenance: machine
-      outputHash: 0cb4eb6170a1
+      outputHash: 7ec11bab0a1d
     paths./api/v1/jobs/{jobId}.get.summary:
       sourceHash: ea2c3f05a19a
       provenance: machine

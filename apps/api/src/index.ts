@@ -11,7 +11,7 @@ import {
   isGpuAvailable,
 } from "@snapotter/ai";
 import { configureSharpConcurrency } from "@snapotter/image-engine";
-import { APP_VERSION, gpuDisabledByEnv, SafeError } from "@snapotter/shared";
+import { APP_VERSION, gpuDisabledByEnv, type Permission, SafeError } from "@snapotter/shared";
 import { eq, sql } from "drizzle-orm";
 import Fastify from "fastify";
 import sharp from "sharp";
@@ -52,6 +52,7 @@ import {
   warnIfExternalUrlCanonicalized,
 } from "./lib/env.js";
 import { setSentryInstanceTag } from "./lib/error-report.js";
+import { preloadBundles } from "./lib/feature-preload.js";
 import {
   acquireInstallLock,
   ensureAiDirs,
@@ -83,7 +84,7 @@ import { gatherSystemProperties } from "./lib/system-info.js";
 import { findOrphanedTeamMembers } from "./lib/team-orphans.js";
 import { parseTrustProxy } from "./lib/trust-proxy.js";
 import { waitForService } from "./lib/wait-for-service.js";
-import { requirePermission } from "./permissions.js";
+import { getPermissions, requirePermission } from "./permissions.js";
 import {
   authMiddleware,
   authRoutes,
@@ -268,6 +269,21 @@ try {
   console.error(`FATAL: ${(err as Error).message}`);
   console.error(err);
   process.exit(1);
+}
+
+if (!env.AUTH_ENABLED) {
+  // A no-login instance is only usable when the configured anonymous role can
+  // stage an input and run a tool. A typo or a role row that no longer exists
+  // would otherwise leave every visitor with 403s and no explanation (#778).
+  const anonymousPermissions = await getPermissions(env.ANONYMOUS_ROLE);
+  const missing = ["tools:use", "files:own"].filter(
+    (permission) => !anonymousPermissions.includes(permission as Permission),
+  );
+  if (missing.length > 0) {
+    logger.warn(
+      `ANONYMOUS_ROLE '${env.ANONYMOUS_ROLE}' lacks ${missing.join(", ")}; anonymous visitors cannot run tools. Give that role those permissions or use a built-in role.`,
+    );
+  }
 }
 
 // Tag every Sentry event with the anonymized instance id so triage can tell one
@@ -841,6 +857,18 @@ try {
       : "[INFO] Edition: Community",
   ]) {
     logger.info(line);
+  }
+
+  // Queue AI bundle installs the operator asked for at boot. Fire and forget:
+  // the downloads are tens of GB and must not hold the health endpoint down.
+  // install_feature.py keeps its own disk pre-check and checksum/signature
+  // verification, so this path is the same one the admin route uses.
+  if (env.AI_PROVIDER === "local" && env.AI_PRELOAD_BUNDLES.length > 0) {
+    void preloadBundles(env.AI_PRELOAD_BUNDLES)
+      .then((results) => app.log.info({ results }, "AI bundle preload finished queueing"))
+      .catch((err) =>
+        app.log.warn({ err }, "AI bundle preload failed; install the bundles from Settings"),
+      );
   }
 } catch (err) {
   app.log.error(err);
